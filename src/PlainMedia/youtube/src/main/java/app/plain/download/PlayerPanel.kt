@@ -1141,6 +1141,10 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
     }
 
     private fun status(s: String?, error: Boolean = false) {
+        // 3.16: the bot check's line opens the confirmation; coming back from it restarts the item (hostStart)
+        val bot = s != null && s.endsWith(BotCheck.TAP)
+        statusV.setOnClickListener(if (bot) View.OnClickListener { BotCheck.open(ui ?: app, videoId.ifEmpty { null }) } else null)
+        if (!bot) statusV.isClickable = false
         statusV.text = s.orEmpty()
         statusV.setTextColor(if (error) C.RED else C.LABEL)
     }
@@ -1171,7 +1175,7 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
         }
     }
 
-    private fun errText(e: Throwable): String = when (e) {
+    private fun errText(e: Throwable): String = if (e is YtError && e.bot) e.message + " · " + BotCheck.TAP else when (e) {
         is NoWifi -> tr("Not on Wi-Fi (Wi-Fi only is on). Cached videos still play.", "Wi-Fi bağlı değil (Yalnızca Wi-Fi açık). Önbellekteki videolar yine oynar.")
         is java.net.UnknownHostException -> tr("No internet connection", "İnternet bağlantısı yok")
         is YtError, is AccountExpired -> e.message ?: tr("Can't play", "Oynatılamıyor")

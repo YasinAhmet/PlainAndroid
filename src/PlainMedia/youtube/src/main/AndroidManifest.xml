@@ -43,6 +43,14 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- 3.16 "Confirm you're not a bot": YouTube's page in the same unmodified WebView, anonymous. Not exported. -->
+        <activity
+            android:theme="@style/yt_AppTheme"
+            android:name=".BotCheckActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- 2.4 background playback: foreground only while playing; no work of its own (the player is in MainActivity) -->
         <service
             android:name=".PlayService"

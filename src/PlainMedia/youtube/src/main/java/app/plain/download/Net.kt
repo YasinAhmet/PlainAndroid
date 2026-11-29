@@ -129,35 +129,46 @@ object InnerTube {
 
     private fun infoIn(videoId: String, net: Network?, skip: Set<String>, order: List<Client>, gl: String?): VideoInfo {
         var best: YtError? = null
+        // 3.16: after a manual confirmation ([BotCheck]) its anonymous visitor identity is used instead of our own
+        val pass = BotCheck.pass()
+        val cookie = pass?.cookieHeader
+        var bot = false
         for (c in order) {
             if (c.key in skip) continue
-            var used = visitor
-            var r = try { call(c, videoId, used, net, gl) } catch (e: IOException) {
+            var used = if (pass != null) pass.visitorData else visitor
+            var r = try { call(c, videoId, used, net, gl, cookie) } catch (e: IOException) {
                 if (e is NoWifi) throw e
                 best = best ?: YtError(tr("Network error: ${e.message}", "Ağ hatası: ${e.message}"), true, weak = true); continue
             }
             if (r is PlayerResult.Fail && r.error.tryOther && r.visitorData != null && r.visitorData != used) {
                 // "confirm you're not a bot" without visitorData: retry once with the id YouTube just handed out
                 used = r.visitorData
-                visitor = used
-                r = try { call(c, videoId, used, net, gl) } catch (e: IOException) { r }
+                if (pass == null) visitor = used
+                r = try { call(c, videoId, used, net, gl, cookie) } catch (e: IOException) { r }
             }
             when (r) {
                 is PlayerResult.Ok -> {
-                    if (visitor == null) visitor = r.visitorData
+                    if (visitor == null && pass == null) visitor = r.visitorData
+                    BotCheck.cleared()
                     return r.info
                 }
                 is PlayerResult.Fail -> {
+                    if (r.error.bot) bot = true
                     if (!r.error.tryOther) throw r.error
                     val b = best
-                    if (b == null || b.weak || b.message!!.contains("bot") || b.message!!.startsWith("Network")) best = r.error
+                    if (b == null || b.weak || b.bot || b.message!!.startsWith("Network")) best = r.error
                 }
             }
+        }
+        if (bot) {
+            if (pass != null) BotCheck.drop() // the confirmation no longer helps: offered again
+            BotCheck.flag(videoId)
         }
         throw best ?: YtError(tr("No InnerTube client worked", "Hiçbir InnerTube istemcisi çalışmadı"), true)
     }
 
-    private fun call(c: Client, videoId: String, visitorData: String?, net: Network?, gl: String?): PlayerResult {
+    /** [cookie]: only [BotCheck]'s anonymous cookies, never account ones; then redirects aren't followed. */
+    private fun call(c: Client, videoId: String, visitorData: String?, net: Network?, gl: String?, cookie: String? = null): PlayerResult {
         var last: IOException? = null
         repeat(3) { attempt ->
             val con = Net.open(net, Clients.PLAYER_URL)
@@ -165,6 +176,7 @@ object InnerTube {
                 con.requestMethod = "POST"
                 con.doOutput = true
                 for ((k, v) in Clients.playerHeaders(c, visitorData)) con.setRequestProperty(k, v)
+                if (cookie != null) { con.instanceFollowRedirects = false; con.setRequestProperty("Cookie", cookie) }
                 con.outputStream.use { it.write(Clients.playerBody(c, videoId, visitorData, gl).toByteArray(Charsets.UTF_8)) }
                 val code = con.responseCode
                 val body = (if (code in 200..299) con.inputStream else con.errorStream)?.use { Net.readAll(it) }

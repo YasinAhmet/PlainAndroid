@@ -376,6 +376,17 @@ object Store {
         return n
     }
 
+    /** 3.16: failed jobs whose error [pred] matches (the bot check) go back to the queue. */
+    fun retryWhere(pred: (String) -> Boolean): Int {
+        var n = 0
+        synchronized(this) {
+            for (j in jobs) if (j.state == State.FAILED && pred(j.error.orEmpty())) { j.state = State.QUEUED; j.error = null; n++ }
+            if (n > 0) save()
+        }
+        if (n > 0) notifyListeners()
+        return n
+    }
+
     /** Oldest first; "Cache" jobs are low priority (after every normal download). */
     @Synchronized fun nextQueued(): Job? = jobs.lastOrNull { it.state == State.QUEUED && !it.cache } ?: jobs.lastOrNull { it.state == State.QUEUED }
 

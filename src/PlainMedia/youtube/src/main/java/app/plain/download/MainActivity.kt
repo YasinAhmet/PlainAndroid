@@ -97,6 +97,10 @@ class MainActivity : Activity() {
     private var lastBackHandled = -1_000_000L
     private var leftPip = false // PiP just ended: expanded (onResume follows) or closed (onStop follows)
     private var moreBtn: View? = null // the ⋮ button: the language dropdown hangs under it
+    // 3.16: "YouTube asked to confirm you're not a bot" bar over every tab, and what is retried after confirming
+    private lateinit var botBar: View
+    private var botSeen = BotCheck.gen
+    private val onBot: () -> Unit = { refreshBot() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         PlainLang.init(this)
@@ -159,6 +163,9 @@ class MainActivity : Activity() {
         if (tab == 1) search.onShown()
         if (tab == 2) custom.onShown()
         sync() // MediaStore → history (trashed / restored / deleted / moved by any app), then the Cached folder
+        BotCheck.listen(onBot)
+        refreshBot()
+        if (BotCheck.gen != botSeen) { botSeen = BotCheck.gen; afterBotConfirm() }
         main.post { loadVisibleThumbs() }
         // queued downloads left from before (e.g. after the phone restarted the app) run when the app is opened
         if (Store.queuedCount() > 0 && !DownloadService.running && (!Store.wifiOnly || runCatching { Net.network(this, true) }.isSuccess)) {
@@ -177,6 +184,7 @@ class MainActivity : Activity() {
         leftPip = false
         started = false
         Store.removeListener(onStore)
+        BotCheck.unlisten(onBot)
         search.onHidden() // cancels every Search request (and queued thumbnails)
         custom.onHidden()
         dlCalls.cancelAll(); dlThumbs.cancel()
@@ -361,6 +369,17 @@ class MainActivity : Activity() {
             tabViews += tv
         }
 
+        botBar = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE
+            setPadding(dp(16), dp(8), dp(12), dp(8)); background = outline(0f, C.RED)
+            addView(text(tr("YouTube asked to confirm you're not a bot", "YouTube bot olmadığınızı doğrulamanızı istedi"), 13f, C.TEXT, lines = 2), lpL(0, WRAP, 1f))
+            addView(pill(tr("Confirm", "Doğrula"), C.ACCENT, C.ACCENT) { BotCheck.open(this@MainActivity) })
+            setOnLongClickListener {
+                menu(tr("Bot check", "Bot kontrolü"), listOf(tr("Hide until it happens again", "Yeniden olana dek gizle") to { BotCheck.cleared() }))
+                true
+            }
+        }
+        root.addView(botBar, lpL(MATCH, WRAP))
         val pages = android.widget.FrameLayout(this)
         root.addView(pages, lpL(MATCH, 0, 1f))
         undoBar = LinearLayout(this).apply {
@@ -485,7 +504,22 @@ class MainActivity : Activity() {
 
     private fun label(s: String) = text(s, 12f, C.LABEL).apply { setPadding(0, 0, 0, dp(6)) }
 
-    private fun showStatus(s: String?, error: Boolean = false) {
+    private fun refreshBot() {
+        if (::botBar.isInitialized) botBar.visibility = if (BotCheck.pending) View.VISIBLE else View.GONE
+    }
+
+    /** Confirmed on YouTube's page: downloads stopped by the bot check run again, and a failed "Get info" too. */
+    private fun afterBotConfirm() {
+        val n = Store.retryWhere { BotCheck.isBotText(it) }
+        if (n > 0 && wifiOkQuiet()) DownloadService.start(this)
+        if (info == null && BotCheck.isBotText(status.text?.toString())) fetch()
+    }
+
+    private fun wifiOkQuiet() = !Store.wifiOnly || runCatching { Net.network(this, true) }.isSuccess
+
+    private fun showStatus(s: String?, error: Boolean = false, onTap: (() -> Unit)? = null) {
+        status.setOnClickListener(onTap?.let { t -> View.OnClickListener { t() } })
+        if (onTap == null) status.isClickable = false
         status.text = s.orEmpty()
         status.setTextColor(if (error) C.RED else C.DIM)
         status.visibility = if (s.isNullOrEmpty()) View.GONE else View.VISIBLE
@@ -531,6 +565,13 @@ class MainActivity : Activity() {
                 sub = tr("Off: Home pauses the video", "Kapalı: Ana ekran videoyu duraklatır")) { on -> Store.pipAuto = on; player.updatePip(force = true) }
             .item(Ic.MAP, tr("Region for blocked videos", "Engelli videolar için bölge"), value = Store.altRegion.ifEmpty { tr("Off", "Kapalı") }, more = true,
                 reset = Sheet.Reset("US") { Store.altRegion = "US" }) { regionMenu() }
+            .item(Ic.CHECK, tr("Bot check", "Bot kontrolü"), sub = tr("Confirm on YouTube's page, anonymously", "YouTube sayfasında anonim olarak doğrulayın"),
+                value = if (BotCheck.pending) tr("Asked", "İstendi") else if (BotCheck.pass() != null) tr("Confirmed", "Doğrulandı") else tr("Not needed", "Gerekmiyor"), more = true) {
+                menu(tr("Bot check", "Bot kontrolü"), listOfNotNull(
+                    tr("Confirm now", "Şimdi doğrula") to { BotCheck.open(this) },
+                    if (BotCheck.pass() != null) tr("Forget the confirmation", "Doğrulamayı unut") to { BotCheck.forget(); toast(tr("Forgotten", "Unutuldu")) } else null,
+                ))
+            }
             .section(tr("Account", "Hesap"))
             .item(Ic.ACCOUNT, tr("YouTube account", "YouTube hesabı"), value = acct, more = true) { account.show() }
             .item(Ic.UPLOAD, tr("Import subscriptions", "Abonelikleri içe aktar"), sub = tr("From a Google Takeout file", "Google Takeout dosyasından"), more = true) { selectTab(1); search.importDialog() }
@@ -634,6 +675,7 @@ class MainActivity : Activity() {
             main.post {
                 if (seq != fetchSeq || isDestroyed) return@post
                 result.fold({ show(it) }, { e ->
+                    if (e is YtError && e.bot) { showStatus(e.message + " · " + BotCheck.TAP, true) { BotCheck.open(this, id) }; return@fold }
                     showStatus(when (e) {
                         is YtError, is NoWifi -> e.message
                         is java.net.UnknownHostException -> tr("No internet connection", "İnternet bağlantısı yok")

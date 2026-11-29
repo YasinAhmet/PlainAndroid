@@ -292,6 +292,8 @@ class DownloadService : Service() {
         Store.update(id) { it.state = State.FAILED; it.error = msg; it.phase = Phase.DOWNLOAD }
         // Wi-Fi gone: don't walk a long (bulk) queue failing one job after another; pause it all at once.
         if (e is NoWifi) Store.failQueued(e.message ?: tr("Not on Wi-Fi", "Wi-Fi bağlı değil"))
+        // 3.16: same for YouTube's bot check: more requests now only dig deeper; they run again after "Confirm"
+        if (e is YtError && e.bot) Store.failQueued(e.message ?: "bot")
     }
 
     /** Download the streams into parts; returns the work for the saver. */

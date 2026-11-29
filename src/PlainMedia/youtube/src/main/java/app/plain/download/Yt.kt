@@ -71,7 +71,8 @@ data class VideoInfo(
 
 /** Why a video can't be downloaded. [tryOther] = another client might still work. */
 /** [weak]: a bot check or network error, which a later client's answer may replace (the message is translated, so not matched). */
-class YtError(message: String, val tryOther: Boolean, val geo: Boolean = false, val members: Boolean = false, val weak: Boolean = false) : Exception(message)
+/** [bot]: YouTube's "confirm you're not a bot" ([BotCheck] offers a manual confirmation). */
+class YtError(message: String, val tryOther: Boolean, val geo: Boolean = false, val members: Boolean = false, val weak: Boolean = false, val bot: Boolean = false) : Exception(message)
 
 sealed class PlayerResult {
     class Ok(val info: VideoInfo, val visitorData: String?) : PlayerResult()
@@ -164,7 +165,7 @@ object Yt {
     fun classify(status: String, reason: String): YtError {
         val r = reason.lowercase()
         return when {
-            "not a bot" in r || "confirm you" in r && "bot" in r -> YtError(tr("YouTube asked to confirm you're not a bot", "YouTube bot olmadığınızı doğrulamanızı istedi"), true, weak = true)
+            "not a bot" in r || "confirm you" in r && "bot" in r -> YtError(tr("YouTube asked to confirm you're not a bot", "YouTube bot olmadığınızı doğrulamanızı istedi"), true, weak = true, bot = true)
             // "This content is not available on this country domain due to a legal complaint from the government."
             isGeo(r) -> YtError(tr("Blocked in your country (legal complaint)", "Ülkenizde engelli (yasal şikâyet)"), false, geo = true)
             // "Join this channel to get access to members-only content like this video, and other exclusive perks."
