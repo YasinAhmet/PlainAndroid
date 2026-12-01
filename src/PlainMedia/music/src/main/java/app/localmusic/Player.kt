@@ -24,6 +24,7 @@ import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.SurfaceHolder
 import app.plain.lang.tr
+import app.plain.media.KeyFrames
 
 /**
  * The playback engine (one per process). It owns the MediaPlayer(s), the queue and the MediaSession.
@@ -176,7 +177,7 @@ object Player {
 
     /** While paused the remembered position is the truth (MediaPlayer reports 0 until a pending seek completes). */
     fun position(): Long =
-        if (gliding) glideNow() else if (playing) mp?.let { runCatching { it.currentPosition.toLong() }.getOrNull() } ?: restorePosition else restorePosition
+        if (gliding) glideNow() else if (settleTo >= 0) settleTo else if (playing) mp?.let { runCatching { it.currentPosition.toLong() }.getOrNull() } ?: restorePosition else restorePosition
 
     fun duration(): Long = current?.durationMs?.takeIf { it > 0 } ?: mp?.let { runCatching { it.duration.toLong() }.getOrNull() } ?: 0
 
@@ -347,23 +348,38 @@ object Player {
         if (current == null) ensureLibrary() // a notification button after the process was reclaimed
         if (current == null) return
         val p = mp
-        // 3.17: a video whose picture is on screen glides there; audio (and a hidden picture) jumps at once as before
+        // a video whose picture is on screen glides there; audio (and a hidden picture) jumps at once as before
         if (p == null || videoOn !== p || current?.isVideo != true || duration() <= 0) { seekTo(SeekStep.target(position(), delta, duration())); return }
         val from = position()
         val to = SeekStep.target(if (gliding) glideTo else from, delta, duration()) // taps during a glide add up
         if (to == from) { seekTo(to); return }
-        if (!gliding) runCatching { p.setVolume(0f, 0f) } // no audio chirps from the key frames
-        main.removeCallbacks(glideStep)
+        if (!gliding && settleTo < 0) runCatching { p.setVolume(0f, 0f) } // silent while it moves
+        main.removeCallbacks(glideStep); main.removeCallbacks(settled); settleTo = -1
         gliding = true; glideMp = p
         glideFrom = from; glideTo = to
-        glideT0 = SystemClock.uptimeMillis(); lastFrameSeek = 0L
+        glideT0 = SystemClock.uptimeMillis()
+        if (!frameSeek) lastFrame = from
+        val id = ++glideId
+        glideKeys = emptyList()
+        val kf = keyIndex.takeIf { keyIndexId == current?.id }
+        if (kf == null) current?.let { openKeyIndex(it) } // normally open already (when the picture appeared)
+        else {
+            val a = lastFrame; val b = to
+            Thread({
+                val k = kf.between(a, b)
+                main.post { if (id == glideId && gliding) { glideKeys = k; glideFrame(glideNow()) } }
+            }, "keyframes").start()
+        }
         glideStep.run()
     }
 
-    // --- 3.17: ±10 s glide --------------------------------------------------------------------
-    // Over GLIDE_MS the position moves from where it was to the target: key-frame seeks show the picture fast-forwarding,
-    // the sliders follow every display frame ([onGlide]), and it lands on the exact frame. Self-timed (not an animator),
-    // so it still glides with animations turned off in the developer options.
+    // --- ±10 s glide ---------------------------------------------------------------------------
+    // Over GLIDE_MS the position moves from where it was to the target and the sliders follow every display frame
+    // ([onGlide]). 3.17 seeked to the closest key frame of points along the way, which can lie behind the start: the
+    // picture jumped back and forth. 3.18: the key frames between start and target are read from the file's index
+    // (KeyFrames, in the background) and shown as the slider passes them (a seek to exactly a key frame is instant
+    // and only moves on), one at a time; the end lands on the exact target and the position holds it until it has.
+    // Self-timed (not an animator), so it still glides with animations turned off in the developer options.
 
     private const val GLIDE_MS = 400L
     private var gliding = false
@@ -371,7 +387,29 @@ object Player {
     private var glideFrom = 0L
     private var glideTo = 0L
     private var glideT0 = 0L
-    private var lastFrameSeek = 0L
+    private var frameSeek = false
+    private var frameAskedAt = 0L
+    private var seekLatency = 60L
+    private var lastFrame = 0L
+    /** The key frames between the glide's start and target, in passing order (empty until read, or unreadable). */
+    private var glideKeys: List<Long> = emptyList()
+    private var glideId = 0
+    /** The shown video's key-frame index (for [keyIndexId]), opened in the background when its picture appears. */
+    private var keyIndex: KeyFrames? = null
+    private var keyIndexId = Long.MIN_VALUE
+
+    private fun openKeyIndex(s: Song) {
+        if (keyIndexId == s.id) return
+        keyIndex?.close(); keyIndex = null
+        keyIndexId = s.id
+        val u = s.externalUri?.let { Uri.parse(it) } ?: Library.uri(s)
+        Thread({
+            val k = KeyFrames.open(app, u)
+            main.post { if (keyIndexId == s.id && keyIndex == null) keyIndex = k else k?.close() }
+        }, "keyframes-open").start()
+    }
+    /** After a glide: the target, until the final seek has landed (-1 = none). */
+    private var settleTo = -1L
     /** 0.25 while ducked for another app's short sound; a glide's end restores the volume to it. */
     private var duckF = 1f
     /** Each step of a glide (the visible screen moves its sliders); set only while a screen of ours is started. */
@@ -386,27 +424,62 @@ object Player {
         override fun run() {
             if (!gliding) return
             if (mp !== glideMp) { stopGlide(); return } // another item started meanwhile
-            val now = SystemClock.uptimeMillis()
-            if (now - glideT0 >= GLIDE_MS) {
-                val to = glideTo
-                stopGlide()
-                seekTo(to, exact = true)
-                onGlide?.invoke()
-                return
-            }
-            if (now - lastFrameSeek >= 80) { // a new key frame about 12 times a second
-                lastFrameSeek = now
-                mp?.let { runCatching { it.seekTo(glideNow(), MediaPlayer.SEEK_CLOSEST_SYNC) } }
-            }
+            if (SystemClock.uptimeMillis() - glideT0 >= GLIDE_MS) { endGlide(); return }
+            glideFrame(glideNow())
             onGlide?.invoke()
             main.postDelayed(this, 16)
         }
     }
 
-    private fun stopGlide() {
-        if (!gliding) return
+    private fun glideFrame(v: Long) {
+        val p = glideMp ?: return
+        if (frameSeek) return
+        val dir = if (glideTo >= glideFrom) 1 else -1
+        // the furthest key frame the slider has reached (aimed one seek's time ahead), past the last one shown and
+        // before the target (the end's exact seek shows that)
+        val reach = v + dir * (seekLatency * kotlin.math.abs(glideTo - glideFrom) / GLIDE_MS)
+        val k = glideKeys.lastOrNull { (it - lastFrame) * dir > 0 && (reach - it) * dir >= 0 && (glideTo - it) * dir > 0 } ?: return
+        frameSeek = true; frameAskedAt = SystemClock.uptimeMillis(); lastFrame = k
+        runCatching { p.seekTo(k, MediaPlayer.SEEK_CLOSEST_SYNC) }.onFailure { frameSeek = false }
+    }
+
+    /** The end: exactly the target frame; the sound comes back once it has landed (1.5 s at the latest). */
+    private fun endGlide() {
         gliding = false
         main.removeCallbacks(glideStep)
+        val p = glideMp ?: return
+        restorePosition = glideTo; settleTo = glideTo
+        if (runCatching { p.seekTo(glideTo, MediaPlayer.SEEK_CLOSEST) }.isFailure) { settled.run(); return }
+        savePosition(glideTo)
+        main.postDelayed(settled, 1500)
+        changed()
+        onGlide?.invoke()
+    }
+
+    private val settled = Runnable {
+        if (settleTo < 0) return@Runnable
+        settleTo = -1
+        glideMp?.let { runCatching { it.setVolume(duckF * fadeVol, duckF * fadeVol) } }
+        glideMp = null
+        onGlide?.invoke()
+    }
+
+    /** A seek of [p] landed: time a frame seek, chase the glide, or finish its end. */
+    private fun onSeekDone(p: MediaPlayer) {
+        if (p !== glideMp) return
+        if (frameSeek) { frameSeek = false; seekLatency = (SystemClock.uptimeMillis() - frameAskedAt).coerceIn(30L, 400L) }
+        if (gliding) glideFrame(glideNow())
+        else if (settleTo >= 0) {
+            val cp = runCatching { p.currentPosition.toLong() }.getOrDefault(settleTo)
+            if (kotlin.math.abs(cp - settleTo) < 400) { main.removeCallbacks(settled); settled.run() }
+        }
+    }
+
+    private fun stopGlide() {
+        if (!gliding && settleTo < 0) return
+        gliding = false; frameSeek = false
+        main.removeCallbacks(glideStep); main.removeCallbacks(settled)
+        settleTo = -1
         glideMp?.let { runCatching { it.setVolume(duckF * fadeVol, duckF * fadeVol) } }
         glideMp = null
     }
@@ -511,7 +584,7 @@ object Player {
 
     private fun setFade(v: Float) {
         fadeVol = v
-        for (p in listOfNotNull(mp, nextMp)) if (!gliding || p !== glideMp) runCatching { p.setVolume(duckF * v, duckF * v) } // the gapless next one starts at it too
+        for (p in listOfNotNull(mp, nextMp)) if (p !== glideMp) runCatching { p.setVolume(duckF * v, duckF * v) } // the gapless next one starts at it too
     }
 
     /**
@@ -559,6 +632,7 @@ object Player {
         }
         p.setOnCompletionListener(::onCompletion)
         p.setOnErrorListener { which, _, _ -> onError(which); true }
+        p.setOnSeekCompleteListener { onSeekDone(it) }
         return p
     }
 
@@ -736,6 +810,7 @@ object Player {
             p.setDisplay(h)
             p.setScreenOnWhilePlaying(true) // the screen stays on only while the picture plays
             videoOn = p
+            current?.let { openKeyIndex(it) } // for ±10 s glides
         }
     }
 
@@ -762,10 +837,10 @@ object Player {
         when (change) {
             AudioManager.AUDIOFOCUS_LOSS -> { resumeOnFocusGain = false; hasFocus = false; focusLost = false; pause() }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> { if (playing) { resumeOnFocusGain = true; focusLost = true; pause(keepFocus = true) } }
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> { duckF = 0.25f; if (!gliding) mp?.let { runCatching { it.setVolume(0.25f * fadeVol, 0.25f * fadeVol) } } }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> { duckF = 0.25f; if (glideMp == null) mp?.let { runCatching { it.setVolume(0.25f * fadeVol, 0.25f * fadeVol) } } }
             AudioManager.AUDIOFOCUS_GAIN -> {
                 hasFocus = true; focusLost = false; duckF = 1f
-                if (!gliding) mp?.let { runCatching { it.setVolume(fadeVol, fadeVol) } }
+                if (glideMp == null) mp?.let { runCatching { it.setVolume(fadeVol, fadeVol) } }
                 if (resumeOnFocusGain) { resumeOnFocusGain = false; play() }
             }
         }

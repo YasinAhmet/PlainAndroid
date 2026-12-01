@@ -35,6 +35,7 @@ import app.plain.hub.Hub
 import app.plain.lang.PlainLang
 import app.plain.lang.tr
 import app.plain.ui.Sheet
+import app.plain.media.KeyFrames
 import app.plain.shared.R as SR
 
 /** How long a ±10 s jump takes to glide there (asked: 0.33–0.5 s). */
@@ -233,9 +234,9 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
         when (Focus.onChange(change, mp?.isPlaying == true, resumeOnGain)) {
             Focus.Do.PAUSE_FOR_GOOD -> { resumeOnGain = false; pause() } // e.g. Plain Music started playing
             Focus.Do.PAUSE_RESUME_LATER -> { resumeOnGain = true; pause(keepFocus = true) } // a call
-            Focus.Do.DUCK -> { duckVol = 0.25f; if (!gliding) mp?.setVolume(duckVol, duckVol) }
-            Focus.Do.RESUME -> { resumeOnGain = false; duckVol = 1f; if (!gliding) mp?.setVolume(1f, 1f); resume() }
-            Focus.Do.UNDUCK -> { duckVol = 1f; if (!gliding) mp?.setVolume(1f, 1f) }
+            Focus.Do.DUCK -> { duckVol = 0.25f; if (!gliding && settleTo < 0) mp?.setVolume(duckVol, duckVol) }
+            Focus.Do.RESUME -> { resumeOnGain = false; duckVol = 1f; if (!gliding && settleTo < 0) mp?.setVolume(1f, 1f); resume() }
+            Focus.Do.UNDUCK -> { duckVol = 1f; if (!gliding && settleTo < 0) mp?.setVolume(1f, 1f) }
             Focus.Do.NOTHING -> {}
         }
     }
@@ -1044,6 +1045,9 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
             })
         }
         fsBar.addView(fsVol, lpL(0, WRAP, 1f))
+        // 3.18: a way out on the screen itself (Back still works too)
+        fsBar.addView(icon(R.drawable.yt_ic_fullscreen_exit, sizeDp = 44, padDp = 11, desc = "") { setFullscreen(false) }
+            .desc { tr("Leave full screen", "Tam ekrandan çık") }, lpL(dp(44), dp(44)).apply { marginStart = dp(6) })
         stage.addView(fsBar, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
         // middle: a darkening scrim circle with a 1 dp outline (no lit fill); the glyph is the only light
         fsPlay = icon(R.drawable.yt_ic_pause, sizeDp = 72, padDp = 18, desc = "") { togglePlay(); kickHide() }.apply {
@@ -1371,6 +1375,8 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
     }
 
     private fun preparePlayer(uri: Uri) {
+        playUri = uri
+        openKeyIndex(uri)
         val p = MediaPlayer()
         mp = p
         prepared = false
@@ -1400,8 +1406,8 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
             updatePlayBtn(); screenOn(false); status(cacheText())
         }
         p.setOnErrorListener { _, what, extra -> if (my == seq) onPlayError(what, extra); true }
-        // a glide's key-frame seek landed: chase the glide's current point right away
-        p.setOnSeekCompleteListener { if (my == seq) { frameSeek = false; if (gliding) glideFrame(glideNow()) } }
+        // a glide's frame landed: chase the glide's current point right away (or finish its end)
+        p.setOnSeekCompleteListener { if (my == seq) onSeekDone() }
         p.setOnVideoSizeChangedListener { _, w, h -> videoFrame.setAspect(w, h); if (w > 0 && h > 0) { videoW = w; videoH = h; updatePip() } }
         p.setOnInfoListener { _, what, _ ->
             when (what) {
@@ -1462,6 +1468,7 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
         rememberPos()
         seq++
         stopGlide()
+        keyIndex?.close(); keyIndex = null
         main.removeCallbacks(tick)
         screenOn(false)
         calls.cancelAll()
@@ -1539,15 +1546,43 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
         return if (d > 0) ms.coerceIn(0, d) else ms.coerceAtLeast(0)
     }
 
-    // ---- 3.17: +-10 s glides there over 0.4 s (the picture fast-forwards through key frames) instead of one leap ----
-    // Self-timed on the display's vsync (postOnAnimation), not a ValueAnimator: with animations turned off in the
-    // developer options an animator ends at once, and the glide would be the old leap again.
+    // ---- ±10 s glides there over GLIDE_MS instead of one leap ----
+    // 3.17 seeked to "the closest key frame" of points along the way: that can lie *behind* the start, so the picture
+    // jumped back and forth. 3.18: the key frames between the start and the target are read from the file's index
+    // (KeyFrames, in the background) and shown as the slider passes them: a seek to exactly a key frame is instant
+    // and only ever moves on. One at a time (the next when the last has landed); the end lands on the exact target
+    // frame and the slider holds it until then. Self-timed on vsync (postOnAnimation): animations may be turned off.
+    /** What the player was given (a file, or the cache proxy). */
+    private var playUri: Uri? = null
+    /** Its key-frame index, opened in the background when a Watch item starts (null until then, or unreadable). */
+    private var keyIndex: KeyFrames? = null
+
+    private fun openKeyIndex(u: Uri) {
+        keyIndex?.close(); keyIndex = null
+        if (mode != PlayMode.WATCH) return // Listen never glides (no picture)
+        val my = seq; val ctx = applicationContext
+        Thread({
+            val k = KeyFrames.open(ctx, u)
+            main.post { if (my == seq && playUri == u && keyIndex == null) keyIndex = k else k?.close() }
+        }, "keyframes-open").start()
+    }
+    /** The key frames between the glide's start and target, in passing order (empty until read, or unreadable). */
+    private var glideKeys: List<Int> = emptyList()
+    private var glideId = 0
     private var gliding = false
     private var glideFrom = 0
     private var glideTo = 0
     private var glideT0 = 0L
-    /** A glide's key-frame seek is in flight; the next one waits for it (onSeekComplete). */
+    /** A glide's frame seek is in flight; the next one waits for it (onSeekComplete). */
     private var frameSeek = false
+    private var frameAskedAt = 0L
+    /** How long the last frame seek took (ms): the next one is aimed this far ahead. */
+    private var seekLatency = 60L
+    /** The last frame asked for: the next must lie further along (never back). */
+    private var lastFrame = 0
+    /** After a glide: the target the slider shows until the final seek has landed (-1 = none). */
+    private var settleTo = -1
+    private var settleUntil = 0L
     /** The player's volume outside a glide (0.25 while ducked for a notification sound). */
     private var duckVol = 1f
 
@@ -1560,13 +1595,35 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
     private val glideStep = object : Runnable {
         override fun run() {
             if (!gliding) return
-            if (android.os.SystemClock.uptimeMillis() - glideT0 >= GLIDE_MS) {
-                gliding = false; unmute()
-                seekTo(glideTo, exact = true) // the end: exactly 10 s from where it started
-                return
-            }
+            if (android.os.SystemClock.uptimeMillis() - glideT0 >= GLIDE_MS) { endGlide(); return }
             glideFrame(glideNow())
             stage.postOnAnimation(this)
+        }
+    }
+
+    /** The end: exactly the target frame; sound comes back once it has landed (or after 1.5 s at the latest). */
+    private fun endGlide() {
+        gliding = false
+        stage.removeCallbacks(glideStep)
+        val p = mp ?: run { unmute(); return }
+        settleTo = glideTo; settleUntil = android.os.SystemClock.uptimeMillis() + 1500
+        try { p.seekTo(glideTo.toLong(), MediaPlayer.SEEK_CLOSEST) } catch (_: IllegalStateException) { settleTo = -1; unmute(); return }
+        showPos(glideTo); rememberPos()
+        uiMain.removeCallbacks(settled); uiMain.postDelayed(settled, 1500)
+    }
+
+    private val settled = Runnable { if (settleTo >= 0) { settleTo = -1; unmute(); updateTime() } }
+
+    /** A seek landed: time the frame seek, chase the glide, or finish a glide's end. */
+    private fun onSeekDone() {
+        if (frameSeek) {
+            frameSeek = false
+            seekLatency = (android.os.SystemClock.uptimeMillis() - frameAskedAt).coerceIn(30L, 400L)
+        }
+        if (gliding) glideFrame(glideNow())
+        else if (settleTo >= 0) {
+            val cp = try { mp?.currentPosition ?: settleTo } catch (_: Exception) { settleTo }
+            if (Math.abs(cp - settleTo) < 400) { uiMain.removeCallbacks(settled); settled.run() }
         }
     }
 
@@ -1577,30 +1634,50 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
     private fun seekBy(d: Int) {
         val p = mp ?: return
         if (!prepared) return
-        val from = if (gliding) glideNow() else p.currentPosition
+        val from = if (gliding) glideNow() else if (settleTo >= 0) settleTo else p.currentPosition
         val to = clampPos(p, (if (gliding) glideTo else from) + d) // taps during a glide add up
         if (!canGlide(p) || to == from) { seekTo(to); return }
-        if (!gliding) try { p.setVolume(0f, 0f) } catch (_: IllegalStateException) {} // no audio chirps from the key frames
+        if (!gliding && settleTo < 0) try { p.setVolume(0f, 0f) } catch (_: IllegalStateException) {} // silent while it moves
         stage.removeCallbacks(glideStep)
+        uiMain.removeCallbacks(settled); settleTo = -1
         gliding = true
         glideFrom = from; glideTo = to
         glideT0 = android.os.SystemClock.uptimeMillis()
-        frameSeek = false
+        if (!frameSeek) lastFrame = from
+        val id = ++glideId
+        glideKeys = emptyList()
+        keyIndex?.let { kf ->
+            val a = lastFrame.toLong(); val b = to.toLong()
+            Thread({
+                val k = kf.between(a, b).map { it.toInt() }
+                main.post { if (id == glideId && gliding) { glideKeys = k; glideFrame(glideNow()) } }
+            }, "keyframes").start()
+        }
         glideStep.run()
     }
 
-    private fun glideFrame(v: Int) {
+    private fun showPos(v: Int) {
         if (!dragging) { seek.progress = v; posV.text = Text.duration(v / 1000L).ifEmpty { "0:00" }; syncFsTime() }
+    }
+
+    private fun glideFrame(v: Int) {
+        showPos(v)
         val p = mp ?: return
         if (frameSeek) return
-        frameSeek = true
-        try { p.seekTo(v.toLong(), MediaPlayer.SEEK_CLOSEST_SYNC) } catch (_: IllegalStateException) { frameSeek = false }
+        val dir = if (glideTo >= glideFrom) 1 else -1
+        // the furthest key frame the slider has reached (aimed one seek's time ahead), past the last one shown and
+        // before the target (the end's exact seek shows that)
+        val reach = v + dir * (seekLatency * Math.abs(glideTo - glideFrom) / GLIDE_MS).toInt()
+        val k = glideKeys.lastOrNull { (it - lastFrame) * dir > 0 && (reach - it) * dir >= 0 && (glideTo - it) * dir > 0 } ?: return
+        frameSeek = true; frameAskedAt = android.os.SystemClock.uptimeMillis(); lastFrame = k
+        try { p.seekTo(k.toLong(), MediaPlayer.SEEK_CLOSEST_SYNC) } catch (_: IllegalStateException) { frameSeek = false }
     }
 
     private fun stopGlide() {
-        if (!gliding) return
+        if (!gliding && settleTo < 0) return
         gliding = false
         stage.removeCallbacks(glideStep)
+        uiMain.removeCallbacks(settled); settleTo = -1
         unmute()
     }
 
@@ -1619,6 +1696,7 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
         val p = mp ?: return
         if (!prepared) return
         val pos = p.currentPosition
+        if (settleTo >= 0) { showPos(settleTo); return }
         if (!dragging && !gliding) { seek.progress = pos; posV.text = Text.duration(pos / 1000L).ifEmpty { "0:00" } }
         source?.meta?.let { m -> seek.secondaryProgress = (m.fraction * seek.max).toInt() }
         syncFsTime()
