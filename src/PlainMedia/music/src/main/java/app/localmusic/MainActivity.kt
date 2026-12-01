@@ -231,6 +231,7 @@ class MainActivity : Activity() {
         super.onStart()
         started = true
         Player.setUiVisible(true)
+        Player.onGlide = { tick() } // 3.17: the sliders follow a ±10 s glide frame by frame
         Player.addListener(onPlayer)
         if (Library.stale(this) || Library.index.byId.isEmpty()) loadLibrary() else render()
         watchMedia(true)
@@ -289,6 +290,7 @@ class MainActivity : Activity() {
         Player.removeListener(onPlayer)
         Player.savePosition()
         Store.prefs.edit().putInt("tab4", tab).putInt("libSeg", seg).apply()
+        Player.onGlide = null
         Player.setUiVisible(false) // paused: the players are released, nothing of ours keeps running
         super.onStop()
     }

@@ -66,6 +66,17 @@ class NowPlayingView(private val act: MainActivity) : FrameLayout(act) {
     var fullscreen = false
         private set
 
+    // 3.17 fullscreen overlay: a tap on the picture shows pause / play in the middle and one row at the bottom (a big
+    // time slider on the left, a small volume slider, leave fullscreen); it hides 3 s after the last touch while playing.
+    private val fsBar: LinearLayout
+    private val fsPlay: ImageView
+    private val fsSeek: SeekBar
+    private val fsPos: TextView
+    private val fsDur: TextView
+    private val fsVol: SeekBar
+    private var fsDragging = false
+    private val hideFs = Runnable { if (Player.playing) showFsControls(false) }
+
     init {
         isClickable = true // swallow touches meant for the list below
         setBackgroundColor(C.BG) // OLED: no lit gradient behind the art
@@ -95,11 +106,16 @@ class NowPlayingView(private val act: MainActivity) : FrameLayout(act) {
         artBox.addView(seekHint, LayoutParams(WRAP, WRAP, Gravity.CENTER_VERTICAL or Gravity.START).apply { setMargins(act.dp(24), 0, act.dp(24), 0) })
         val gd = GestureDetector(act, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
-            override fun onSingleTapConfirmed(e: MotionEvent): Boolean { if (picture != null) setFullscreen(!fullscreen); return true }
+            // 3.17: in fullscreen a tap shows / hides the overlay (leave with its button or Back)
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                if (picture != null) { if (fullscreen) showFsControls(fsBar.visibility != View.VISIBLE) else setFullscreen(true) }
+                return true
+            }
             override fun onDoubleTap(e: MotionEvent): Boolean {
                 val left = e.x < artBox.width / 2f
                 Player.seekBy(if (left) -SeekStep.MS else SeekStep.MS)
                 flashSeek(left)
+                kickFs()
                 return true
             }
             override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
@@ -108,6 +124,54 @@ class NowPlayingView(private val act: MainActivity) : FrameLayout(act) {
             }
         })
         artBox.setOnTouchListener { _, e -> if (inPip) false else gd.onTouchEvent(e) }
+        fsBar = LinearLayout(act).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(0xCC000000.toInt()) // a darkening scrim over the picture
+            setPadding(act.dp(16), act.dp(4), act.dp(8), act.dp(6))
+            visibility = View.GONE
+            isClickable = true // taps on the scrim keep it up instead of reaching the picture's gestures
+            setOnClickListener { kickFs() }
+        }
+        fsPos = act.text("0:00", 12f, C.DIM).apply { fontFeatureSettings = "tnum" }
+        fsDur = act.text("0:00", 12f, C.DIM).apply { fontFeatureSettings = "tnum" }
+        fun bar(tint: Int) = SeekBar(act).apply {
+            progressTintList = ColorStateList.valueOf(tint)
+            thumbTintList = ColorStateList.valueOf(tint)
+            progressBackgroundTintList = ColorStateList.valueOf(C.LINE)
+        }
+        fsSeek = bar(C.ACCENT).apply {
+            minHeight = act.dp(6); maxHeight = act.dp(6) // the big one
+            contentDescription = tr("Seek", "İlerleme çubuğu")
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar, p: Int, fromUser: Boolean) { if (fromUser) fsPos.text = Text.time(p.toLong()) }
+                override fun onStartTrackingTouch(sb: SeekBar) { fsDragging = true; removeCallbacks(hideFs) }
+                override fun onStopTrackingTouch(sb: SeekBar) { fsDragging = false; Player.seekTo(sb.progress.toLong()); kickFs() }
+            })
+        }
+        fsBar.addView(fsPos)
+        fsBar.addView(fsSeek, lpL(0, WRAP, 3f))
+        fsBar.addView(fsDur)
+        fsBar.addView(ImageView(act).apply {
+            setImageResource(R.drawable.mus_ic_volume); tint(C.DIM); contentDescription = tr("Volume", "Ses düzeyi")
+        }, lpL(act.dp(20), act.dp(20)).apply { leftMargin = act.dp(20); rightMargin = act.dp(2) })
+        fsVol = bar(C.TEXT).apply {
+            max = vol.max
+            contentDescription = tr("Volume", "Ses düzeyi")
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar, p: Int, fromUser: Boolean) { if (fromUser) { setVolume(p); if (volBar.progress != p) volBar.progress = p } }
+                override fun onStartTrackingTouch(sb: SeekBar) { removeCallbacks(hideFs) }
+                override fun onStopTrackingTouch(sb: SeekBar) { kickFs() }
+            })
+        }
+        fsBar.addView(fsVol, lpL(0, WRAP, 1f))
+        fsBar.addView(act.icon(R.drawable.mus_ic_fullscreen_exit, 44, 11, desc = tr("Leave full screen", "Tam ekrandan çık")) { setFullscreen(false) })
+        artBox.addView(fsBar, LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
+        // middle: a darkening scrim circle with a 1 dp outline (no lit fill); the glyph is the only light
+        fsPlay = act.icon(R.drawable.mus_ic_pause, 72, 20, desc = tr("Play/pause", "Oynat/duraklat")) { Player.toggle(); kickFs() }.apply {
+            background = ripple(oval(0x66000000).apply { setStroke(act.dp(1), C.OUTLINE_BTN) })
+            visibility = View.GONE
+        }
+        artBox.addView(fsPlay, LayoutParams(act.dp(72), act.dp(72), Gravity.CENTER))
         col.addView(artBox, lpL(MATCH, 0, 1f).apply { topMargin = act.dp(12); bottomMargin = act.dp(20) })
 
         val titleRow = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -217,6 +281,8 @@ class NowPlayingView(private val act: MainActivity) : FrameLayout(act) {
         from.text = "${Player.queue.pos + 1} / ${Player.queue.size}" + (if (s.album.isNotBlank()) "  ·  ${s.album}" else "") +
             if (Favourites.contains(Store.playlists, s)) "  ·  ★" else ""
         playBtn.setImageResource(if (Player.playing) R.drawable.mus_ic_pause else R.drawable.mus_ic_play)
+        fsPlay.setImageResource(if (Player.playing) R.drawable.mus_ic_pause else R.drawable.mus_ic_play)
+        if (fsBar.visibility == View.VISIBLE) kickFs() // paused: the overlay stays; playing again: hides in 3 s
         shuffleBtn.tint(if (Player.queue.shuffle) C.ACCENT else C.TEXT)
         when (Player.queue.repeat) {
             Repeat.OFF -> { repeatBtn.setImageResource(R.drawable.mus_ic_repeat); repeatBtn.tint(C.TEXT) }
@@ -261,6 +327,7 @@ class NowPlayingView(private val act: MainActivity) : FrameLayout(act) {
 
     private fun syncVolumeBar() {
         if (volBar.progress != vol.level) volBar.progress = vol.level
+        if (fsVol.progress != vol.level) fsVol.progress = vol.level
         volIcon.setImageResource(if (vol.muted) R.drawable.mus_ic_volume_off else R.drawable.mus_ic_volume)
     }
 
@@ -315,6 +382,7 @@ class NowPlayingView(private val act: MainActivity) : FrameLayout(act) {
     fun setPip(on: Boolean) {
         if (on == inPip) return
         inPip = on
+        if (on) showFsControls(false)
         if (on || !fullscreen) layoutChrome(!on)
     }
 
@@ -339,6 +407,7 @@ class NowPlayingView(private val act: MainActivity) : FrameLayout(act) {
     fun setFullscreen(on: Boolean) {
         if (on == fullscreen || (on && picture == null)) return
         fullscreen = on // (the Hub title and bar are already hidden while now playing is open)
+        if (!on) showFsControls(false)
         if (!inPip) layoutChrome(!on)
         // a landscape video turns the screen to landscape (either way round, by the sensor) while fullscreen
         val s = Player.current
@@ -360,8 +429,33 @@ class NowPlayingView(private val act: MainActivity) : FrameLayout(act) {
         }
     }
 
+    /** The fullscreen overlay (only in fullscreen with a picture). */
+    private fun showFsControls(show: Boolean) {
+        val v = if (show && fullscreen && picture != null && !inPip) View.VISIBLE else View.GONE
+        fsBar.visibility = v; fsPlay.visibility = v
+        if (v == View.VISIBLE) {
+            fsBar.bringToFront(); fsPlay.bringToFront()
+            fsPlay.setImageResource(if (Player.playing) R.drawable.mus_ic_pause else R.drawable.mus_ic_play)
+            syncVolume()
+            tick(Player.position(), Player.duration())
+            kickFs()
+        } else removeCallbacks(hideFs)
+    }
+
+    /** The overlay hides 3 s after the last touch, only while playing (one delayed post). */
+    private fun kickFs() {
+        removeCallbacks(hideFs)
+        if (fsBar.visibility == View.VISIBLE && Player.playing) postDelayed(hideFs, 3000)
+    }
+
     fun tick(pos: Long, dur: Long) {
         slider.set(pos, dur)
+        if (fsBar.visibility == View.VISIBLE) {
+            val d = dur.coerceAtMost(Int.MAX_VALUE.toLong()).toInt().coerceAtLeast(0)
+            if (fsSeek.max != d) fsSeek.max = d
+            fsDur.text = Text.time(dur)
+            if (!fsDragging) { fsSeek.progress = pos.toInt(); fsPos.text = Text.time(pos) }
+        }
         if (Player.sleepAt > 0) updateSleep()
     }
 }

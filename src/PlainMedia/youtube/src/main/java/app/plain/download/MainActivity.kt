@@ -118,6 +118,9 @@ class MainActivity : Activity() {
         player.attach(this)
         frame.addView(player.root, android.widget.FrameLayout.LayoutParams(MATCH, MATCH))
         setContentView(Hub.wrap(this, "youtube", frame))
+        // the player was attached before the Hub frame existed, so a restored full player couldn't hide the Hub's
+        // drawers and bar then (attach → onPlayerState found no frame): apply its state again now
+        onPlayerState(player.state)
         // thumb bar (layout "draft 3"): Download / Search and ⋮ sit at the bottom next to the "Youtube ▾" switcher
         Hub.bar(this)?.apply {
             // three tabs (Download / Search / Custom Feed): they scroll sideways on a narrow screen instead of pushing ⋮ out

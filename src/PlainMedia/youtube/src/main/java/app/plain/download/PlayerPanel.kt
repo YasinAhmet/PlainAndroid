@@ -35,6 +35,10 @@ import app.plain.hub.Hub
 import app.plain.lang.PlainLang
 import app.plain.lang.tr
 import app.plain.ui.Sheet
+import app.plain.shared.R as SR
+
+/** How long a ±10 s jump takes to glide there (asked: 0.33–0.5 s). */
+private const val GLIDE_MS = 400L
 
 /**
  * In-app player (MediaPlayer, no libraries). Streams go through [StreamProxy] so what is watched is cached at the
@@ -229,9 +233,9 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
         when (Focus.onChange(change, mp?.isPlaying == true, resumeOnGain)) {
             Focus.Do.PAUSE_FOR_GOOD -> { resumeOnGain = false; pause() } // e.g. Plain Music started playing
             Focus.Do.PAUSE_RESUME_LATER -> { resumeOnGain = true; pause(keepFocus = true) } // a call
-            Focus.Do.DUCK -> mp?.setVolume(0.25f, 0.25f)
-            Focus.Do.RESUME -> { resumeOnGain = false; mp?.setVolume(1f, 1f); resume() }
-            Focus.Do.UNDUCK -> mp?.setVolume(1f, 1f)
+            Focus.Do.DUCK -> { duckVol = 0.25f; if (!gliding) mp?.setVolume(duckVol, duckVol) }
+            Focus.Do.RESUME -> { resumeOnGain = false; duckVol = 1f; if (!gliding) mp?.setVolume(1f, 1f); resume() }
+            Focus.Do.UNDUCK -> { duckVol = 1f; if (!gliding) mp?.setVolume(1f, 1f) }
             Focus.Do.NOTHING -> {}
         }
     }
@@ -311,13 +315,11 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
     /** A new app language: rewrite the labels the panel built once (MainActivity rebuilds its own views). */
     fun relabel() {
         relabels.forEach { it() }
-        rotateBtn.text = rotateText()
-        qualityBtn.text = tr("Quality ${height}p", "Kalite ${height}p")
         membersV.text = tr("MEMBERS", "ÜYELER"); membersV.contentDescription = tr("Members only", "Üyelere özel")
         showEntryControls()
     }
 
-    private fun rotateText() = if (rotationLocked) tr("Rotate: locked", "Döndür: kilitli") else tr("Rotate: auto", "Döndür: otomatik")
+    private fun rotateText() = if (rotationLocked) tr("Locked", "Kilitli") else tr("Auto", "Otomatik")
     private lateinit var full: LinearLayout // the player itself: whole screen, or the mini window
     private lateinit var miniCtl: FrameLayout
     private lateinit var miniCard: LinearLayout
@@ -327,9 +329,9 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
     private lateinit var miniCardThumb: RoundImage
     private lateinit var seekHint: TextView
     private lateinit var channelV: TextView
-    private lateinit var upNextV: TextView
-    private lateinit var speedBtn: TextView
-    private lateinit var rotateBtn: TextView
+    /** 3.17: online / offline and cached / downloaded, as icons next to the title (no hint lines). */
+    private lateinit var netIcon: ImageView
+    private lateinit var storeIcon: ImageView
     private lateinit var volIcon: ImageView
     private lateinit var volBar: SeekBar
     // fullscreen: a tap shows only these (time + volume over a dark scrim); details stay behind "exit fullscreen"
@@ -338,6 +340,8 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
     private lateinit var fsPos: TextView
     private lateinit var fsDur: TextView
     private lateinit var fsVol: SeekBar
+    /** Fullscreen: pause / play in the middle of the picture, shown with [fsBar] (3.17). */
+    private lateinit var fsPlay: ImageView
     private var insetTop = 0
     private var insetBottom = 0
     private var speed = 1f
@@ -347,7 +351,8 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
     private val audio = app.getSystemService(AudioManager::class.java)
     private val vol = VolumeModel(audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC))
     private var volReceiver: BroadcastReceiver? = null
-    private val hideCtl = Runnable { if (state == PState.FULL && (fullscreen || mode == PlayMode.WATCH && mp?.isPlaying == true)) showControls(false) }
+    // 3.17: a paused fullscreen keeps its overlay (the play button in the middle) until tapped away
+    private val hideCtl = Runnable { if (state == PState.FULL && (fullscreen || mode == PlayMode.WATCH) && mp?.isPlaying == true) showControls(false) }
 
     private var videoId = ""
     private var title = ""
@@ -359,9 +364,8 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
     private var channelId: String? = null
     private var queueMode = false
     private lateinit var artChannel: TextView
-    private lateinit var prevBtn: TextView
-    private lateinit var nextBtn: TextView
-    private lateinit var queueBtn: TextView
+    private lateinit var prevBtn: ImageView
+    private lateinit var nextBtn: ImageView
 
     private var mode = PlayMode.WATCH
     private var mp: MediaPlayer? = null
@@ -402,13 +406,16 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
     private lateinit var seek: SeekBar
     private lateinit var posV: TextView
     private lateinit var durV: TextView
-    private lateinit var playBtn: TextView
-    private lateinit var watchChip: Chip
-    private lateinit var listenChip: Chip
-    private lateinit var qualityBtn: TextView
-    private lateinit var audioBtn: TextView
-    private lateinit var saveBtn: TextView
-    private lateinit var dlBtn: TextView
+    private lateinit var playBtn: ImageView
+    // 3.17 (layout 4): Watch | Listen toggle and Download up in the bar; Save, Share, ▶, ⋮, Fullscreen in one row
+    private lateinit var modeSeg: LinearLayout
+    private lateinit var watchChip: ImageView
+    private lateinit var listenChip: ImageView
+    private lateinit var saveBtn: ImageView
+    private lateinit var dlBtn: ImageView
+    /** The Audio row of ⋮: shown for dubbed videos; [audioLabel] = the language playing. */
+    private var audioShown = false
+    private var audioLabel = ""
 
     private val tick = object : Runnable {
         override fun run() {
@@ -754,6 +761,7 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
         controls.visibility = if (show && !fullscreen) View.VISIBLE else View.GONE
         topBar.visibility = if (show && !fullscreen) View.VISIBLE else View.GONE
         fsBar.visibility = if (show && fullscreen) View.VISIBLE else View.GONE
+        fsPlay.visibility = fsBar.visibility
         if (show && fullscreen) { syncFsTime(); syncVolumeBar() }
         if (show && kick) kickHide()
     }
@@ -761,7 +769,7 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
     /** Controls hide 3 s after the last touch while a video plays (one delayed post, only while the player is full). */
     private fun kickHide() {
         uiMain.removeCallbacks(hideCtl)
-        if (state == PState.FULL && (fullscreen && fsBar.visibility == View.VISIBLE || mode == PlayMode.WATCH && mp?.isPlaying == true)) uiMain.postDelayed(hideCtl, 3000)
+        if (state == PState.FULL && mp?.isPlaying == true && (fullscreen && fsBar.visibility == View.VISIBLE || mode == PlayMode.WATCH)) uiMain.postDelayed(hideCtl, 3000)
     }
 
     private fun flashSeek(text: String, left: Boolean) {
@@ -791,13 +799,24 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
         this.root.addView(root, FrameLayout.LayoutParams(MATCH, MATCH))
         topBar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(4), dp(8), dp(4)) }
         topBar.addView(icon(R.drawable.yt_ic_minimize, desc = "") { minimize() }.desc { tr("Minimise", "Küçült") })
-        val tcol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        titleV = text(title.ifEmpty { tr("Player", "Oynatıcı") }, 15f, C.TEXT, bold = true, lines = 2)
-        channelV = text(channel, 12f, C.DIM).apply { setOnClickListener { visitChannel() } }
-        tcol.addView(titleV); tcol.addView(channelV)
-        topBar.addView(tcol, lpL(0, WRAP, 1f))
+        // Watch | Listen: two icons in one outlined box, the playing one in the accent
+        modeSeg = LinearLayout(this).apply { background = outline(dpf(12)) }
+        fun seg(res: Int, m: PlayMode) = ImageView(this).apply {
+            setImageResource(res); setPadding(dp(10), dp(8), dp(10), dp(8))
+            background = ripple(null)
+            setOnClickListener { switchMode(m) }
+        }
+        watchChip = seg(R.drawable.yt_ic_eye, PlayMode.WATCH).desc { tr("Watch", "İzle") }
+        listenChip = seg(R.drawable.yt_ic_headphones, PlayMode.LISTEN).desc { tr("Listen", "Dinle") }
+        modeSeg.addView(watchChip, lpL(dp(44), dp(40)))
+        modeSeg.addView(View(this).apply { setBackgroundColor(C.OUTLINE) }, lpL(dp(1), MATCH))
+        modeSeg.addView(listenChip, lpL(dp(44), dp(40)))
+        topBar.addView(modeSeg, lpL(WRAP, WRAP).apply { marginStart = dp(4) })
+        topBar.addView(View(this), lpL(0, 1, 1f))
         membersV = membersBadge().apply { visibility = if (Store.isMembers(videoId)) View.VISIBLE else View.GONE }
         topBar.addView(membersV, lpL(WRAP, WRAP).apply { marginEnd = dp(4) })
+        dlBtn = icon(R.drawable.yt_ic_download, desc = "") { openDownload() }.desc { tr("Download…", "İndir…") }
+        topBar.addView(dlBtn)
         topBar.addView(icon(R.drawable.yt_ic_pip, desc = "") { enterPip() }.desc { tr("Picture-in-picture", "Pencere içinde pencere") })
         topBar.addView(icon(R.drawable.yt_ic_close, desc = "") { close() }.desc { tr("Close the player", "Oynatıcıyı kapat") })
         root.addView(topBar, lpL(MATCH, WRAP))
@@ -876,10 +895,23 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
         miniCard.addView(icon(R.drawable.yt_ic_close, sizeDp = 36, padDp = 9, desc = "") { close() }.desc { tr("Close the player", "Oynatıcıyı kapat") })
         root.addView(miniCard, lpL(MATCH, WRAP))
 
-        controls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(4), dp(12), dp(12)) }
-        statusV = text("", 12f, C.LABEL, lines = 3).apply { setPadding(dp(4), 0, dp(4), dp(4)) }
+        controls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(12)) }
+        // title + status icons (online / offline, cached / downloaded); hold the title for the details in words
+        titleV = text(title.ifEmpty { tr("Player", "Oynatıcı") }, 16f, C.TEXT, bold = true, lines = 2).apply {
+            setOnLongClickListener { toast(cacheText().ifEmpty { if (offlineNow()) tr("Plays offline", "Çevrimdışı oynar") else tr("Streaming", "Akış") }); true }
+        }
+        fun badge() = ImageView(this).apply { imageTintList = android.content.res.ColorStateList.valueOf(C.DIM); visibility = View.GONE }
+        netIcon = badge(); storeIcon = badge()
+        val badges = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        badges.addView(netIcon, lpL(dp(18), dp(18)).apply { marginStart = dp(8) })
+        badges.addView(storeIcon, lpL(dp(18), dp(18)).apply { marginStart = dp(6) })
+        controls.addView(TitleRow(this, titleV, badges), lpL(MATCH, WRAP))
+        channelV = text(channel, 13f, C.DIM).apply { setPadding(0, dp(2), 0, dp(4)); setOnClickListener { visitChannel() } }
+        controls.addView(channelV, lpL(WRAP, WRAP))
+        // only errors (and the bot check's line) are written out; the rest is the icons above
+        statusV = text("", 12f, C.RED, lines = 3).apply { setPadding(0, dp(2), 0, dp(2)); visibility = View.GONE }
         startOverV = text("", 13f, C.ACCENT, bold = true).apply {
-            setPadding(dp(4), dp(2), dp(4), dp(8))
+            setPadding(0, dp(2), 0, dp(4))
             visibility = View.GONE
             setOnClickListener {
                 visibility = View.GONE
@@ -890,9 +922,10 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
         }
         controls.addView(startOverV, lpL(MATCH, WRAP))
         controls.addView(statusV, lpL(MATCH, WRAP))
-        val seekRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        posV = text("0:00", 12f, C.DIM)
-        durV = text("0:00", 12f, C.DIM)
+        // one row: a big time slider on the left, a small volume slider on the right (as in fullscreen)
+        val seekRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(4), 0, 0) }
+        posV = text("0:00", 12f, C.DIM).apply { fontFeatureSettings = "tnum" }
+        durV = text("0:00", 12f, C.DIM).apply { fontFeatureSettings = "tnum" }
         seek = SeekBar(this).apply {
             minHeight = dp(6); maxHeight = dp(6) // bigger bar; the grey part = cached
             progressTintList = android.content.res.ColorStateList.valueOf(C.ACCENT)
@@ -905,63 +938,57 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
                 override fun onStopTrackingTouch(s: SeekBar) { dragging = false; seekTo(s.progress) }
             })
         }
-        seekRow.addView(posV); seekRow.addView(seek, lpL(0, WRAP, 1f)); seekRow.addView(durV)
-        controls.addView(seekRow, lpL(MATCH, WRAP))
-        // volume: the media stream, like the hardware keys (Spotify-style bar, speaker = mute)
-        val volRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(2), 0, 0) }
-        volIcon = icon(R.drawable.yt_ic_volume, sizeDp = 36, padDp = 8, desc = "") { setVolume(vol.toggleMute()); syncVolumeBar() }.desc { tr("Mute", "Sesi kapat") }
+        seekRow.addView(posV); seekRow.addView(seek, lpL(0, WRAP, 3f)); seekRow.addView(durV)
+        // volume: the media stream, like the hardware keys (speaker = mute)
+        volIcon = icon(R.drawable.yt_ic_volume, sizeDp = 36, padDp = 9, tint = C.DIM, desc = "") { setVolume(vol.toggleMute()); syncVolumeBar() }.desc { tr("Mute", "Sesi kapat") }
         volBar = SeekBar(this).apply {
             max = vol.max
             progressTintList = android.content.res.ColorStateList.valueOf(C.TEXT)
             thumbTintList = android.content.res.ColorStateList.valueOf(C.TEXT)
             progressBackgroundTintList = android.content.res.ColorStateList.valueOf(C.OUTLINE)
+            contentDescription = tr("Volume", "Ses düzeyi")
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) { if (fromUser) setVolume(p) }
                 override fun onStartTrackingTouch(s: SeekBar) { uiMain.removeCallbacks(hideCtl) }
                 override fun onStopTrackingTouch(s: SeekBar) { kickHide() }
             })
         }
-        volRow.addView(volIcon); volRow.addView(volBar, lpL(0, WRAP, 1f))
-        controls.addView(volRow, lpL(MATCH, WRAP))
-        val btnRow = LinearLayout(this).apply { gravity = Gravity.CENTER; setPadding(0, dp(6), 0, dp(6)) }
-        prevBtn = pill("⏮") { step(-1) }
-        btnRow.addView(prevBtn)
-        btnRow.addView(View(this), lpL(dp(8), 1))
-        btnRow.addView(pill("") { seekBy(-10_000); kickHide() }.say { tr("−10 s", "−10 sn") })
-        btnRow.addView(View(this), lpL(dp(12), 1))
-        playBtn = pill("▶", C.ACCENT, C.ACCENT) { togglePlay() }.apply { minWidth = dp(72) }
-        btnRow.addView(playBtn)
-        btnRow.addView(View(this), lpL(dp(12), 1))
-        btnRow.addView(pill("") { seekBy(10_000); kickHide() }.say { tr("+10 s", "+10 sn") })
-        btnRow.addView(View(this), lpL(dp(8), 1))
-        nextBtn = pill("⏭") { step(1) }
-        btnRow.addView(nextBtn)
-        controls.addView(btnRow, lpL(MATCH, WRAP))
-        upNextV = text("", 12f, C.LABEL).apply { setPadding(dp(4), 0, dp(4), dp(4)); setOnClickListener { step(1) } }
-        controls.addView(upNextV, lpL(MATCH, WRAP))
-        val chips = FlowLayout(this)
-        watchChip = Chip(this, "") { switchMode(PlayMode.WATCH) }.say { tr("Watch", "İzle") }
-        listenChip = Chip(this, "") { switchMode(PlayMode.LISTEN) }.say { tr("Listen", "Dinle") }
-        qualityBtn = pill(tr("Quality", "Kalite")) { qualityMenu() }
-        audioBtn = pill(tr("Audio", "Ses")) { audioMenu() }
-        saveBtn = pill("") { save() }.say { tr("Save", "Kaydet") }
-        dlBtn = pill("") { openDownload() }.say { tr("Download…", "İndir…") }
-        chips.addView(watchChip); chips.addView(listenChip); chips.addView(qualityBtn); chips.addView(audioBtn); chips.addView(saveBtn); chips.addView(dlBtn)
-        speedBtn = pill(Speeds.label(speed)) { speedMenu() }
-        chips.addView(speedBtn)
-        chips.addView(pill("") { setFullscreen(!fullscreen) }.say { tr("Full screen", "Tam ekran") })
-        rotateBtn = pill(rotateText()) { toggleRotation() }
-        chips.addView(rotateBtn)
-        chips.addView(pill("") { visitChannel() }.say { tr("Channel", "Kanal") })
+        seekRow.addView(volIcon, lpL(dp(36), dp(36)).apply { marginStart = dp(10) })
+        seekRow.addView(volBar, lpL(0, WRAP, 1f))
+        controls.addView(seekRow, lpL(MATCH, WRAP))
+        // the one row of buttons: Save · Share   (⏮) ▶ (⏭)   ⋮ · Fullscreen  (±10 s = double-tap the picture's sides)
+        val btnRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(10), 0, dp(2)) }
+        fun sq(res: Int, onClick: (View) -> Unit) = ImageView(this).apply {
+            setImageResource(res); imageTintList = android.content.res.ColorStateList.valueOf(C.TEXT)
+            setPadding(dp(11), dp(11), dp(11), dp(11))
+            background = ripple(outline(dpf(12)))
+            setOnClickListener(onClick)
+        }
+        fun gap(w: Int) = btnRow.addView(View(this), lpL(dp(w), 1))
+        fun flex() = btnRow.addView(View(this), lpL(0, 1, 1f))
+        saveBtn = sq(R.drawable.yt_ic_save) { save() }.desc { tr("Save", "Kaydet") }
+        btnRow.addView(saveBtn, lpL(dp(46), dp(46))); gap(8)
         // Share: tap = the link; hold = a sheet that also offers the link at the current time (?t=…)
-        chips.addView(pill("") { if (videoId.isNotEmpty()) Hold.shareLink(this, videoId, title) else toast(tr("Local file: no link to share", "Yerel dosya: paylaşılacak bağlantı yok")) }
-            .say { tr("Share", "Paylaş") }
-            .apply { setOnLongClickListener { v -> v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); shareSheet(); true } })
-        // Queue: tap = the queue; hold = shuffle what comes after the playing entry (also a row in the queue)
-        queueBtn = pill(tr("Queue", "Sıra")) { queueSheet() }
-            .apply { setOnLongClickListener { v -> v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); shuffleRest(); true } }
-        chips.addView(queueBtn)
-        controls.addView(chips, lpL(MATCH, WRAP))
+        btnRow.addView(sq(R.drawable.yt_ic_share) { if (videoId.isNotEmpty()) Hold.shareLink(this, videoId, title) else toast(tr("Local file: no link to share", "Yerel dosya: paylaşılacak bağlantı yok")) }
+            .desc { tr("Share", "Paylaş") }
+            .apply { setOnLongClickListener { v -> v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); shareSheet(); true } },
+            lpL(dp(46), dp(46)))
+        flex()
+        prevBtn = icon(R.drawable.yt_ic_prev, sizeDp = 44, padDp = 10, desc = "") { step(-1) }.desc { tr("Previous", "Önceki") }
+        btnRow.addView(prevBtn); gap(4)
+        playBtn = ImageView(this).apply {
+            setImageResource(R.drawable.yt_ic_play); imageTintList = android.content.res.ColorStateList.valueOf(C.ACCENT)
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = ripple(outline(dpf(16), C.ACCENT))
+            setOnClickListener { togglePlay() }
+        }.desc { tr("Play / pause", "Oynat / duraklat") }
+        btnRow.addView(playBtn, lpL(dp(64), dp(54))); gap(4)
+        nextBtn = icon(R.drawable.yt_ic_next, sizeDp = 44, padDp = 10, desc = "") { step(1) }.desc { tr("Next", "Sonraki") }
+        btnRow.addView(nextBtn)
+        flex()
+        btnRow.addView(sq(R.drawable.yt_ic_more_v) { moreSheet() }.desc { tr("More", "Diğer") }, lpL(dp(46), dp(46))); gap(8)
+        btnRow.addView(sq(R.drawable.yt_ic_fullscreen) { setFullscreen(!fullscreen) }.desc { tr("Full screen", "Tam ekran") }, lpL(dp(46), dp(46)))
+        controls.addView(btnRow, lpL(MATCH, WRAP))
         root.addView(controls, lpL(MATCH, WRAP))
         buildFsBar()
     }
@@ -971,10 +998,14 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
         if (::fsVol.isInitialized && fsVol.progress != vol.level) fsVol.progress = vol.level
     }
 
-    /** The fullscreen overlay: a dark scrim at the bottom of the video with the time slider and the volume slider. */
+    /**
+     * The fullscreen overlay: pause / play in the middle of the picture, and one row on a dark scrim at the bottom: a
+     * big time slider on the left, a small volume slider on the right (3.17; they were stacked before).
+     */
     private fun buildFsBar() {
         fsBar = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(0xCC000000.toInt())
             setPadding(dp(16), dp(8), dp(16), dp(10))
             visibility = View.GONE
@@ -986,23 +1017,24 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
             thumbTintList = android.content.res.ColorStateList.valueOf(tint)
             progressBackgroundTintList = android.content.res.ColorStateList.valueOf(C.OUTLINE)
         }
-        val timeRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        fsPos = text("0:00", 12f, C.DIM)
-        fsDur = text("0:00", 12f, C.DIM)
+        fsPos = text("0:00", 12f, C.DIM).apply { fontFeatureSettings = "tnum" }
+        fsDur = text("0:00", 12f, C.DIM).apply { fontFeatureSettings = "tnum" }
         fsSeek = bar(C.ACCENT).apply {
+            minHeight = dp(6); maxHeight = dp(6) // the big one (like the seek bar outside fullscreen); grey part = cached
+            secondaryProgressTintList = android.content.res.ColorStateList.valueOf(C.FAINT)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) { if (fromUser) fsPos.text = Text.duration(p / 1000L).ifEmpty { "0:00" } }
                 override fun onStartTrackingTouch(s: SeekBar) { dragging = true; uiMain.removeCallbacks(hideCtl) }
                 override fun onStopTrackingTouch(s: SeekBar) { dragging = false; seekTo(s.progress); kickHide() }
             })
         }
-        timeRow.addView(fsPos); timeRow.addView(fsSeek, lpL(0, WRAP, 1f)); timeRow.addView(fsDur)
-        fsBar.addView(timeRow, lpL(MATCH, WRAP))
-        val volRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        volRow.addView(android.widget.ImageView(this).apply {
+        fsBar.addView(fsPos)
+        fsBar.addView(fsSeek, lpL(0, WRAP, 3f))
+        fsBar.addView(fsDur)
+        fsBar.addView(android.widget.ImageView(this).apply {
             setImageResource(R.drawable.yt_ic_volume); imageTintList = android.content.res.ColorStateList.valueOf(C.DIM)
             contentDescription = tr("Volume", "Ses düzeyi")
-        }, lpL(dp(20), dp(20)).apply { marginStart = dp(6); marginEnd = dp(4) })
+        }, lpL(dp(20), dp(20)).apply { marginStart = dp(20); marginEnd = dp(2) })
         fsVol = bar(C.TEXT).apply {
             max = vol.max
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -1011,9 +1043,15 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
                 override fun onStopTrackingTouch(s: SeekBar) { kickHide() }
             })
         }
-        volRow.addView(fsVol, lpL(0, WRAP, 1f))
-        fsBar.addView(volRow, lpL(MATCH, WRAP).apply { topMargin = dp(4) })
+        fsBar.addView(fsVol, lpL(0, WRAP, 1f))
         stage.addView(fsBar, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
+        // middle: a darkening scrim circle with a 1 dp outline (no lit fill); the glyph is the only light
+        fsPlay = icon(R.drawable.yt_ic_pause, sizeDp = 72, padDp = 18, desc = "") { togglePlay(); kickHide() }.apply {
+            background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33FFFFFF),
+                oval(0x66000000).apply { setStroke(dp(1), C.OUTLINE) }, null)
+            visibility = View.GONE
+        }.desc { tr("Play / pause", "Oynat / duraklat") }
+        stage.addView(fsPlay, FrameLayout.LayoutParams(dp(72), dp(72), Gravity.CENTER))
     }
 
     private fun syncFsTime() {
@@ -1090,7 +1128,6 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
 
     private fun setSpeed(s: Float) {
         speed = s
-        speedBtn.text = Speeds.label(s)
         // setting a speed on a paused MediaPlayer starts it, so a paused player gets it on the next play()
         val p = mp
         if (p != null && prepared && p.isPlaying) try { p.playbackParams = (p.playbackParams ?: PlaybackParams()).setSpeed(s) } catch (_: Exception) {}
@@ -1098,15 +1135,13 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
 
     private fun toggleRotation() {
         rotationLocked = !rotationLocked
-        rotateBtn.text = rotateText()
         if (state == PState.FULL && !fullscreen) ui?.requestedOrientation = if (rotationLocked) ActivityInfo.SCREEN_ORIENTATION_LOCKED else ActivityInfo.SCREEN_ORIENTATION_SENSOR
     }
 
     private fun showMode() {
         val watch = mode == PlayMode.WATCH
-        watchChip.select(watch); listenChip.select(!watch)
-        qualityBtn.visibility = if (watch && localUri == null) View.VISIBLE else View.GONE
-        qualityBtn.text = tr("Quality ${height}p", "Kalite ${height}p")
+        watchChip.imageTintList = android.content.res.ColorStateList.valueOf(if (watch) C.ACCENT else C.DIM)
+        listenChip.imageTintList = android.content.res.ColorStateList.valueOf(if (watch) C.DIM else C.ACCENT)
         showAudio()
         art.visibility = if (watch) View.GONE else View.VISIBLE
         videoFrame.visibility = if (watch) View.VISIBLE else View.GONE
@@ -1116,7 +1151,7 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
             videoFrame.removeAllViews(); surfaceView = null; holder = null // Listen: no surface at all
         }
         if (!watch && videoId.isNotEmpty()) thumbs.load(artImg, videoId, dp(240))
-        titleV.text = title.ifEmpty { tr("Player", "Oynatıcı") }
+        syncTitle()
         if (state == PState.MINI) applyState() // Watch <-> Listen changes the mini window's shape
     }
 
@@ -1135,7 +1170,7 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
         }
         topBar.visibility = if (on) View.GONE else View.VISIBLE
         controls.visibility = if (on) View.GONE else View.VISIBLE
-        fsBar.visibility = View.GONE
+        fsBar.visibility = View.GONE; fsPlay.visibility = View.GONE
         uiMain.removeCallbacks(hideCtl)
         if (!on) kickHide()
     }
@@ -1145,8 +1180,12 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
         val bot = s != null && s.endsWith(BotCheck.TAP)
         statusV.setOnClickListener(if (bot) View.OnClickListener { BotCheck.open(ui ?: app, videoId.ifEmpty { null }) } else null)
         if (!bot) statusV.isClickable = false
-        statusV.text = s.orEmpty()
-        statusV.setTextColor(if (error) C.RED else C.LABEL)
+        // 3.17: only errors and the bot check's line are written out; "saved / cached / caching …" is the icons
+        val show = (error || bot) && !s.isNullOrEmpty()
+        statusV.text = if (show) s else ""
+        statusV.setTextColor(if (error) C.RED else C.ACCENT)
+        statusV.visibility = if (show) View.VISIBLE else View.GONE
+        syncTitle()
     }
 
     // ---------------------------------------------------------------------------------------------------------
@@ -1233,7 +1272,6 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
         if (m == PlayMode.WATCH && inf.members && inf.hls == null) {
             val src = Sources.membersVideo(this, inf, title, channel)
             height = src.meta.quality
-            main.post { qualityBtn.text = tr("Quality ${height}p", "Kalite ${height}p") }
             return src
         }
         return if (m == PlayMode.LISTEN) musicSource(null, inf) else hlsSource(g, net, inf)
@@ -1297,7 +1335,6 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
         val (h, ua) = loadHls(g, inf, height)
         if (h.v.isEmpty()) throw YtError(tr("YouTube sent an empty video playlist (try Listen)", "YouTube boş bir video listesi gönderdi (Dinle'yi deneyin)"), false)
         height = h.variant.height
-        main.post { qualityBtn.text = tr("Quality ${height}p", "Kalite ${height}p") }
         val key = CacheMeta.keyOf(videoId, height, h.lang)
         val old = Store.cache.get(CacheKind.VIDEO, key)
         val meta = old?.takeIf { it.total == h.v.size.toLong() && (h.a == null || h.a.size == h.v.size) }
@@ -1318,7 +1355,6 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
 
     private fun hlsOffline(m: CacheMeta): CachedSource {
         height = m.quality
-        main.post { qualityBtn.text = tr("Quality ${height}p", "Kalite ${height}p") }
         val dir = Store.cache.entryDir(CacheKind.VIDEO, m.key)
         val v = Hls.parseMedia(HlsSource.segsFile(dir, false).readText(), "https://x/")
         val a = HlsSource.segsFile(dir, true).takeIf { it.exists() }?.let { Hls.parseMedia(it.readText(), "https://x/") }
@@ -1330,7 +1366,7 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
         src.start()
         val p = try { StreamProxy(src).start() } catch (e: Exception) { status(tr("Couldn't start the player: ${e.message}", "Oynatıcı başlatılamadı: ${e.message}"), true); src.close(); return }
         proxy = p
-        titleV.text = title.ifEmpty { tr("Player", "Oynatıcı") }
+        syncTitle()
         preparePlayer(Uri.parse(p.url))
     }
 
@@ -1364,6 +1400,8 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
             updatePlayBtn(); screenOn(false); status(cacheText())
         }
         p.setOnErrorListener { _, what, extra -> if (my == seq) onPlayError(what, extra); true }
+        // a glide's key-frame seek landed: chase the glide's current point right away
+        p.setOnSeekCompleteListener { if (my == seq) { frameSeek = false; if (gliding) glideFrame(glideNow()) } }
         p.setOnVideoSizeChangedListener { _, w, h -> videoFrame.setAspect(w, h); if (w > 0 && h > 0) { videoW = w; videoH = h; updatePip() } }
         p.setOnInfoListener { _, what, _ ->
             when (what) {
@@ -1423,6 +1461,7 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
     private fun releaseAll() {
         rememberPos()
         seq++
+        stopGlide()
         main.removeCallbacks(tick)
         screenOn(false)
         calls.cancelAll()
@@ -1484,20 +1523,92 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
 
     private fun togglePlay() { if (mp?.isPlaying == true) pause() else resume() }
 
-    private fun seekTo(ms: Int) {
+    /** [exact]: land on that very frame (a glide's end); otherwise the key frame before it (quick). */
+    private fun seekTo(ms: Int, exact: Boolean = false) {
+        stopGlide()
         val p = mp ?: return
         if (!prepared) { resumeMs = ms; return }
-        // duration is -1 (or junk) for a stream without a known length and after a playback error: coerceIn(0, -1)
-        // would throw, from a double-tap, the seek bar, a notification or PiP button
-        val d = try { p.duration } catch (_: Exception) { -1 }
-        try { p.seekTo(if (d > 0) ms.coerceIn(0, d) else ms.coerceAtLeast(0)) } catch (_: IllegalStateException) { return }
+        try { p.seekTo(clampPos(p, ms).toLong(), if (exact) MediaPlayer.SEEK_CLOSEST else MediaPlayer.SEEK_PREVIOUS_SYNC) } catch (_: IllegalStateException) { return }
         updateTime(); rememberPos()
     }
 
-    private fun seekBy(d: Int) { val p = mp ?: return; if (prepared) seekTo(p.currentPosition + d) }
+    // duration is -1 (or junk) for a stream without a known length and after a playback error: coerceIn(0, -1)
+    // would throw, from a double-tap, the seek bar, a notification or PiP button
+    private fun clampPos(p: MediaPlayer, ms: Int): Int {
+        val d = try { p.duration } catch (_: Exception) { -1 }
+        return if (d > 0) ms.coerceIn(0, d) else ms.coerceAtLeast(0)
+    }
+
+    // ---- 3.17: +-10 s glides there over 0.4 s (the picture fast-forwards through key frames) instead of one leap ----
+    // Self-timed on the display's vsync (postOnAnimation), not a ValueAnimator: with animations turned off in the
+    // developer options an animator ends at once, and the glide would be the old leap again.
+    private var gliding = false
+    private var glideFrom = 0
+    private var glideTo = 0
+    private var glideT0 = 0L
+    /** A glide's key-frame seek is in flight; the next one waits for it (onSeekComplete). */
+    private var frameSeek = false
+    /** The player's volume outside a glide (0.25 while ducked for a notification sound). */
+    private var duckVol = 1f
+
+    /** Where the glide is now (ms): linear from [glideFrom] to [glideTo] over GLIDE_MS. */
+    private fun glideNow(): Int {
+        val f = ((android.os.SystemClock.uptimeMillis() - glideT0).toFloat() / GLIDE_MS).coerceIn(0f, 1f)
+        return glideFrom + ((glideTo - glideFrom) * f).toInt()
+    }
+
+    private val glideStep = object : Runnable {
+        override fun run() {
+            if (!gliding) return
+            if (android.os.SystemClock.uptimeMillis() - glideT0 >= GLIDE_MS) {
+                gliding = false; unmute()
+                seekTo(glideTo, exact = true) // the end: exactly 10 s from where it started
+                return
+            }
+            glideFrame(glideNow())
+            stage.postOnAnimation(this)
+        }
+    }
+
+    /** Only where a picture shows it; audio-only, hidden or unknown-length playback jumps at once as before. */
+    private fun canGlide(p: MediaPlayer) = mode == PlayMode.WATCH && surfaceView != null && !bg.hidden && state != PState.CLOSED &&
+        (try { p.duration } catch (_: Exception) { -1 }) > 0
+
+    private fun seekBy(d: Int) {
+        val p = mp ?: return
+        if (!prepared) return
+        val from = if (gliding) glideNow() else p.currentPosition
+        val to = clampPos(p, (if (gliding) glideTo else from) + d) // taps during a glide add up
+        if (!canGlide(p) || to == from) { seekTo(to); return }
+        if (!gliding) try { p.setVolume(0f, 0f) } catch (_: IllegalStateException) {} // no audio chirps from the key frames
+        stage.removeCallbacks(glideStep)
+        gliding = true
+        glideFrom = from; glideTo = to
+        glideT0 = android.os.SystemClock.uptimeMillis()
+        frameSeek = false
+        glideStep.run()
+    }
+
+    private fun glideFrame(v: Int) {
+        if (!dragging) { seek.progress = v; posV.text = Text.duration(v / 1000L).ifEmpty { "0:00" }; syncFsTime() }
+        val p = mp ?: return
+        if (frameSeek) return
+        frameSeek = true
+        try { p.seekTo(v.toLong(), MediaPlayer.SEEK_CLOSEST_SYNC) } catch (_: IllegalStateException) { frameSeek = false }
+    }
+
+    private fun stopGlide() {
+        if (!gliding) return
+        gliding = false
+        stage.removeCallbacks(glideStep)
+        unmute()
+    }
+
+    private fun unmute() { try { mp?.setVolume(duckVol, duckVol) } catch (_: IllegalStateException) {} }
 
     private fun updatePlayBtn() {
-        if (::playBtn.isInitialized) playBtn.text = if (mp?.isPlaying == true) "❚❚" else "▶"
+        if (::playBtn.isInitialized) playBtn.setImageResource(if (mp?.isPlaying == true) R.drawable.yt_ic_pause else R.drawable.yt_ic_play)
+        if (::fsPlay.isInitialized) fsPlay.setImageResource(if (mp?.isPlaying == true) R.drawable.yt_ic_pause else R.drawable.yt_ic_play)
         syncSession()
         updateMini()
         if (state == PState.PIP || Store.pipAuto) updatePip()
@@ -1508,7 +1619,7 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
         val p = mp ?: return
         if (!prepared) return
         val pos = p.currentPosition
-        if (!dragging) { seek.progress = pos; posV.text = Text.duration(pos / 1000L).ifEmpty { "0:00" } }
+        if (!dragging && !gliding) { seek.progress = pos; posV.text = Text.duration(pos / 1000L).ifEmpty { "0:00" } }
         source?.meta?.let { m -> seek.secondaryProgress = (m.fraction * seek.max).toInt() }
         syncFsTime()
         if (source?.meta?.complete == false) status(cacheText())
@@ -1544,13 +1655,12 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
      * dub (their tracks are looked up when tapped). Label = the language playing.
      */
     private fun showAudio() {
-        if (!::audioBtn.isInitialized) return
         val m = source?.meta
         val legacy = m != null && !m.langKnown
-        audioBtn.visibility = if (localUri == null && (tracks.size > 1 || legacy)) View.VISIBLE else View.GONE
+        audioShown = localUri == null && (tracks.size > 1 || legacy)
         val playing = if (legacy) null else m?.lang?.ifEmpty { null } ?: audioLang ?: tracks.firstOrNull { it.original }?.lang
         val t = tracks.firstOrNull { it.lang == playing }
-        audioBtn.text = tr("Audio", "Ses") + (t?.let { " · " + java.util.Locale.forLanguageTag(it.lang).getDisplayLanguage(PlainLang.locale).ifBlank { it.lang } } ?: "")
+        audioLabel = t?.let { java.util.Locale.forLanguageTag(it.lang).getDisplayLanguage(PlainLang.locale).ifBlank { it.lang } }.orEmpty()
     }
 
     private fun audioMenu() {
@@ -1612,6 +1722,47 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
         sheet.show()
     }
 
+    /** Plays without the network: a saved file, or a complete cache (the proxy reads only the copy). */
+    private fun offlineNow() = pubFile != null || localUri != null || source?.meta?.complete == true
+
+    /** The icons next to the title: online / offline, and downloaded / cached (faint while it is still caching). */
+    private fun syncTitle() {
+        if (!::titleV.isInitialized) return
+        val t = title.ifEmpty { tr("Player", "Oynatıcı") }
+        titleV.text = t
+        val m = source?.meta
+        val saved = pubFile != null || localUri != null
+        val cached = !saved && m?.complete == true
+        val caching = !saved && m != null && !m.complete
+        val known = saved || m != null
+        val offline = offlineNow()
+        netIcon.visibility = if (known) View.VISIBLE else View.GONE
+        netIcon.setImageResource(if (offline) R.drawable.yt_ic_st_offline else R.drawable.yt_ic_st_online)
+        val net = if (offline) tr("Offline", "Çevrimdışı") else tr("Online", "Çevrimiçi")
+        netIcon.contentDescription = net; netIcon.tooltipText = net
+        storeIcon.visibility = if (saved || cached || caching) View.VISIBLE else View.GONE
+        storeIcon.setImageResource(if (saved) R.drawable.yt_ic_st_saved else R.drawable.yt_ic_st_cached)
+        storeIcon.imageTintList = android.content.res.ColorStateList.valueOf(if (caching) C.FAINT else C.DIM)
+        val st = when { saved -> tr("Downloaded", "İndirildi"); cached -> tr("Cached", "Önbellekte"); caching -> tr("Caching", "Önbelleğe alınıyor"); else -> "" }
+        storeIcon.contentDescription = st; storeIcon.tooltipText = st
+        titleV.contentDescription = listOf(t, if (known) net else "", st).filter { it.isNotEmpty() }.joinToString(", ")
+        if (::saveBtn.isInitialized) saveBtn.imageTintList = android.content.res.ColorStateList.valueOf(if (saved || saveOnClose != null) C.ACCENT else C.TEXT)
+    }
+
+    /** ⋮: what was a chip before 3.17 and isn't used while watching. */
+    private fun moreSheet() {
+        val a = ui as? android.app.Activity ?: return
+        val q = Store.queue()
+        val sh = Sheet(a, C.ACCENT).header(title.ifEmpty { tr("Player", "Oynatıcı") }, channel.ifEmpty { null })
+        sh.item(SR.drawable.sheet_ic_queue, tr("Play queue", "Çalma sırası"), value = q.items.size.toString(), more = true,
+            onLong = { shuffleRest() }) { queueSheet() }
+        if (mode == PlayMode.WATCH && localUri == null) sh.item(SR.drawable.sheet_ic_video, tr("Quality", "Kalite"), value = "${height}p", more = true) { qualityMenu() }
+        if (audioShown) sh.item(SR.drawable.sheet_ic_translate, tr("Audio language", "Ses dili"), value = audioLabel.ifEmpty { null }, more = true) { audioMenu() }
+        sh.item(SR.drawable.sheet_ic_speed, tr("Speed", "Hız"), value = Speeds.label(speed), more = true) { speedMenu() }
+        sh.item(SR.drawable.sheet_ic_sync, tr("Rotation", "Döndürme"), value = rotateText()) { toggleRotation() }
+        sh.show()
+    }
+
     private fun save() {
         pubFile?.let { f -> ui?.message(tr("Save", "Kaydet"), tr("Already saved: ${f.where}", "Zaten kayıtlı: ${f.where}")); return }
         if (localUri != null) { toast(tr("This is a saved file", "Bu kayıtlı bir dosya")); return }
@@ -1649,19 +1800,14 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
         nextBtn.visibility = if (queueMode) View.VISIBLE else View.GONE
         prevBtn.alpha = if (q.hasPrev) 1f else 0.4f
         nextBtn.alpha = if (q.hasNext) 1f else 0.4f
-        queueBtn.text = tr("Queue (${q.items.size})", "Sıra (${q.items.size})")
         val local = localUri != null
-        watchChip.visibility = if (local) View.GONE else View.VISIBLE
-        listenChip.visibility = if (local) View.GONE else View.VISIBLE
+        modeSeg.visibility = if (local) View.GONE else View.VISIBLE
         saveBtn.visibility = if (local) View.GONE else View.VISIBLE
         dlBtn.visibility = if (local) View.GONE else View.VISIBLE
         artChannel.text = channel
         channelV.text = channel
         channelV.visibility = if (channel.isEmpty()) View.GONE else View.VISIBLE
-        titleV.text = title.ifEmpty { tr("Player", "Oynatıcı") }
-        val next = if (queueMode && q.hasNext) q.items.getOrNull(q.index + 1) else null
-        upNextV.text = next?.let { tr("Up next: ", "Sıradaki: ") + it.title.ifEmpty { it.id } + "  ⏭" }.orEmpty()
-        upNextV.visibility = if (next == null) View.GONE else View.VISIBLE
+        syncTitle()
         updateMini()
         membersV.visibility = if (Store.isMembers(videoId)) View.VISIBLE else View.GONE
         syncMeta()
@@ -1795,5 +1941,33 @@ class AspectFrame(ctx: Context) : FrameLayout(ctx) {
         var ch = (w / ratio).toInt()
         if (h > 0 && ch > h) { ch = h; cw = (h * ratio).toInt() }
         super.onMeasure(MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(ch, MeasureSpec.EXACTLY))
+    }
+}
+
+/**
+ * The title with the status icons right after its last line ("Big Buck Bunny ⊘ ⛁"): the title gets the width the icons
+ * leave, so a long title wraps / ellipsizes without pushing them out.
+ */
+@android.annotation.SuppressLint("ViewConstructor")
+private class TitleRow(ctx: android.content.Context, private val title: TextView, private val badges: View) : android.view.ViewGroup(ctx) {
+    init { addView(title); addView(badges) }
+
+    override fun onMeasure(ws: Int, hs: Int) {
+        val w = MeasureSpec.getSize(ws)
+        badges.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+        val bw = if (badges.visibility == View.GONE) 0 else badges.measuredWidth
+        title.measure(MeasureSpec.makeMeasureSpec((w - bw).coerceAtLeast(0), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+        setMeasuredDimension(w, maxOf(title.measuredHeight, badges.measuredHeight))
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        title.layout(0, 0, title.measuredWidth, title.measuredHeight)
+        val tl = title.layout
+        val last = ((tl?.lineCount ?: 1) - 1).coerceAtLeast(0)
+        val x = title.paddingLeft + (tl?.getLineRight(last)?.toInt() ?: title.measuredWidth)
+        val top = title.paddingTop + (tl?.getLineTop(last) ?: 0)
+        val bottom = title.paddingTop + (tl?.getLineBottom(last) ?: title.measuredHeight)
+        val y = top + (bottom - top - badges.measuredHeight) / 2
+        badges.layout(x, y, x + badges.measuredWidth, y + badges.measuredHeight)
     }
 }
