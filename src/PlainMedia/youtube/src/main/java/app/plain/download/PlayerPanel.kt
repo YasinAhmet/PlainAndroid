@@ -1365,8 +1365,30 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
         return HlsSource(this, m, v, a, Clients.VISIONOS.userAgent, null)
     }
 
+    /**
+     * The stream's data isn't coming (YouTube's server — often the ISP's own YouTube cache — not answering): the
+     * filler retries for as long as the player is open, so after a few failures in a row this says so in the error
+     * line, and takes it back once data flows. Checked once a second while a stream is filling; stops when complete.
+     */
+    private var stallShown = false
+    private val stallCheck = object : Runnable {
+        override fun run() {
+            val s = source ?: return
+            val nothingYet = s.meta.size == 0L && android.os.SystemClock.uptimeMillis() - s.startedAt > 10_000
+            val bad = !s.meta.complete && (s.failing >= 1 || nothingYet)
+            // shown again if another status line ("Buffering…") replaced it while it still holds
+            if (bad && (!stallShown || statusV.visibility != View.VISIBLE)) {
+                stallShown = true
+                status(tr("YouTube's server isn't answering · retrying…", "YouTube sunucusu yanıt vermiyor · yeniden deneniyor…"), true)
+            } else if (!bad && stallShown) { stallShown = false; status(cacheText()) }
+            if (!s.meta.complete) main.postDelayed(this, 1000)
+        }
+    }
+
     private fun startSource(src: CachedSource) {
         source = src
+        stallShown = false
+        main.removeCallbacks(stallCheck); main.postDelayed(stallCheck, 1000)
         src.start()
         val p = try { StreamProxy(src).start() } catch (e: Exception) { status(tr("Couldn't start the player: ${e.message}", "Oynatıcı başlatılamadı: ${e.message}"), true); src.close(); return }
         proxy = p
@@ -1477,6 +1499,7 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
         prepared = false
         val p = proxy; val s = source; val sv = saveOnClose
         proxy = null; source = null
+        main.removeCallbacks(stallCheck); stallShown = false
         val app = applicationContext
         if (p != null || s != null) Thread({
             p?.close() ?: s?.close() // stops the filler; the partial cache stays for next time

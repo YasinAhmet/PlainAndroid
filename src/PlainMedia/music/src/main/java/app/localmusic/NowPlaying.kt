@@ -127,7 +127,7 @@ class NowPlayingView(private val act: MainActivity) : FrameLayout(act) {
         fsBar = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(0xCC000000.toInt()) // a darkening scrim over the picture
-            setPadding(act.dp(16), act.dp(4), act.dp(8), act.dp(6))
+            setPadding(act.dp(16), act.dp(8), act.dp(16), act.dp(10)) // same as the Youtube player's
             visibility = View.GONE
             isClickable = true // taps on the scrim keep it up instead of reaching the picture's gestures
             setOnClickListener { kickFs() }
@@ -164,10 +164,11 @@ class NowPlayingView(private val act: MainActivity) : FrameLayout(act) {
             })
         }
         fsBar.addView(fsVol, lpL(0, WRAP, 1f))
-        fsBar.addView(act.icon(R.drawable.mus_ic_fullscreen_exit, 44, 11, desc = tr("Leave full screen", "Tam ekrandan çık")) { setFullscreen(false) })
+        fsBar.addView(act.icon(R.drawable.mus_ic_fullscreen_exit, 44, 11, desc = tr("Leave full screen", "Tam ekrandan çık")) { setFullscreen(false) },
+            lpL(act.dp(44), act.dp(44)).apply { leftMargin = act.dp(6) })
         artBox.addView(fsBar, LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
         // middle: a darkening scrim circle with a 1 dp outline (no lit fill); the glyph is the only light
-        fsPlay = act.icon(R.drawable.mus_ic_pause, 72, 20, desc = tr("Play/pause", "Oynat/duraklat")) { Player.toggle(); kickFs() }.apply {
+        fsPlay = act.icon(R.drawable.mus_ic_fs_pause, 72, 18, desc = tr("Play/pause", "Oynat/duraklat")) { Player.toggle(); kickFs() }.apply {
             background = ripple(oval(0x66000000).apply { setStroke(act.dp(1), C.OUTLINE_BTN) })
             visibility = View.GONE
         }
@@ -281,7 +282,7 @@ class NowPlayingView(private val act: MainActivity) : FrameLayout(act) {
         from.text = "${Player.queue.pos + 1} / ${Player.queue.size}" + (if (s.album.isNotBlank()) "  ·  ${s.album}" else "") +
             if (Favourites.contains(Store.playlists, s)) "  ·  ★" else ""
         playBtn.setImageResource(if (Player.playing) R.drawable.mus_ic_pause else R.drawable.mus_ic_play)
-        fsPlay.setImageResource(if (Player.playing) R.drawable.mus_ic_pause else R.drawable.mus_ic_play)
+        fsPlay.setImageResource(if (Player.playing) R.drawable.mus_ic_fs_pause else R.drawable.mus_ic_fs_play)
         if (fsBar.visibility == View.VISIBLE) kickFs() // paused: the overlay stays; playing again: hides in 3 s
         shuffleBtn.tint(if (Player.queue.shuffle) C.ACCENT else C.TEXT)
         when (Player.queue.repeat) {
@@ -435,7 +436,7 @@ class NowPlayingView(private val act: MainActivity) : FrameLayout(act) {
         fsBar.visibility = v; fsPlay.visibility = v
         if (v == View.VISIBLE) {
             fsBar.bringToFront(); fsPlay.bringToFront()
-            fsPlay.setImageResource(if (Player.playing) R.drawable.mus_ic_pause else R.drawable.mus_ic_play)
+            fsPlay.setImageResource(if (Player.playing) R.drawable.mus_ic_fs_pause else R.drawable.mus_ic_fs_play)
             syncVolume()
             tick(Player.position(), Player.duration())
             kickFs()

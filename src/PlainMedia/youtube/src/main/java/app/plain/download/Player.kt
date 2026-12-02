@@ -40,6 +40,10 @@ abstract class CachedSource(protected val ctx: Context, val meta: CacheMeta) {
     abstract val entryPath: String // what MediaPlayer opens, e.g. "a" or "m.m3u8"
     /** Consecutive network failures tolerated (the player: unlimited while open; a background cache job: 60). */
     @Volatile var maxTries = Int.MAX_VALUE
+    /** Network failures in a row while filling (0 = data is coming): the player shows a stall after a few. */
+    @Volatile var failing = 0
+    /** When filling started (uptime ms): no data at all for a while also counts as a stall. */
+    @Volatile var startedAt = android.os.SystemClock.uptimeMillis()
 
     /**
      * Cache job (download service, no player): fill this entry to the end on the calling thread, front to back.
@@ -193,7 +197,7 @@ class ProgressiveSource(
                     }
                     pos += n
                     wrote(n.toLong())
-                    tries = 0
+                    tries = 0; failing = 0
                     val tg = target
                     if (tg < start || tg > pos + (1 shl 20)) break // the player jumped elsewhere: go there
                 }
@@ -205,6 +209,7 @@ class ProgressiveSource(
             if (e is NoWifi || e is Expired || e is StorageFull) throw e
             // Plain network errors are retried for as long as the player is open (some ISP caches reset most TLS
             // handshakes; one segment needed 17 s of retries in the PC test). Only no-Wi-Fi / refused / a full disk end it.
+            failing = tries + 1
             if (++tries > maxTries) throw e
             Thread.sleep(minOf(200L * tries, 2000L))
         }
@@ -314,11 +319,12 @@ class HlsSource(
                 lock.notifyAll()
             }
             wrote(len)
-            tries = 0
+            tries = 0; failing = 0
         } catch (e: IOException) {
             con?.disconnect()
             if (closed || e is Cancelled) return false
             if (e is NoWifi || e is Expired || e is StorageFull) throw e
+            failing = tries + 1
             if (++tries > maxTries) throw e
             Thread.sleep(minOf(200L * tries, 2000L))
         }
