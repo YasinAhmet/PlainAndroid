@@ -16,7 +16,7 @@ import javax.net.ssl.SSLException
 object Net {
     private const val UA = "PlainSetup"
 
-    private fun open(url: String): HttpURLConnection {
+    private fun open(url: String, accept: String? = null): HttpURLConnection {
         var u = URL(url)
         if (u.protocol != "https") throw IOException(tr("Refusing a non-HTTPS link", "HTTPS olmayan bağlantı reddedildi"))
         repeat(6) { // follow redirects ourselves (release assets bounce to another host)
@@ -26,6 +26,7 @@ object Net {
             c.instanceFollowRedirects = false
             c.setRequestProperty("User-Agent", UA)
             c.setRequestProperty("Cache-Control", "no-cache")
+            if (accept != null) c.setRequestProperty("Accept", accept)
             val code = c.responseCode
             if (code in 300..399) {
                 val loc = c.getHeaderField("Location") ?: throw IOException("Redirect without a location")
@@ -40,8 +41,9 @@ object Net {
         throw IOException("Too many redirects")
     }
 
-    fun text(url: String): String {
-        val c = open(url)
+    /** [accept]: an Accept header (the GitHub API's raw file type). */
+    fun text(url: String, accept: String? = null): String {
+        val c = open(url, accept)
         try {
             return c.inputStream.use { inp ->
                 val out = java.io.ByteArrayOutputStream()

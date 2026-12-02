@@ -40,6 +40,13 @@ data class Offer(val entry: Entry, val source: Source)
 
 object Catalog {
     const val ONLINE_URL = "https://raw.githubusercontent.com/YasinAhmet/PlainAndroid/main/apps.json"
+    /**
+     * The same file through the GitHub API, read from the repository itself: raw.githubusercontent.com is a CDN that
+     * keeps a file for up to 5 minutes (it ignores no-cache and query strings), so a release didn't show on Refresh
+     * right after publishing. The API allows 60 calls an hour per network; past that, [ONLINE_URL] is used.
+     */
+    const val API_URL = "https://api.github.com/repos/YasinAhmet/PlainAndroid/contents/apps.json"
+    const val API_RAW = "application/vnd.github.raw"
     const val SELF_PKG = "app.plain.setup"
 
     fun parse(json: String): List<Entry> {

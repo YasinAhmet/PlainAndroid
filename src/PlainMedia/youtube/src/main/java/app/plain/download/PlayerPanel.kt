@@ -1583,6 +1583,10 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
     private fun openKeyIndex(u: Uri) {
         keyIndex?.close(); keyIndex = null
         if (mode != PlayMode.WATCH) return // Listen never glides (no picture)
+        // 3.20: files on the phone only (downloads, saved videos). 3.18 also opened streams through the cache proxy:
+        // a second reader there competes with the player for which segment the filler fetches, and streams stopped
+        // playing on the phone. A stream glides without the in-between frames.
+        if (u.scheme != "content" && u.scheme != "file") return
         val my = seq; val ctx = applicationContext
         Thread({
             val k = KeyFrames.open(ctx, u)

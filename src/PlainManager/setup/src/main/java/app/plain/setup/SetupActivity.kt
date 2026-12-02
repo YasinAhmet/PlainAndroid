@@ -153,7 +153,8 @@ class SetupActivity : Activity(), Installer.Listener {
         rebuild()
         worker.execute {
             val r = try {
-                val list = Catalog.parse(Net.text(Catalog.ONLINE_URL))
+                val text = try { Net.text(Catalog.API_URL, Catalog.API_RAW) } catch (_: Exception) { Net.text(Catalog.ONLINE_URL) }
+                val list = Catalog.parse(text)
                 if (list.isEmpty()) throw java.io.IOException(tr("The online app list is empty", "İnternetteki uygulama listesi boş"))
                 Result.success(list)
             } catch (e: Exception) { Result.failure(e) }
