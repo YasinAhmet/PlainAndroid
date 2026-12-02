@@ -17,12 +17,48 @@ class KeyFrames private constructor(private val ex: MediaExtractor) {
     @Volatile private var closed = false
 
     /**
+     * Every key frame (ms, ascending) once [scanAll] has read them: then [between] answers from memory, at once and
+     * on any thread, so taps in a row don't wait for a lookup. Null until then.
+     */
+    @Volatile var table: LongArray? = null
+        private set
+
+    /** Reads every key frame of the video (off the main thread, once, right after [open]). */
+    fun scanAll(max: Int = 100_000) {
+        val out = synchronized(this) {
+            if (closed) return
+            val l = ArrayList<Long>()
+            try {
+                var t = 0L
+                while (l.size < max && !closed) {
+                    ex.seekTo(t * 1000, MediaExtractor.SEEK_TO_NEXT_SYNC)
+                    val us = ex.sampleTime
+                    if (us < 0) break
+                    val ms = us / 1000
+                    if (l.isEmpty() || ms > l.last()) l += ms
+                    t = if (ms >= t) ms + 1 else t + 250
+                }
+            } catch (_: Exception) { return }
+            l
+        }
+        table = out.toLongArray()
+    }
+
+    /**
      * The key frames strictly between [from] and [to] (ms), in the order a glide passes them (descending when going
      * back). Empty when the index can't be read. Blocking: call it off the main thread.
      */
-    fun between(from: Long, to: Long, max: Int = 60): List<Long> = synchronized(this) {
-        if (closed) return emptyList()
+    fun between(from: Long, to: Long, max: Int = 60): List<Long> {
         val lo = minOf(from, to); val hi = maxOf(from, to)
+        table?.let { tb ->
+            val l = tb.filter { it > lo && it < hi }.take(max)
+            return if (to < from) l.reversed() else l
+        }
+        return synchronized(this) { scan(from, to, lo, hi, max) }
+    }
+
+    private fun scan(from: Long, to: Long, lo: Long, hi: Long, max: Int): List<Long> {
+        if (closed) return emptyList()
         val out = ArrayList<Long>()
         try {
             var t = lo + 1

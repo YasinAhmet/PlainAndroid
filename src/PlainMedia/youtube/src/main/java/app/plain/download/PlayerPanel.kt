@@ -40,6 +40,8 @@ import app.plain.shared.R as SR
 
 /** How long a ±10 s jump takes to glide there (asked: 0.33–0.5 s). */
 private const val GLIDE_MS = 400L
+/** The sound during a glide: short blips from each spot the picture passes, quietly (3.21; it was muted). */
+private const val GLIDE_VOL = 0.25f
 
 /**
  * In-app player (MediaPlayer, no libraries). Streams go through [StreamProxy] so what is watched is cached at the
@@ -1231,8 +1233,10 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
      * offline, and never a second copy), else complete caches, else ask YouTube.
      */
     private fun resolve(g: Int, wanted: PlayMode): Any {
-        // completed caches are saved first (3.3: one library), so below only the saved file or a partial cache remains
-        for (k in CacheKind.values()) for (c in Store.cache.list(k)) if (c.videoId == videoId && c.complete) try { CachePublisher.publish(this, c) } catch (_: Exception) {}
+        // 3.21: a complete cache is NOT turned into a saved file here any more. That remux (a 2-hour stream: 1124
+        // segments, 1.8 GB) took minutes, restarted with every app start, and held this queue: no video played meanwhile.
+        // A complete cache now plays offline as it is (below); it becomes a saved file in the background (on close,
+        // and once per Youtube tab start), never while it is playing.
         val music = Store.cache.list(CacheKind.MUSIC).filter { it.videoId == videoId }
         val video = Store.cache.list(CacheKind.VIDEO).filter { it.videoId == videoId }
         var m: PlayMode? = forced ?: Store.mode(videoId)
@@ -1240,6 +1244,12 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
         val savedV = Saved.find(this, videoId, Kind.VIDEO)
         if (m == null) {
             if (savedA != null && savedV == null) m = PlayMode.LISTEN else if (savedV != null && savedA == null) m = PlayMode.WATCH
+        }
+        // a complete cache decides too (it used to become a saved file first, which decided above)
+        if (m == null) {
+            val v = video.any { it.complete && it.langMatches(audioLang) }
+            val a = music.any { it.complete && it.langMatches(audioLang) }
+            if (v && !a) m = PlayMode.WATCH else if (a && !v) m = PlayMode.LISTEN
         }
         if (m == null && wanted != PlayMode.WATCH) m = wanted
         // offline: the saved file (Listen also plays a saved video, without its picture). Another audio language than
@@ -1591,6 +1601,7 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
         Thread({
             val k = KeyFrames.open(ctx, u)
             main.post { if (my == seq && playUri == u && keyIndex == null) keyIndex = k else k?.close() }
+            k?.scanAll() // every key frame, once: glides then look up from memory (taps in a row don't wait)
         }, "keyframes-open").start()
     }
     /** The key frames between the glide's start and target, in passing order (empty until read, or unreadable). */
@@ -1634,18 +1645,23 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
         stage.removeCallbacks(glideStep)
         val p = mp ?: run { unmute(); return }
         settleTo = glideTo; settleUntil = android.os.SystemClock.uptimeMillis() + 1500
-        try { p.seekTo(glideTo.toLong(), MediaPlayer.SEEK_CLOSEST) } catch (_: IllegalStateException) { settleTo = -1; unmute(); return }
+        // in flight like a frame: the next tap's frames wait for it instead of piling up behind it (a freeze)
+        frameSeek = true; finalSeek = true
+        try { p.seekTo(glideTo.toLong(), MediaPlayer.SEEK_CLOSEST) } catch (_: IllegalStateException) { frameSeek = false; finalSeek = false; settleTo = -1; unmute(); return }
         showPos(glideTo); rememberPos()
         uiMain.removeCallbacks(settled); uiMain.postDelayed(settled, 1500)
     }
 
-    private val settled = Runnable { if (settleTo >= 0) { settleTo = -1; unmute(); updateTime() } }
+    private val settled = Runnable { if (settleTo >= 0) { settleTo = -1; frameSeek = false; finalSeek = false; unmute(); updateTime() } }
+    /** The seek in flight is a glide's exact landing (its time isn't a frame seek's: not counted in [seekLatency]). */
+    private var finalSeek = false
 
     /** A seek landed: time the frame seek, chase the glide, or finish a glide's end. */
     private fun onSeekDone() {
         if (frameSeek) {
             frameSeek = false
-            seekLatency = (android.os.SystemClock.uptimeMillis() - frameAskedAt).coerceIn(30L, 400L)
+            if (finalSeek) finalSeek = false
+            else seekLatency = (android.os.SystemClock.uptimeMillis() - frameAskedAt).coerceIn(30L, 400L)
         }
         if (gliding) glideFrame(glideNow())
         else if (settleTo >= 0) {
@@ -1664,22 +1680,29 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
         val from = if (gliding) glideNow() else if (settleTo >= 0) settleTo else p.currentPosition
         val to = clampPos(p, (if (gliding) glideTo else from) + d) // taps during a glide add up
         if (!canGlide(p) || to == from) { seekTo(to); return }
-        if (!gliding && settleTo < 0) try { p.setVolume(0f, 0f) } catch (_: IllegalStateException) {} // silent while it moves
+        if (!gliding && settleTo < 0) try { p.setVolume(GLIDE_VOL * duckVol, GLIDE_VOL * duckVol) } catch (_: IllegalStateException) {} // quiet blips
         stage.removeCallbacks(glideStep)
         uiMain.removeCallbacks(settled); settleTo = -1
+        val wasGliding = gliding
         gliding = true
         glideFrom = from; glideTo = to
         glideT0 = android.os.SystemClock.uptimeMillis()
-        if (!frameSeek) lastFrame = from
+        // frames only ever move on: past the start, and past a frame already shown by this glide (taps add up)
+        val dir = if (to >= from) 1 else -1
+        lastFrame = if (wasGliding && (lastFrame - from) * dir > 0) lastFrame else from
         val id = ++glideId
-        glideKeys = emptyList()
-        keyIndex?.let { kf ->
-            val a = lastFrame.toLong(); val b = to.toLong()
-            Thread({
-                val k = kf.between(a, b).map { it.toInt() }
-                main.post { if (id == glideId && gliding) { glideKeys = k; glideFrame(glideNow()) } }
-            }, "keyframes").start()
+        val a = lastFrame; val b = to
+        val kf = keyIndex
+        val hls = source as? HlsSource
+        glideKeys = when {
+            kf?.table != null -> kf.between(a.toLong(), b.toLong()).map { it.toInt() } // from memory
+            kf == null && hls != null -> hls.cachedStarts().filter { it > minOf(a, b) && it < maxOf(a, b) }.let { if (dir < 0) it.reversed() else it }
+            else -> emptyList()
         }
+        if (kf != null && kf.table == null) Thread({ // the table isn't read yet: ask the file (first seconds of a video)
+            val k = kf.between(a.toLong(), b.toLong()).map { it.toInt() }
+            main.post { if (id == glideId && gliding) { glideKeys = k; glideFrame(glideNow()) } }
+        }, "keyframes").start()
         glideStep.run()
     }
 

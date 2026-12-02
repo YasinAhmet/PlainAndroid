@@ -140,7 +140,13 @@ class MainActivity : Activity() {
         handleIntent(intent)
         // 3.3: completed caches become saved files (also the old Cached/ folder: moved, duplicates deleted) — once
         // when this tab opens, not at every app start (the Music tab alone never runs it)
-        io.execute { try { CachePublisher.publishAll(applicationContext) } catch (_: Exception) {}; main.post { if (!isDestroyed) { renderList(); refreshCached() } } }
+        // 3.21: its own low-priority thread, not [io]: saving a long complete stream takes minutes, and everything
+        // else on [io] (lists, search) waited for it
+        val appCtx = applicationContext
+        Thread({
+            try { CachePublisher.publishAll(appCtx) } catch (_: Exception) {}
+            main.post { if (!isDestroyed) { renderList(); refreshCached() } }
+        }, "cache-publish").apply { priority = Thread.MIN_PRIORITY }.start()
     }
 
     companion object {

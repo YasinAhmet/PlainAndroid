@@ -353,16 +353,21 @@ object Player {
         val from = position()
         val to = SeekStep.target(if (gliding) glideTo else from, delta, duration()) // taps during a glide add up
         if (to == from) { seekTo(to); return }
-        if (!gliding && settleTo < 0) runCatching { p.setVolume(0f, 0f) } // silent while it moves
+        // quiet blips from each spot the picture passes (3.21; it was muted)
+        if (!gliding && settleTo < 0) runCatching { p.setVolume(GLIDE_VOL * duckF * fadeVol, GLIDE_VOL * duckF * fadeVol) }
         main.removeCallbacks(glideStep); main.removeCallbacks(settled); settleTo = -1
+        val wasGliding = gliding
         gliding = true; glideMp = p
         glideFrom = from; glideTo = to
         glideT0 = SystemClock.uptimeMillis()
-        if (!frameSeek) lastFrame = from
+        // frames only ever move on: past the start, and past a frame already shown by this glide (taps add up)
+        val dir = if (to >= from) 1 else -1
+        lastFrame = if (wasGliding && (lastFrame - from) * dir > 0) lastFrame else from
         val id = ++glideId
         glideKeys = emptyList()
         val kf = keyIndex.takeIf { keyIndexId == current?.id }
         if (kf == null) current?.let { openKeyIndex(it) } // normally open already (when the picture appeared)
+        else if (kf.table != null) glideKeys = kf.between(lastFrame, to) // from memory: taps in a row don't wait
         else {
             val a = lastFrame; val b = to
             Thread({
@@ -382,6 +387,7 @@ object Player {
     // Self-timed (not an animator), so it still glides with animations turned off in the developer options.
 
     private const val GLIDE_MS = 400L
+    private const val GLIDE_VOL = 0.25f
     private var gliding = false
     private var glideMp: MediaPlayer? = null
     private var glideFrom = 0L
@@ -406,6 +412,7 @@ object Player {
         Thread({
             val k = KeyFrames.open(app, u)
             main.post { if (keyIndexId == s.id && keyIndex == null) keyIndex = k else k?.close() }
+            k?.scanAll() // every key frame, once: glides then look up from memory
         }, "keyframes-open").start()
     }
     /** After a glide: the target, until the final seek has landed (-1 = none). */
@@ -449,16 +456,22 @@ object Player {
         main.removeCallbacks(glideStep)
         val p = glideMp ?: return
         restorePosition = glideTo; settleTo = glideTo
-        if (runCatching { p.seekTo(glideTo, MediaPlayer.SEEK_CLOSEST) }.isFailure) { settled.run(); return }
+        // in flight like a frame: the next tap's frames wait for it instead of piling up behind it (a freeze)
+        frameSeek = true; finalSeek = true
+        if (runCatching { p.seekTo(glideTo, MediaPlayer.SEEK_CLOSEST) }.isFailure) { frameSeek = false; finalSeek = false; settled.run(); return }
         savePosition(glideTo)
         main.postDelayed(settled, 1500)
         changed()
         onGlide?.invoke()
     }
 
+    /** The seek in flight is a glide's exact landing (not counted in [seekLatency]). */
+    private var finalSeek = false
+
     private val settled = Runnable {
         if (settleTo < 0) return@Runnable
         settleTo = -1
+        frameSeek = false; finalSeek = false
         glideMp?.let { runCatching { it.setVolume(duckF * fadeVol, duckF * fadeVol) } }
         glideMp = null
         onGlide?.invoke()
@@ -467,7 +480,10 @@ object Player {
     /** A seek of [p] landed: time a frame seek, chase the glide, or finish its end. */
     private fun onSeekDone(p: MediaPlayer) {
         if (p !== glideMp) return
-        if (frameSeek) { frameSeek = false; seekLatency = (SystemClock.uptimeMillis() - frameAskedAt).coerceIn(30L, 400L) }
+        if (frameSeek) {
+            frameSeek = false
+            if (finalSeek) finalSeek = false else seekLatency = (SystemClock.uptimeMillis() - frameAskedAt).coerceIn(30L, 400L)
+        }
         if (gliding) glideFrame(glideNow())
         else if (settleTo >= 0) {
             val cp = runCatching { p.currentPosition.toLong() }.getOrDefault(settleTo)

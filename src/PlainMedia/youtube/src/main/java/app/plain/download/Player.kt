@@ -274,6 +274,22 @@ class HlsSource(
 
     private fun file(audio: Boolean, i: Long) = File(dir, (if (audio) "a_" else "v_") + i + if (audio) ".aac" else ".ts")
 
+    /**
+     * Start times (ms) of the segments already on disk (video and audio). Each segment starts on a key frame, so a
+     * ±10 s glide on a stream shows these: no download, no second reader on the stream.
+     */
+    fun cachedStarts(): IntArray = synchronized(lock) {
+        val out = ArrayList<Int>()
+        var t = 0.0
+        val a = aSegs
+        for ((i, s) in vSegs.withIndex()) {
+            val n = i.toLong()
+            if (meta.done.contains(n) && (a == null || meta.aDone.contains(n))) out += (t * 1000).toInt()
+            t += s.duration
+        }
+        out.toIntArray()
+    }
+
     override fun fillStep(): Boolean {
         val audio: Boolean
         val idx: Long
@@ -479,8 +495,10 @@ object CachePublisher {
 
     /** A duplicate of an already saved file: the cached copy goes, [jobId] (if any) points at the saved one. */
     private fun dropDuplicate(ctx: Context, m: CacheMeta, have: Saved.File, jobId: Long): Saved.File {
-        if (m.published) { deletePublic(ctx, m); Store.dropJobsWithUri(m.publicUri!!) }
-        Store.cache.forget(m.kind, m.key)
+        if (!Store.cache.isBusy(m.kind, m.key)) { // playing right now: its files go next time
+            if (m.published) { deletePublic(ctx, m); Store.dropJobsWithUri(m.publicUri!!) }
+            Store.cache.forget(m.kind, m.key)
+        }
         if (jobId != 0L) Store.update(jobId) { done(it, have) }
         return have
     }
@@ -491,6 +509,8 @@ object CachePublisher {
      */
     @Synchronized fun publish(ctx: Context, m: CacheMeta, jobId: Long = 0): Saved.File? {
         if (!m.complete) return null
+        // being played (or filled) right now: its files stay; it is saved after the player lets go of it
+        if (Store.cache.isBusy(m.kind, m.key)) return null
         val kind = kindOf(m)
         val cr = ctx.contentResolver
         val started = System.currentTimeMillis()
@@ -556,7 +576,8 @@ object CachePublisher {
             audioFmt = fmt, audioQ = AudioQ.HIGH, height = if (kind == Kind.VIDEO) m.quality else 0, codec = VCodec.AVC,
             state = State.DONE, uri = f.uri, fileName = f.name, relPath = rel, finished = System.currentTimeMillis(), album = m.album,
         ))
-        Store.cache.forget(m.kind, m.key)
+        // started playing while this was being saved: the saved file is there; the copy it reads goes next time
+        if (!Store.cache.isBusy(m.kind, m.key)) Store.cache.forget(m.kind, m.key)
         return f
     }
 
