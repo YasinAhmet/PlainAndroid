@@ -52,9 +52,13 @@ object SongResume {
 
     private fun keys(id: Long): List<String> = listOfNotNull(id.toString(), videoIdOf(id))
 
-    /** Position to continue [s] from, or 0 (the newest of its keys). Opened files (negative ids) aren't remembered. */
+    /**
+     * Position to continue [s] from, or 0 (the newest of its keys). Opened files (negative ids) aren't remembered.
+     * 3.22: only videos continue (the same place as in the Youtube tab: stream, cache or download); songs always start
+     * from the beginning (the user's rule).
+     */
     fun get(s: Song): Long {
-        if (!::prefs.isInitialized || s.id < 0) return 0
+        if (!::prefs.isInitialized || s.id < 0 || !s.isVideo) return 0
         val best = keys(s.id).mapNotNull { decode(prefs.getString(it, null)) }.maxByOrNull { it.third } ?: return 0
         return pick(best, s.durationMs)
     }
@@ -70,6 +74,9 @@ object SongResume {
 
     /** Where loading a song starts: [at] unless it is not inside the song (unknown length: trusted). */
     fun startAt(at: Long, lenMs: Long): Long = if (at <= 0 || (lenMs > 0 && at >= lenMs)) 0 else at
+
+    /** Where [s] was left; a song (not a video) keeps nothing (3.22: songs start over). */
+    fun put(s: Song, posMs: Long, durMs: Long) = if (s.isVideo) put(s.id, posMs, durMs) else clear(s.id)
 
     fun put(id: Long, posMs: Long, durMs: Long) {
         if (!::prefs.isInitialized || id < 0) return

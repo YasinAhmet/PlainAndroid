@@ -1,5 +1,7 @@
 package app.localmusic
 
+import android.os.SystemClock
+
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
@@ -1269,7 +1271,7 @@ class MainActivity : Activity() {
      * Android share sheet with the file itself (its MediaStore content URI, read access granted to the receiving app).
      * The app has no internet: whichever app the user picks does the sending.
      */
-    private fun shareFile(s: Song) {
+    fun shareFile(s: Song) {
         val uri = s.externalUri?.let { android.net.Uri.parse(it) } ?: Library.uri(s)
         val type = runCatching { contentResolver.getType(uri) }.getOrNull() ?: if (s.isVideo) "video/*" else "audio/*"
         val send = Intent(Intent.ACTION_SEND).apply {
@@ -1555,11 +1557,16 @@ class MainActivity : Activity() {
         if (resumed && Player.playing) handler.postDelayed(ticker, 500)
     }
 
+    private var lastPosWrite = 0L
+
     private fun tick() {
         val pos = Player.position()
         val dur = Player.duration()
         miniProgress.set(pos, dur)
         nowPlaying?.tick(pos, dur)
+        // 3.22: a video's place is also kept every 15 s while it plays on screen (shared with the Youtube tab's player)
+        val now = SystemClock.uptimeMillis()
+        if (Player.playing && Player.current?.isVideo == true && now - lastPosWrite > 15_000) { lastPosWrite = now; Player.savePosition(pos) }
     }
 
     // --- list rows -----------------------------------------------------------------------------

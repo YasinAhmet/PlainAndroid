@@ -420,9 +420,17 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
     private var audioShown = false
     private var audioLabel = ""
 
+    /** resumeMs came from the remembered place (not a mode switch or restart): a short Listen item drops it (3.22). */
+    private var fromResume = false
+    private var lastPosWrite = 0L
+
     private val tick = object : Runnable {
         override fun run() {
             updateTime()
+            // 3.22: the place is also kept every 15 s while playing on screen, so the Music tab (or this player after a
+            // crash) finds where a video really is; the tick runs anyway, this adds no wake-ups
+            val now = android.os.SystemClock.uptimeMillis()
+            if (now - lastPosWrite > 15_000 && mp?.isPlaying == true) { lastPosWrite = now; rememberPos() }
             // keeps going through a short stall (buffering: isPlaying may read false while still meant to play)
             if (started && mp != null && (mp?.isPlaying == true || playWhenReady)) main.postDelayed(this, 500)
         }
@@ -438,6 +446,7 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
         val keys = ResumeRule.keys(e?.id ?: r.id, e?.localUri ?: r.uri)
         val at = Resume.get(keys)
         openAt(r, at)
+        fromResume = at > 0
         if (at > 0) showContinued(at)
     }
 
@@ -1421,6 +1430,11 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
             prepared = true
             seek.max = it.duration.coerceAtLeast(0)
             durV.text = Text.duration(it.duration / 1000L).ifEmpty { "0:00" }
+            // 3.22: music (a Listen item shorter than 10 min) always starts from the beginning; videos continue
+            if (fromResume && mode == PlayMode.LISTEN && it.duration in 1 until ResumeRule.LONG_MS) {
+                resumeMs = 0; main.removeCallbacks(hideStartOver); startOverV.visibility = View.GONE
+            }
+            fromResume = false
             if (resumeMs > 0) it.seekTo(resumeMs)
             if (playWhenReady) play() else { updateTime(); updatePlayBtn() }
             syncMeta()
@@ -1490,7 +1504,11 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
     private fun rememberPos() {
         val p = mp ?: return
         if (!prepared) return
-        try { Resume.put(resumeKeys(), p.currentPosition.toLong(), p.duration.toLong()) } catch (_: Exception) {}
+        try {
+            val dur = p.duration.toLong()
+            if (mode == PlayMode.LISTEN && dur in 1 until ResumeRule.LONG_MS) Resume.clear(resumeKeys()) // music keeps no place
+            else Resume.put(resumeKeys(), p.currentPosition.toLong(), dur)
+        } catch (_: Exception) {}
     }
 
     /** The app is going away (swiped from recents while playing): keep the place and the player state. */
@@ -1957,6 +1975,7 @@ class PlayerPanel private constructor(private val app: Context) : ContextWrapper
         // the next item of the queue continues where it was left if it is long (a video, a podcast); a song starts over
         val at = Resume.get(resumeKeys(), longOnly = true)
         info = null; choices = emptyList(); tracks = emptyList(); audioLang = Store.audioLang(videoId); triedOpus = false; watchFailed = false; resumeMs = at; pubFile = null; listenItag = 0
+        fromResume = at > 0
         Visited.mark(videoId)
         if (at > 0) showContinued(at)
         mode = forced ?: Store.mode(videoId) ?: PlayMode.WATCH

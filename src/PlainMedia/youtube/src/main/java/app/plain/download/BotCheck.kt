@@ -172,8 +172,26 @@ class BotCheckActivity : Activity() {
     private var finishing = false
     private var failedLoad = false
 
+    private var signInExplained = false
+
     private fun isYt(host: String) = host == "youtube.com" || host.endsWith(".youtube.com")
-    private fun isGoogle(host: String) = host == "google.com" || host == "www.google.com" || host == "consent.google.com"
+    // 3.22: any Google page but the account ones (help pages, the "unusual traffic" check, consent): before, these
+    // links were cancelled without a word and the page's buttons looked dead
+    private fun isGoogle(host: String) = (host == "google.com" || host.endsWith(".google.com") || host == "google.com.tr" || host.endsWith(".google.com.tr")) &&
+        host != "accounts.google.com" && host != "myaccount.google.com"
+
+    /** YouTube's own check only offers "Sign in": say plainly that this page can't pass it, and what may. */
+    private fun explainSignIn() {
+        say(tr("YouTube only lifts this check for signed-in users; this page stays anonymous.", "YouTube bu kontrolü yalnızca oturum açanlar için kaldırıyor; bu sayfa anonim kalır."), true)
+        if (signInExplained || isFinishing) return
+        signInExplained = true
+        android.app.AlertDialog.Builder(this)
+            .setTitle(tr("Sign-in isn't used here", "Burada oturum açılmaz"))
+            .setMessage(tr("YouTube's \"confirm you're not a bot\" button only signs you in to Google. Plain Youtube stays anonymous, so the sign-in page is blocked here.\n\nThe check is tied to your internet address. It usually goes away by itself after a while (minutes to hours), or on another network (e.g. mobile data with \"Wi-Fi only\" off). If this page instead shows Google's \"unusual traffic\" check or a consent question, answer it and tap Done.",
+                "YouTube'un \"bot olmadığınızı doğrulayın\" düğmesi yalnızca Google'da oturum açtırır. Plain Youtube anonim kalır, bu yüzden oturum açma sayfası burada engellenir.\n\nBu kontrol internet adresinize bağlıdır. Genellikle bir süre sonra (dakikalar-saatler) kendiliğinden kalkar ya da başka bir ağda (ör. \"Yalnızca Wi-Fi\" kapalıyken mobil veri) görünmez. Sayfa bunun yerine Google'ın \"olağan dışı trafik\" kontrolünü veya bir onay sorusunu gösterirse yanıtlayın ve Tamam'a dokunun."))
+            .setPositiveButton(tr("OK", "Tamam"), null)
+            .show()
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -206,13 +224,20 @@ class BotCheckActivity : Activity() {
         w.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val u = request.url
-                if (u.scheme != "https") return true // no intents / other apps
-                val host = u.host.orEmpty().lowercase()
-                if (host == "accounts.google.com" || u.path.orEmpty().startsWith("/signin") || u.path.orEmpty().startsWith("/ServiceLogin")) {
-                    say(tr("Signing in isn't used here: this confirmation stays anonymous.", "Burada oturum açılmaz: bu doğrulama anonim kalır."), true)
+                // hidden frames (YouTube's passive sign-in checks, ads) are refused quietly; only taps on the page speak
+                val shown = request.isForMainFrame
+                if (u.scheme != "https") {
+                    if (shown) say(tr("That button opens another app; this check has to stay on this page.", "Bu düğme başka bir uygulama açıyor; bu kontrol bu sayfada kalmalı."), true)
                     return true
                 }
-                return !(isYt(host) || isGoogle(host))
+                val host = u.host.orEmpty().lowercase()
+                if (host == "accounts.google.com" || host == "myaccount.google.com" || u.path.orEmpty().startsWith("/signin") || u.path.orEmpty().startsWith("/ServiceLogin")) {
+                    if (shown) explainSignIn()
+                    return true
+                }
+                if (isYt(host) || isGoogle(host)) return false
+                if (shown) say(tr("Links to other sites aren't opened here ($host).", "Başka sitelere giden bağlantılar burada açılmaz ($host)."), true)
+                return true
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
@@ -256,9 +281,8 @@ class BotCheckActivity : Activity() {
         val o = try { JSONObject(JSONObject("{\"x\":$r}").getString("x")) } catch (_: Exception) { null } ?: return
         o.optString("v").ifEmpty { null }?.let { visitor = it }
         val t = o.optString("t").lowercase()
-        if ("not a bot" in t || "confirm you" in t && "bot" in t) {
-            say(tr("YouTube's own page asks to sign in too. Playing the video here, waiting a while or another network may help; then tap Done.",
-                "YouTube'un kendi sayfası da oturum açmayı istiyor. Videoyu burada oynatmak, biraz beklemek veya başka bir ağ işe yarayabilir; sonra Tamam'a dokunun."), true)
+        if ("not a bot" in t || "confirm you" in t && "bot" in t || "bot olmad" in t) {
+            explainSignIn() // the page itself shows the sign-in wall: no button on it can pass anonymously
         } else {
             say(tr("Page loaded. If it asks for anything, answer it; then tap Done.", "Sayfa yüklendi. Bir şey sorarsa yanıtlayın; sonra Tamam'a dokunun."))
         }

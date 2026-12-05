@@ -371,19 +371,43 @@ class DownloadService : Service() {
             }
             val name = Naming.unique(Naming.title(j.title), t.out.ext, Saver.takenNames(cr, j.kind, rel))
             stage(if (t.out.converts) Phase.CONVERT else Phase.COPY, 0f)
-            // convert into a plain file first (no FUSE); 90 % of the bar is conversion, 10 % the final copy
-            val src = when (t.out.mode) {
-                SavePlan.Mode.COPY -> t.parts[0]
-                SavePlan.Mode.MERGE -> { Mux.merge(t.parts[0], t.parts[1], tmp, cancelled) { stage(Phase.CONVERT, it * 0.9f) }; tmp }
-                else -> { Mux.audio(t.parts[0], tmp, t.out.mode == SavePlan.Mode.REMUX_OGG, cancelled) { stage(Phase.CONVERT, it * 0.9f) }; tmp }
+            // 3.22: video = the two DASH parts merged by FastMux straight into the MediaStore file in one sequential
+            // pass (copy speed; no temp file, no second copy). Layouts it doesn't know fall back to MediaMuxer below.
+            var direct = false
+            if (t.out.mode == SavePlan.Mode.MERGE) {
+                val u0 = Saver.create(cr, j.kind, rel, name, t.out.mime, j.title)
+                uri = u0
+                direct = try {
+                    cr.openFileDescriptor(u0, "rwt")!!.use { pfd ->
+                        java.io.FileOutputStream(pfd.fileDescriptor).buffered(1 shl 20).use { o ->
+                            FastMux.merge(t.parts[0], t.parts[1], o, cancelled) { stage(Phase.CONVERT, it) }
+                        }
+                    }
+                    true
+                } catch (e: FastMux.Unsupported) { false }
             }
-            // audio: title / artist / album tags + cover art, written during the copy (time included in "saved in")
-            val tags = if (j.kind == Kind.AUDIO) TagSet(j.title, channel, album, t.jpeg) else null
-            val u = Saver.create(cr, j.kind, rel, name, t.out.mime, j.title)
-            uri = u
-            Art.saveTagged(cr, u, src, t.out.ext == "ogg", tags, cancelled) { f ->
-                if (t.out.converts) stage(Phase.CONVERT, 0.9f + f * 0.1f) else stage(Phase.COPY, f)
+            if (!direct) {
+                // convert into a plain file first (no FUSE); 90 % of the bar is conversion, 10 % the final copy
+                val src = when (t.out.mode) {
+                    SavePlan.Mode.COPY -> t.parts[0]
+                    SavePlan.Mode.MERGE -> { Mux.merge(t.parts[0], t.parts[1], tmp, cancelled) { stage(Phase.CONVERT, it * 0.9f) }; tmp }
+                    SavePlan.Mode.REMUX_M4A -> {
+                        // DASH M4A -> regular M4A at copy speed; MediaMuxer only for layouts FastMux refuses
+                        try { tmp.outputStream().buffered(1 shl 20).use { o -> FastMux.audio(t.parts[0], o, cancelled) { stage(Phase.CONVERT, it * 0.9f) } } }
+                        catch (e: FastMux.Unsupported) { Mux.audio(t.parts[0], tmp, false, cancelled) { stage(Phase.CONVERT, it * 0.9f) } }
+                        tmp
+                    }
+                    else -> { Mux.audio(t.parts[0], tmp, t.out.mode == SavePlan.Mode.REMUX_OGG, cancelled) { stage(Phase.CONVERT, it * 0.9f) }; tmp }
+                }
+                // audio: title / artist / album tags + cover art, written during the copy (time included in "saved in")
+                val tags = if (j.kind == Kind.AUDIO) TagSet(j.title, channel, album, t.jpeg) else null
+                val u1 = uri ?: Saver.create(cr, j.kind, rel, name, t.out.mime, j.title)
+                uri = u1
+                Art.saveTagged(cr, u1, src, t.out.ext == "ogg", tags, cancelled) { f ->
+                    if (t.out.converts) stage(Phase.CONVERT, 0.9f + f * 0.1f) else stage(Phase.COPY, f)
+                }
             }
+            val u = uri!!
             if (cancelled()) throw Cancelled()
             Saver.publish(cr, u)
             val shown = Saver.displayName(cr, u) ?: name

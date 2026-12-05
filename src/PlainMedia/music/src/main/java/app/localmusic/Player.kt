@@ -329,7 +329,7 @@ object Player {
     /** Long items (videos, podcasts: 10 min or more) the queue moves on to continue where they were left; songs start over. */
     private fun autoStart(id: Long? = queue.current()): Long {
         val s = id?.let { songOf(it) } ?: return 0
-        return if (s.isVideo || s.durationMs >= LONG_MS) SongResume.get(s) else 0
+        return if (s.isVideo) SongResume.get(s) else 0 // 3.22: songs (even long ones) start over
     }
     private const val LONG_MS = 10 * 60_000L
 
@@ -888,7 +888,7 @@ object Player {
     fun savePosition(pos: Long = position()) {
         if (!::app.isInitialized) return
         Store.prefs.edit().putLong("position", pos).apply()
-        current?.let { if (it.id == loadedId) SongResume.put(it.id, pos, lengthOf(it)) }
+        current?.let { if (it.id == loadedId) SongResume.put(it, pos, lengthOf(it)) }
     }
 
     /** The song the player holds now ([mp]); its position is kept per song when another one is loaded (3.3). */
@@ -903,7 +903,7 @@ object Player {
         if (id == Long.MIN_VALUE || mp == null) return
         val s = songOf(id) ?: return
         val pos = if (playing) mp?.let { runCatching { it.currentPosition.toLong() }.getOrNull() } ?: restorePosition else restorePosition
-        SongResume.put(id, pos, lengthOf(s))
+        SongResume.put(s, pos, lengthOf(s))
     }
 
     private fun saveQueue() {
