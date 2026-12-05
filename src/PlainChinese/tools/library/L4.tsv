@@ -1,0 +1,240 @@
+greet	w	感谢	to thank; grateful
+greet	w	抱歉	sorry
+greet	w	麻烦	to trouble; troublesome
+greet	w	打扰	to disturb, bother
+greet	w	原谅	to forgive
+greet	w	道歉	to apologize
+greet	w	祝贺	to congratulate
+greet	w	礼貌	polite; manners
+greet	w	握手	to shake hands
+greet	w	干杯	cheers; to toast
+greet	w	咱们	we (including you)
+greet	w	随便	as you like; casual
+greet	s	不好意思，打扰您一下。	Excuse me, sorry to bother you for a moment.
+greet	s	麻烦你帮我把门开一下。	Could I trouble you to open the door for me?
+greet	s	非常感谢你这段时间的照顾。	Thank you so much for looking after me all this time.
+greet	s	真抱歉，让你等了这么久。	I am so sorry to have kept you waiting so long.
+greet	s	祝贺你顺利通过了考试！	Congratulations on passing the exam!
+greet	s	这是我的错，请你原谅我。	This is my fault; please forgive me.
+greet	s	来，为我们的友谊干杯！	Come on, a toast to our friendship!
+greet	s	如果方便的话，请给我回个电话。	If it is convenient, please call me back.
+people	w	父亲	father
+people	w	母亲	mother
+people	w	亲戚	relative
+people	w	孙子	grandson
+people	w	儿童	children
+people	w	年龄	age
+people	w	性格	personality
+people	w	脾气	temper
+people	w	个子	height, build
+people	w	帅	handsome
+people	w	幽默	humorous
+people	w	诚实	honest
+people	s	我父亲的脾气比我母亲好。	My father has a better temper than my mother.
+people	s	他虽然个子不高，但是很帅。	Although he is not tall, he is very handsome.
+people	s	她性格活泼，大家都喜欢她。	She has a lively personality, and everyone likes her.
+people	s	我和他是在大学里认识的。	He and I met at university.
+people	s	春节的时候，亲戚们都会来我家。	At Spring Festival, all our relatives come to our house.
+people	s	他们俩从小一起长大。	The two of them grew up together.
+people	s	孩子被爷爷奶奶照顾得很好。	The child is very well looked after by the grandparents.
+people	s	你跟你姐姐长得一点儿也不像。	You and your older sister do not look alike at all.
+time	w	平时	usually, normally
+time	w	后来	later, afterwards
+time	w	将来	the future
+time	w	当时	at that time
+time	w	刚刚	just now, just
+time	w	暂时	temporarily
+time	w	提前	in advance, early
+time	w	准时	on time, punctual
+time	w	按时	on schedule
+time	w	及时	in time, promptly
+time	w	偶尔	occasionally
+time	w	来不及	too late (to do)
+time	s	请大家明天准时到，不要迟到。	Everyone, please arrive on time tomorrow; do not be late.
+time	s	我们最好提前半个小时出发。	We had better set off half an hour early.
+time	s	现在去火车站还来得及吗？	Is there still time to make it to the train station?
+time	s	会议被推迟到下星期三了。	The meeting has been postponed to next Wednesday.
+time	s	我平时七点起床，周末起得比较晚。	I usually get up at seven, and a bit later on weekends.
+time	s	快点儿，再不走就来不及了。	Hurry up; if we do not leave now, we will not make it.
+time	s	我大概还要十分钟才能到。	I will probably need another ten minutes to get there.
+time	s	时间过得真快，马上又要过年了。	Time really flies; it is almost New Year again.
+food	w	饺子	dumplings
+food	w	汤	soup
+food	w	盐	salt
+food	w	饮料	drink, beverage
+food	w	巧克力	chocolate
+food	w	饼干	biscuit, cookie
+food	w	西红柿	tomato
+food	w	味道	taste, flavor
+food	w	辣	spicy
+food	w	酸	sour
+food	w	咸	salty
+food	w	尝	to taste, try
+food	s	这个菜有点儿咸，下次少放点儿盐。	This dish is a bit salty; use less salt next time.
+food	s	我吃不了太辣的，有不辣的菜吗？	I cannot handle very spicy food; do you have any dishes that are not spicy?
+food	s	你尝尝这个汤，味道怎么样？	Have a taste of this soup. How is it?
+food	s	服务员，我们点的饺子还没上。	Waiter, the dumplings we ordered have not come yet.
+food	s	吃不完的菜可以打包带走吗？	Can we take the leftover food to go?
+food	s	今天我请客，你们想吃什么随便点。	It is my treat today; order whatever you like.
+food	s	除了啤酒，你们还有什么饮料？	Besides beer, what other drinks do you have?
+food	s	这家店的西红柿鸡蛋面特别香。	The tomato and egg noodles at this place are really delicious.
+shop	w	价格	price
+shop	w	打折	to give a discount
+shop	w	免费	free of charge
+shop	w	信用卡	credit card
+shop	w	人民币	renminbi (Chinese currency)
+shop	w	购物	to go shopping
+shop	w	逛	to stroll, browse shops
+shop	w	顾客	customer
+shop	w	售货员	shop assistant
+shop	w	质量	quality
+shop	w	塑料袋	plastic bag
+shop	w	节约	to save, economize
+shop	s	这件衣服现在打几折？	What is the discount on this piece of clothing now?
+shop	s	请问，这里可以刷信用卡吗？	Excuse me, can I pay by credit card here?
+shop	s	这双鞋有点儿小，有大一号的吗？	These shoes are a bit small; do you have them one size up?
+shop	s	我可以试一下这条裙子吗？	May I try on this skirt?
+shop	s	虽然价格不便宜，但是质量很好。	Although the price is not cheap, the quality is very good.
+shop	s	如果大小不合适，可以拿来换吗？	If the size does not fit, can I bring it back to exchange it?
+shop	s	不用塑料袋，我自己带了包。	No plastic bag needed; I brought my own bag.
+shop	s	这两个差不多，我不知道选哪个好。	These two are about the same; I do not know which one to pick.
+move	w	交通	traffic, transport
+move	w	堵车	traffic jam
+move	w	加油站	gas station
+move	w	乘坐	to ride, travel by
+move	w	座位	seat
+move	w	方向	direction
+move	w	距离	distance
+move	w	公里	kilometer
+move	w	入口	entrance
+move	w	对面	opposite, across from
+move	w	桥	bridge
+move	w	出发	to set off
+move	s	路上堵车了，我可能会晚到一会儿。	There is a traffic jam; I may arrive a little late.
+move	s	师傅，麻烦您开快一点儿，我快来不及了。	Driver, could you go a bit faster? I am running out of time.
+move	s	师傅，请在前面的路口停一下。	Driver, please stop at the intersection ahead.
+move	s	一直往前走，过了桥就到了。	Keep going straight; it is right after the bridge.
+move	s	从这儿到火车站大约有五公里。	It is about five kilometers from here to the train station.
+move	s	请问，这个座位有人吗？	Excuse me, is this seat taken?
+move	s	你走错方向了，地铁站在对面。	You are going the wrong way; the subway station is across the street.
+move	s	上下班的时候，坐地铁比开车快得多。	At rush hour, taking the subway is much faster than driving.
+home	w	钥匙	key
+home	w	沙发	sofa
+home	w	家具	furniture
+home	w	窗户	window
+home	w	镜子	mirror
+home	w	洗衣机	washing machine
+home	w	垃圾桶	trash can
+home	w	毛巾	towel
+home	w	牙膏	toothpaste
+home	w	收拾	to tidy up
+home	w	租	to rent
+home	w	醒	to wake up
+home	s	我把钥匙忘在办公室了。	I left my keys at the office.
+home	s	外面下雨了，快把窗户关上。	It is raining outside; quick, close the windows.
+home	s	洗衣机坏了，要找人来修一下。	The washing machine is broken; we need to get someone to fix it.
+home	s	我打算在公司附近租个房子。	I plan to rent a place near my office.
+home	s	客人快到了，快把房间收拾一下。	The guests are almost here; quickly tidy up the room.
+home	s	我今天早上五点就醒了。	I woke up as early as five this morning.
+home	s	你下楼的时候顺便把垃圾扔了吧。	Take the trash out on your way downstairs, will you?
+home	s	他喜欢躺在沙发上看电视。	He likes lying on the sofa watching TV.
+health	w	咳嗽	to cough
+health	w	肚子	belly, stomach
+health	w	打针	to get an injection
+health	w	大夫	doctor
+health	w	护士	nurse
+health	w	皮肤	skin
+health	w	减肥	to lose weight
+health	w	抽烟	to smoke
+health	w	散步	to take a walk
+health	w	难受	to feel unwell
+health	w	困	sleepy
+health	w	躺	to lie down
+health	s	我咳嗽得很厉害，晚上都睡不着。	I am coughing badly and cannot even sleep at night.
+health	s	我肚子疼，可能是吃了不干净的东西。	My stomach hurts; maybe I ate something that was not clean.
+health	s	大夫，这种药一天吃几次？	Doctor, how many times a day should I take this medicine?
+health	s	医生让我爸爸不要再抽烟了。	The doctor told my dad to stop smoking.
+health	s	为了减肥，她每天晚饭后都去散步。	To lose weight, she goes for a walk after dinner every day.
+health	s	你脸色不太好，是不是哪儿不舒服？	You do not look well; are you feeling unwell?
+health	s	我昨晚没睡好，现在特别困。	I did not sleep well last night and am really sleepy now.
+health	s	打完针以后，我感觉好多了。	After the injection, I felt much better.
+work	w	工资	salary, wages
+work	w	加班	to work overtime
+work	w	出差	to go on a business trip
+work	w	请假	to ask for leave
+work	w	招聘	to recruit, hire
+work	w	申请	to apply for
+work	w	毕业	to graduate
+work	w	专业	major; professional
+work	w	经验	experience
+work	w	任务	task
+work	w	打印	to print
+work	w	翻译	to translate; translator
+work	s	我想请一天假，去医院看病。	I would like to take a day off to see a doctor.
+work	s	经理让我下星期去上海出差。	The manager is sending me to Shanghai on business next week.
+work	s	最近工作太忙，我每天都要加班。	Work has been so busy lately that I have to work overtime every day.
+work	s	请把这份材料复印三份。	Please make three copies of this document.
+work	s	你大学学的是什么专业？	What did you major in at university?
+work	s	这份工作虽然很累，但是工资很高。	Although this job is tiring, the pay is high.
+work	s	他刚毕业，还没有什么工作经验。	He has just graduated and does not have much work experience yet.
+work	s	我已经申请了三家公司，还在等消息。	I have applied to three companies and am still waiting to hear back.
+feel	w	紧张	nervous
+feel	w	兴奋	excited
+feel	w	失望	disappointed
+feel	w	伤心	sad, heartbroken
+feel	w	后悔	to regret
+feel	w	羡慕	to envy
+feel	w	讨厌	to dislike, hate
+feel	w	无聊	boring; bored
+feel	w	轻松	relaxed, easy
+feel	w	感动	moved, touched
+feel	w	心情	mood
+feel	w	看法	opinion, view
+feel	s	第一次见她的父母，我特别紧张。	Meeting her parents for the first time, I was really nervous.
+feel	s	我觉得这个电影挺无聊的。	I find this movie pretty boring.
+feel	s	我很后悔当时没有听你的话。	I really regret not listening to you back then.
+feel	s	你别生气了，他只是开个玩笑。	Do not be angry; he was only joking.
+feel	s	听到这个消息，大家都很吃惊。	Everyone was very surprised to hear this news.
+feel	s	真羡慕你，每年都能出国旅游。	I really envy you; you get to travel abroad every year.
+feel	s	我对这次考试的成绩很失望。	I am very disappointed with my results on this exam.
+feel	s	我越来越喜欢这里的生活了。	I like life here more and more.
+travel	w	签证	visa
+travel	w	导游	tour guide
+travel	w	起飞	to take off
+travel	w	航班	flight
+travel	w	风景	scenery
+travel	w	参观	to visit (a place)
+travel	w	气候	climate
+travel	w	温度	temperature
+travel	w	暖和	warm
+travel	w	凉快	pleasantly cool
+travel	w	长城	the Great Wall
+travel	w	大使馆	embassy
+travel	s	请问，还有空房间吗？我想住两晚。	Excuse me, do you have any rooms available? I would like to stay two nights.
+travel	s	由于天气原因，航班推迟了两个小时。	Due to the weather, the flight was delayed by two hours.
+travel	s	飞机还有半个小时就要起飞了。	The plane takes off in half an hour.
+travel	s	办签证需要准备哪些材料？	What documents do I need to prepare to apply for a visa?
+travel	s	这里的风景比照片上还要美。	The scenery here is even more beautiful than in the photos.
+travel	s	北方的冬天又冷又干燥。	Winters in the north are cold and dry.
+travel	s	导游说明天早上八点在宾馆门口集合。	The guide said we will meet at the hotel entrance at eight tomorrow morning.
+travel	s	今天比昨天暖和多了，出去走走吧。	It is much warmer today than yesterday; let us go out for a walk.
+social	w	聊天	to chat
+social	w	约会	date; appointment
+social	w	邀请	to invite
+social	w	请客	to treat (someone)
+social	w	开玩笑	to joke
+social	w	网站	website
+social	w	密码	password
+social	w	号码	number
+social	w	联系	to contact
+social	w	热闹	lively, bustling
+social	w	流行	popular, in fashion
+social	w	活动	activity, event
+social	s	我想邀请你来参加我的生日晚会。	I would like to invite you to my birthday party.
+social	s	能把你的手机号码告诉我吗？	Could you tell me your mobile number?
+social	s	我把密码忘了，怎么也想不起来。	I forgot my password and just cannot remember it.
+social	s	到家以后给我发个消息。	Send me a message when you get home.
+social	s	以后咱们要经常联系。	Let us keep in touch often from now on.
+social	s	我们一边喝咖啡一边聊天吧。	Let us chat over a coffee.
+social	s	这首歌最近在网上特别流行。	This song has been really popular online lately.
+social	s	一到周末，这儿就特别热闹。	It gets really lively here as soon as the weekend comes.

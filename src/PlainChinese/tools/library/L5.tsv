@@ -1,0 +1,240 @@
+greet	w	不好意思	sorry; excuse me
+greet	w	打招呼	to greet, say hello
+greet	w	问候	to send regards
+greet	w	光临	to visit (honorific)
+greet	w	劳驾	excuse me (asking a favor)
+greet	w	不要紧	it doesn't matter
+greet	w	荣幸	honored
+greet	w	称呼	to address; form of address
+greet	w	祝福	blessing; to wish well
+greet	w	转告	to pass on a message
+greet	w	请求	to request; request
+greet	w	答应	to agree; to promise
+greet	s	不好意思，打扰您一下，方便说话吗？	Sorry to bother you, is now a good time to talk?
+greet	s	劳驾，请问洗手间在什么地方？	Excuse me, could you tell me where the restroom is?
+greet	s	好久没联系了，你最近过得怎么样？	We haven't been in touch for ages. How have you been lately?
+greet	s	回去以后，请代我向你父母问好。	When you get back, please give my regards to your parents.
+greet	s	欢迎光临，请问您一共几位？	Welcome! How many are in your party?
+greet	s	这点小事不要紧，你别放在心上。	It's a small thing and doesn't matter, so don't take it to heart.
+greet	s	能认识您是我的荣幸，以后多联系。	It's an honor to meet you. Let's keep in touch.
+greet	s	麻烦你转告他，会议改到明天下午了。	Please let him know the meeting has been moved to tomorrow afternoon.
+people	w	家庭	family; household
+people	w	兄弟	brothers
+people	w	姑娘	girl; young woman
+people	w	婚姻	marriage
+people	w	太太	wife; Mrs.
+people	w	舅舅	uncle (mother's brother)
+people	w	姑姑	aunt (father's sister)
+people	w	姥姥	grandma (mother's mother)
+people	w	伙伴	partner; companion
+people	w	小伙子	young man
+people	w	离婚	to divorce
+people	w	婚礼	wedding
+people	s	我们俩从小一起长大，就像亲兄弟一样。	The two of us grew up together and are just like real brothers.
+people	s	她和丈夫性格不同，但相处得很好。	She and her husband have different personalities, but they get along well.
+people	s	我舅舅退休以后，搬回老家住了。	After my uncle retired, he moved back to his hometown.
+people	s	他们恋爱了五年，下个月终于要结婚了。	They've been dating for five years and are finally getting married next month.
+people	s	姥姥年纪大了，我们轮流照顾她。	Grandma is getting old, so we take turns looking after her.
+people	s	婚姻需要双方互相理解和信任。	A marriage needs both sides to understand and trust each other.
+people	s	那个小伙子为人老实，大家都很喜欢他。	That young man is honest, and everyone likes him.
+people	s	父母离婚以后，他一直跟着姑姑生活。	After his parents divorced, he lived with his aunt.
+time	w	目前	at present
+time	w	未来	future
+time	w	曾经	once; previously
+time	w	秒	second (of time)
+time	w	期间	period; during
+time	w	立刻	immediately
+time	w	日期	date
+time	w	傍晚	early evening, dusk
+time	w	平均	average; on average
+time	w	总共	altogether, in total
+time	w	随时	at any time
+time	w	如今	nowadays
+time	s	目前还不能确定具体的出发日期。	At the moment we can't confirm the exact departure date.
+time	s	请您稍等一下，经理立刻就过来。	Please wait a moment, the manager will be right over.
+time	s	这个项目总共花了差不多三年时间。	This project took almost three years in total.
+time	s	我平均每天要在路上花两个小时。	On average I spend two hours a day commuting.
+time	s	有什么问题，你随时可以给我打电话。	If you have any questions, you can call me at any time.
+time	s	假期期间，银行的营业时间会缩短。	During the holidays, the bank's opening hours will be shorter.
+time	s	傍晚的时候，我们常去河边散步。	In the early evening we often go for a walk by the river.
+time	s	合同下个月中旬就到期了，得抓紧续签。	The contract expires in the middle of next month, so we need to renew it soon.
+food	w	食物	food
+food	w	蔬菜	vegetables
+food	w	餐厅	restaurant; dining room
+food	w	口味	taste, flavor
+food	w	煮	to boil, to cook
+food	w	炒	to stir-fry
+food	w	土豆	potato
+food	w	豆腐	tofu
+food	w	酱油	soy sauce
+food	w	海鲜	seafood
+food	w	零食	snacks
+food	w	矿泉水	mineral water
+food	s	我吃不了太辣的，麻烦少放点辣椒。	I can't eat very spicy food, so please go easy on the chili.
+food	s	这家餐厅的海鲜很新鲜，就是有点贵。	The seafood at this restaurant is very fresh, it's just a bit expensive.
+food	s	最近胃不舒服，我想吃点清淡的。	My stomach has been upset lately, so I'd like something light.
+food	s	土豆再煮几分钟就可以关火了。	Boil the potatoes a few more minutes and then you can turn off the heat.
+food	s	你们这儿有什么地道的小吃可以推荐吗？	Are there any authentic local snacks here you can recommend?
+food	s	这道菜口味偏甜，我不太吃得惯。	This dish is on the sweet side, and I'm not really used to it.
+food	s	少吃点零食，多吃蔬菜对身体更好。	Eat fewer snacks; eating more vegetables is better for you.
+food	s	服务员，请再给我们拿两瓶矿泉水。	Waiter, please bring us two more bottles of mineral water.
+shop	w	现金	cash
+shop	w	贷款	loan; to take a loan
+shop	w	利息	interest (on money)
+shop	w	账户	account
+shop	w	发票	invoice, receipt
+shop	w	优惠	discount; preferential
+shop	w	结账	to pay the bill
+shop	w	付款	to make a payment
+shop	w	零钱	small change
+shop	w	汇率	exchange rate
+shop	w	消费	to consume, to spend
+shop	w	投资	to invest; investment
+shop	s	请问可以刷卡吗？我身上没带现金。	Can I pay by card? I don't have any cash on me.
+shop	s	我想开一个账户，需要办什么手续？	I'd like to open an account. What paperwork do I need to do?
+shop	s	这笔贷款的利息是多少？能提前还吗？	What's the interest on this loan? Can I pay it off early?
+shop	s	麻烦给我开一张发票，抬头写公司。	Please issue me an invoice made out to the company.
+shop	s	如果买两件，能不能再优惠一点？	If I buy two, could you give me a bit more of a discount?
+shop	s	今天的汇率怎么样？我想换点美元。	What's the exchange rate today? I'd like to change some US dollars.
+shop	s	服务员，结账，我们分开付款。	Waiter, the bill please. We'll pay separately.
+shop	s	投资有风险，你最好先咨询一下专家。	Investing is risky, so you'd better consult an expert first.
+move	w	驾驶	to drive, to pilot
+move	w	高速	high-speed; expressway
+move	w	摩托车	motorcycle
+move	w	卡车	truck
+move	w	车厢	train carriage
+move	w	拐弯	to turn a corner
+move	w	迷路	to get lost
+move	w	往返	round trip; to go back and forth
+move	w	长途	long-distance
+move	w	到达	to arrive, to reach
+move	w	位置	location, position
+move	w	行人	pedestrian
+move	s	前面路口拐弯，再走两百米就到了。	Turn at the next intersection, then it's another two hundred meters.
+move	s	高速上堵车了，我可能要晚到半小时。	There's a traffic jam on the expressway, so I may be half an hour late.
+move	s	我好像迷路了，你能把位置发给我吗？	I think I'm lost. Can you send me the location?
+move	s	往返的车票我已经在网上买好了。	I've already bought the round-trip tickets online.
+move	s	疲劳驾驶很危险，累了就休息一下。	Driving while tired is dangerous, so take a break when you're tired.
+move	s	这趟车太拥挤了，我们等下一趟吧。	This one is too crowded. Let's wait for the next one.
+move	s	到达以后给我发个消息，我去接你。	Message me when you arrive and I'll come pick you up.
+move	s	经过学校门口要减速，注意行人。	Slow down when passing the school gate and watch out for pedestrians.
+home	w	公寓	apartment
+home	w	卧室	bedroom
+home	w	客厅	living room
+home	w	阳台	balcony
+home	w	卫生间	bathroom, toilet
+home	w	窗帘	curtains
+home	w	被子	quilt, duvet
+home	w	枕头	pillow
+home	w	抽屉	drawer
+home	w	家务	housework
+home	w	房东	landlord
+home	w	隔壁	next door
+home	s	这套公寓有两个卧室，阳台朝南。	This apartment has two bedrooms and a south-facing balcony.
+home	s	房东说下个月起房租要涨三百块。	The landlord says the rent will go up by three hundred yuan starting next month.
+home	s	隔壁在装修，吵得我没法休息。	The neighbors are renovating, and it's so noisy I can't rest.
+home	s	卫生间的水管漏水了，得找人来修。	The pipe in the bathroom is leaking, so we need to get someone to fix it.
+home	s	天冷了，该把厚被子拿出来晒晒了。	It's getting cold, so it's time to take out the thick quilt and air it in the sun.
+home	s	我们家的家务一般是两个人分着做。	In our home, the two of us usually share the housework.
+home	s	钥匙在门口柜子的第一个抽屉里。	The keys are in the top drawer of the cabinet by the door.
+home	s	把窗帘拉上吧，外面的光太亮了。	Let's close the curtains. The light outside is too bright.
+health	w	治疗	to treat; treatment
+health	w	手术	surgery, operation
+health	w	受伤	to be injured
+health	w	心脏	heart
+health	w	胃	stomach
+health	w	过敏	allergy; to be allergic
+health	w	失眠	insomnia; can't sleep
+health	w	疲劳	tired; fatigue
+health	w	挂号	to register (at a hospital)
+health	w	诊断	to diagnose; diagnosis
+health	w	营养	nutrition
+health	w	恢复	to recover; to restore
+health	s	医生建议我做手术，但我还在犹豫。	The doctor recommends surgery, but I'm still hesitating.
+health	s	我对海鲜过敏，一吃就全身发痒。	I'm allergic to seafood. As soon as I eat it, I itch all over.
+health	s	最近压力太大，我经常失眠。	I've been under too much stress lately and often can't sleep.
+health	s	请问挂内科的号要去哪个窗口？	Excuse me, which window do I go to to register for internal medicine?
+health	s	手术很成功，不过恢复还需要一段时间。	The surgery went well, but recovery will still take a while.
+health	s	他打球时伤了腰，正在医院接受治疗。	He hurt his lower back playing ball and is being treated at the hospital.
+health	s	你的胃不好，要少喝酒，按时吃饭。	You have a weak stomach, so drink less and eat at regular times.
+health	s	检查结果出来了，医生说心脏没问题。	The test results are in, and the doctor says my heart is fine.
+work	w	老板	boss
+work	w	合同	contract
+work	w	项目	project
+work	w	部门	department
+work	w	简历	résumé, CV
+work	w	辞职	to resign
+work	w	退休	to retire
+work	w	实习	internship; to intern
+work	w	应聘	to apply for a job
+work	w	论文	thesis, paper
+work	w	课程	course, curriculum
+work	w	待遇	pay and benefits
+work	s	签合同之前，请把每一条都仔细看清楚。	Before signing the contract, please read every clause carefully.
+work	s	我已经把简历发到贵公司的邮箱了。	I've already sent my résumé to your company's email address.
+work	s	他打算辞职，自己开一家小公司。	He plans to resign and start a small company of his own.
+work	s	这个项目由我们部门负责，下周开始。	Our department is in charge of this project, and it starts next week.
+work	s	这家公司待遇不错，就是经常加班。	This company pays well, but there's a lot of overtime.
+work	s	我的论文还差结论部分没写完。	I still have the conclusion of my thesis left to write.
+work	s	老板让我明天去机场接一位重要客户。	My boss asked me to pick up an important client at the airport tomorrow.
+work	s	实习期间，我学到了很多课本上没有的东西。	During my internship I learned a lot of things that aren't in textbooks.
+feel	w	开心	happy
+feel	w	痛苦	pain; painful
+feel	w	遗憾	regret; what a pity
+feel	w	愤怒	angry; anger
+feel	w	寂寞	lonely
+feel	w	委屈	feeling wronged
+feel	w	自豪	proud
+feel	w	乐观	optimistic
+feel	w	犹豫	to hesitate
+feel	w	佩服	to admire
+feel	w	感激	grateful
+feel	w	观点	point of view
+feel	s	没能参加你的婚礼，我感到非常遗憾。	I'm very sorry I couldn't make it to your wedding.
+feel	s	说实话，我不太赞成你的这个观点。	To be honest, I don't really agree with your view on this.
+feel	s	他被人误会了，心里觉得很委屈。	He was misunderstood and feels he's been treated unfairly.
+feel	s	一个人在国外生活，有时会觉得很寂寞。	Living abroad alone, you sometimes feel very lonely.
+feel	s	别犹豫了，机会不是每天都有的。	Stop hesitating. Opportunities don't come along every day.
+feel	s	孩子考上了大学，父母感到特别自豪。	Their child got into university, and the parents feel especially proud.
+feel	s	真佩服你，这么难的事都坚持下来了。	I really admire you for sticking with something this hard.
+feel	s	不管遇到什么困难，她总是很乐观。	No matter what difficulties she runs into, she's always optimistic.
+travel	w	岛	island
+travel	w	沙滩	beach
+travel	w	沙漠	desert
+travel	w	博物馆	museum
+travel	w	名胜	famous sight
+travel	w	预订	to book, to reserve
+travel	w	登机牌	boarding pass
+travel	w	海关	customs
+travel	w	景色	scenery, view
+travel	w	地震	earthquake
+travel	w	雾	fog
+travel	w	预报	forecast
+travel	s	我想预订一个双人间，住三个晚上。	I'd like to book a double room for three nights.
+travel	s	天气预报说明天有大雾，航班可能延误。	The forecast says heavy fog tomorrow, so flights may be delayed.
+travel	s	请您出示一下护照和登机牌。	Please show your passport and boarding pass.
+travel	s	过海关的时候，这些东西需要申报吗？	Do I need to declare these things when going through customs?
+travel	s	这个岛上的景色太美了，真舍不得走。	The scenery on this island is so beautiful that I really don't want to leave.
+travel	s	这座城市的名胜古迹，三天根本看不完。	Three days is nowhere near enough to see all this city's historic sights.
+travel	s	这座博物馆周一不开放，我们改天再去吧。	This museum is closed on Mondays, so let's go another day.
+travel	s	这个地区经常发生地震，房子都盖得很结实。	Earthquakes are common in this area, so the houses are built very solidly.
+social	w	政府	government
+social	w	法院	court (of law)
+social	w	明星	star, celebrity
+social	w	导演	director; to direct
+social	w	采访	to interview; interview
+social	w	频道	channel
+social	w	软件	software, app
+social	w	下载	to download
+social	w	短信	text message
+social	w	娱乐	entertainment
+social	w	传统	tradition; traditional
+social	w	连续剧	TV series
+social	s	这部连续剧最近特别火，你看了吗？	This TV series is really popular right now. Have you watched it?
+social	s	你可以下载这个软件，用起来很方便。	You can download this app. It's very convenient to use.
+social	s	那位导演的新电影下周在全国上映。	That director's new film opens nationwide next week.
+social	s	政府最近出了新政策，鼓励年轻人创业。	The government recently introduced a new policy encouraging young people to start businesses.
+social	s	春节全家一起吃年夜饭是中国的传统。	It's a Chinese tradition for the whole family to have New Year's Eve dinner together at Spring Festival.
+social	s	记者想采访他，但是被他拒绝了。	A reporter wanted to interview him, but he refused.
+social	s	现在大家都用微信，很少有人发短信了。	Everyone uses WeChat now, and hardly anyone sends text messages anymore.
+social	s	这个频道每天晚上七点准时播新闻。	This channel airs the news at seven o'clock sharp every evening.

@@ -1,0 +1,376 @@
+L1 我不是学生。
+   我|不是|学生|。
+   wo3|bu4 shi4|xue2 sheng5|
+   不是: dict ['bu4 shi4', 'bu4 shi5'] vs context bu2 shi4 -> bu4 shi4
+L1 我有一个儿子。
+   我|有|一个|儿子|。
+   wo3|you3|yi1 ge5|er2 zi5|
+   一个: dict ['yi1 ge5'] vs context yi2 ge4 -> yi1 ge5
+L1 杯子多少钱一个？
+   杯子|多少|钱|一个|？
+   bei1 zi5|duo1 shao3|qian2|yi1 ge5|
+   一个: dict ['yi1 ge5'] vs context yi2 ge4 -> yi1 ge5
+L1 你去哪儿？
+   你|去|哪儿|？
+   ni3|qu4|na3 r5|
+   哪儿: dict ['na3 r5'] vs context na3 er2 -> na3 r5
+L1 火车站在哪儿？
+   火车站|在|哪儿|？
+   huo3 che1 zhan4|zai4|na3 r5|
+   哪儿: dict ['na3 r5'] vs context na3 er2 -> na3 r5
+L1 你住在哪儿？
+   你|住|在|哪儿|？
+   ni3|zhu4|zai4|na3 r5|
+   哪儿: dict ['na3 r5'] vs context na3 er2 -> na3 r5
+L1 我会说一点儿汉语。
+   我|会|说|一点儿|汉语|。
+   wo3|hui4|shuo1|yi1 dian3 r5|han4 yu3|
+   一点儿: dict ['yi1 dian3 r5'] vs context yi4 dian3 er2 -> yi1 dian3 r5
+L1 我不会写汉字。
+   我|不会|写|汉字|。
+   wo3|bu4 hui4|xie3|han4 zi4|
+   不会: dict ['bu4 hui4'] vs context bu2 hui4 -> bu4 hui4
+L2 我可以问你一个问题吗？
+   我|可以|问|你|一个|问题|吗|？
+   wo3|ke3 yi3|wen4|ni3|yi1 ge5|wen4 ti2|ma5|
+   一个: dict ['yi1 ge5'] vs context yi2 ge4 -> yi1 ge5
+L2 我有一个哥哥和一个妹妹。
+   我|有|一个|哥哥|和|一个|妹妹|。
+   wo3|you3|yi1 ge5|ge1 ge5|he2|yi1 ge5|mei4 mei5|
+   一个: dict ['yi1 ge5'] vs context yi2 ge4 -> yi1 ge5 // 一个: dict ['yi1 ge5'] vs context yi2 ge4 -> yi1 ge5
+L2 这儿的鱼真好吃！
+   这儿|的|鱼|真|好吃|！
+   zhe4 r5|de5|yu2|zhen1|hao3 chi1|
+   这儿: dict ['zhe4 r5'] vs context zhe4 er2 -> zhe4 r5
+L2 太贵了，便宜一点儿吧。
+   太|贵|了|，|便宜|一点儿|吧|。
+   tai4|gui4|le5||pian2 yi5|yi1 dian3 r5|ba5|
+   一点儿: dict ['yi1 dian3 r5'] vs context yi4 dian3 er2 -> yi1 dian3 r5
+L2 这儿卖手机吗？
+   这儿|卖|手机|吗|？
+   zhe4 r5|mai4|shou3 ji1|ma5|
+   这儿: dict ['zhe4 r5'] vs context zhe4 er2 -> zhe4 r5
+L2 火车站离这儿远吗？
+   火车站|离|这儿|远|吗|？
+   huo3 che1 zhan4|li2|zhe4 r5|yuan3|ma5|
+   这儿: dict ['zhe4 r5'] vs context zhe4 er2 -> zhe4 r5
+L2 外面很冷，多穿一点儿衣服。
+   外面|很|冷|，|多|穿|一点儿|衣服|。
+   wai4 mian4|hen3|leng3||duo1|chuan1|yi1 dian3 r5|yi1 fu5|
+   一点儿: dict ['yi1 dian3 r5'] vs context yi4 dian3 er2 -> yi1 dian3 r5
+L2 你在哪儿上班？
+   你|在|哪儿|上班|？
+   ni3|zai4|na3 r5|shang4 ban1|
+   哪儿: dict ['na3 r5'] vs context na3 er2 -> na3 r5
+L2 长
+   长
+   chang2
+   长: context zhang3, usual chang2
+L2 从这儿到机场要多长时间？
+   从|这儿|到|机场|要|多|长|时间|？
+   cong2|zhe4 r5|dao4|ji1 chang3|yao4|duo1|chang2|shi2 jian1|
+   这儿: dict ['zhe4 r5'] vs context zhe4 er2 -> zhe4 r5 // 长: context zhang3, usual chang2
+L2 一起
+   一起
+   yi1 qi3
+   一起: dict ['yi1 qi3'] vs context yi4 qi3 -> yi1 qi3
+L2 我们一起去唱歌吧。
+   我们|一起|去|唱歌|吧|。
+   wo3 men5|yi1 qi3|qu4|chang4 ge1|ba5|
+   一起: dict ['yi1 qi3'] vs context yi4 qi3 -> yi1 qi3
+L3 一定
+   一定
+   yi1 ding4
+   一定: dict ['yi1 ding4'] vs context yi2 ding4 -> yi1 ding4
+L3 请问，洗手间在哪儿？
+   请问|，|洗手间|在|哪儿|？
+   qing3 wen4||xi3 shou3 jian1|zai4|na3 r5|
+   哪儿: dict ['na3 r5'] vs context na3 er2 -> na3 r5
+L3 你能帮我一个忙吗？
+   你|能|帮|我|一个|忙|吗|？
+   ni3|neng2|bang1|wo3|yi1 ge5|mang2|ma5|
+   一个: dict ['yi1 ge5'] vs context yi2 ge4 -> yi1 ge5
+L3 他长得像他爸爸。
+   他|长|得|像|他|爸爸|。
+   ta1|zhang3|de5|xiang4|ta1|ba4 ba5|
+   长: context zhang3, usual chang2
+L3 一会儿
+   一会儿
+   yi1 hui4 r5
+   一会儿: dict ['yi1 hui4 r5'] vs context yi1 hui4 er5 -> yi1 hui4 r5
+L3 你一般几点起床？
+   你|一般|几点|起床|？
+   ni3|yi1 ban1|ji3 dian3|qi3 chuang2|
+   一般: dict ['yi1 ban1'] vs context yi4 ban1 -> yi1 ban1
+L3 你一会儿再给我打电话吧。
+   你|一会儿|再|给|我|打电话|吧|。
+   ni3|yi1 hui4 r5|zai4|gei3|wo3|da3 dian4 hua4|ba5|
+   一会儿: dict ['yi1 hui4 r5'] vs context yi1 hui4 er5 -> yi1 hui4 r5
+L3 太贵了，能便宜一点儿吗？
+   太|贵|了|，|能|便宜|一点儿|吗|？
+   tai4|gui4|le5||neng2|pian2 yi5|yi1 dian3 r5|ma5|
+   一点儿: dict ['yi1 dian3 r5'] vs context yi4 dian3 er2 -> yi1 dian3 r5
+L3 我想换一件大一点儿的。
+   我|想|换|一|件|大|一点儿|的|。
+   wo3|xiang3|huan4|yi1|jian4|da4|yi1 dian3 r5|de5|
+   一点儿: dict ['yi1 dian3 r5'] vs context yi1 dian3 er2 -> yi1 dian3 r5
+L3 我去超市买点儿水果。
+   我|去|超市|买|点儿|水果|。
+   wo3|qu4|chao1 shi4|mai3|dian3 r5|shui3 guo3|
+   点儿: dict ['dian3 r5'] vs context dian3 er2 -> dian3 r5
+L3 一直向前走，地铁站就在右边。
+   一直|向前|走|，|地铁站|就|在|右边|。
+   yi1 zhi2|xiang4 qian2|zou3||di4 tie3 zhan4|jiu4|zai4|you4 bian5|
+   一直: dict ['yi1 zhi2'] vs context yi4 zhi2 -> yi1 zhi2
+L3 我每天晚上十一点睡觉。
+   我|每天|晚上|十|一点|睡觉|。
+   wo3|mei3 tian1|wan3 shang5|shi2|yi1 dian3|shui4 jiao4|
+   一点: dict ['yi1 dian3'] vs context yi4 dian3 -> yi1 dian3
+L3 你哪儿不舒服？发烧吗？
+   你|哪儿|不|舒服|？|发烧|吗|？
+   ni3|na3 r5|bu4|shu1 fu5||fa1 shao1|ma5|
+   哪儿: dict ['na3 r5'] vs context na3 er2 -> na3 r5
+L3 今天下午有一个重要的会议。
+   今天|下午|有|一个|重要|的|会议|。
+   jin1 tian1|xia4 wu3|you3|yi1 ge5|zhong4 yao4|de5|hui4 yi4|
+   一个: dict ['yi1 ge5'] vs context yi2 ge4 -> yi1 ge5
+L3 我在图书馆学习了一个下午。
+   我|在|图书馆|学习|了|一个|下午|。
+   wo3|zai4|tu2 shu1 guan3|xue2 xi2|le5|yi1 ge5|xia4 wu3|
+   一个: dict ['yi1 ge5'] vs context yi2 ge4 -> yi1 ge5
+L3 别担心，不会有问题的。
+   别|担心|，|不会|有|问题|的|。
+   bie2|dan1 xin1||bu4 hui4|you3|wen4 ti2|de5|
+   不会: dict ['bu4 hui4'] vs context bu2 hui4 -> bu4 hui4
+L3 我相信你一定能做好。
+   我|相信|你|一定|能|做|好|。
+   wo3|xiang1 xin4|ni3|yi1 ding4|neng2|zuo4|hao3|
+   一定: dict ['yi1 ding4'] vs context yi2 ding4 -> yi1 ding4
+L3 我害怕晚上一个人回家。
+   我|害怕|晚上|一个|人|回家|。
+   wo3|hai4 pa4|wan3 shang5|yi1 ge5|ren2|hui2 jia1|
+   一个: dict ['yi1 ge5'] vs context yi2 ge4 -> yi1 ge5
+L3 照片
+   照片
+   zhao4 pian4
+   照片: dict ['zhao4 pian4'] vs context zhao4 pian1 -> zhao4 pian4
+L3 外面刮风了，多穿点儿衣服。
+   外面|刮风|了|，|多|穿|点儿|衣服|。
+   wai4 mian4|gua1 feng1|le5||duo1|chuan1|dian3 r5|yi1 fu5|
+   点儿: dict ['dian3 r5'] vs context dian3 er2 -> dian3 r5
+L3 你能帮我们照一张照片吗？
+   你|能|帮|我们|照|一|张|照片|吗|？
+   ni3|neng2|bang1|wo3 men5|zhao4|yi1|zhang1|zhao4 pian4|ma5|
+   照片: dict ['zhao4 pian4'] vs context zhao4 pian1 -> zhao4 pian4
+L3 我的行李箱不见了。
+   我|的|行李箱|不见|了|。
+   wo3|de5|xing2 li5 xiang1|bu4 jian4|le5|
+   不见: dict ['bu4 jian4'] vs context bu2 jian4 -> bu4 jian4
+L3 我们在哪儿见面？
+   我们|在|哪儿|见面|？
+   wo3 men5|zai4|na3 r5|jian4 mian4|
+   哪儿: dict ['na3 r5'] vs context na3 er2 -> na3 r5
+L3 欢迎你来我家玩儿。
+   欢迎|你|来|我|家|玩儿|。
+   huan1 ying2|ni3|lai2|wo3|jia1|wan2 r5|
+   玩儿: dict ['wan2 r5'] vs context wan2 er2 -> wan2 r5
+L4 他们俩从小一起长大。
+   他们|俩|从小|一起|长大|。
+   ta1 men5|lia3|cong2 xiao3|yi1 qi3|zhang3 da4|
+   一起: dict ['yi1 qi3'] vs context yi4 qi3 -> yi1 qi3
+L4 你跟你姐姐长得一点儿也不像。
+   你|跟|你|姐姐|长|得|一点儿|也|不|像|。
+   ni3|gen1|ni3|jie3 jie5|zhang3|de5|yi1 dian3 r5|ye3|bu4|xiang4|
+   长: context zhang3, usual chang2 // 一点儿: dict ['yi1 dian3 r5'] vs context yi4 dian3 er2 -> yi1 dian3 r5
+L4 请大家明天准时到，不要迟到。
+   请|大家|明天|准时|到|，|不要|迟到|。
+   qing3|da4 jia1|ming2 tian1|zhun3 shi2|dao4||bu4 yao4|chi2 dao4|
+   不要: dict ['bu4 yao4'] vs context bu2 yao4 -> bu4 yao4
+L4 快点儿，再不走就来不及了。
+   快点儿|，|再|不|走|就|来不及|了|。
+   kuai4 dian3 r5||zai4|bu4|zou3|jiu4|lai2 bu5 ji2|le5|
+   快点儿: dict ['kuai4 dian3 r5'] vs context kuai4 dian3 er2 -> kuai4 dian3 r5
+L4 这个菜有点儿咸，下次少放点儿盐。
+   这个|菜|有点儿|咸|，|下次|少|放|点儿|盐|。
+   zhe4 ge5|cai4|you3 dian3 r5|xian2||xia4 ci4|shao3|fang4|dian3 r5|yan2|
+   有点儿: dict ['you3 dian3 r5'] vs context you3 dian3 er2 -> you3 dian3 r5 // 点儿: dict ['dian3 r5'] vs context dian3 er2 -> dian3 r5
+L4 这双鞋有点儿小，有大一号的吗？
+   这|双|鞋|有点儿|小|，|有|大|一号|的|吗|？
+   zhe4|shuang1|xie2|you3 dian3 r5|xiao3||you3|da4|yi1 hao4|de5|ma5|
+   有点儿: dict ['you3 dian3 r5'] vs context you3 dian3 er2 -> you3 dian3 r5
+L4 路上堵车了，我可能会晚到一会儿。
+   路上|堵车|了|，|我|可能|会|晚|到|一会儿|。
+   lu4 shang5|du3 che1|le5||wo3|ke3 neng2|hui4|wan3|dao4|yi1 hui4 r5|
+   一会儿: dict ['yi1 hui4 r5'] vs context yi1 hui4 er5 -> yi1 hui4 r5
+L4 师傅，麻烦您开快一点儿，我快来不及了。
+   师傅|，|麻烦|您|开|快|一点儿|，|我|快|来不及|了|。
+   shi1 fu5||ma2 fan5|nin2|kai1|kuai4|yi1 dian3 r5||wo3|kuai4|lai2 bu5 ji2|le5|
+   一点儿: dict ['yi1 dian3 r5'] vs context yi4 dian3 er2 -> yi1 dian3 r5
+L4 一直往前走，过了桥就到了。
+   一直|往前|走|，|过|了|桥|就|到|了|。
+   yi1 zhi2|wang3 qian2|zou3||guo4|le5|qiao2|jiu4|dao4|le5|
+   一直: dict ['yi1 zhi2'] vs context yi4 zhi2 -> yi1 zhi2
+L4 从这儿到火车站大约有五公里。
+   从|这儿|到|火车站|大约|有|五|公里|。
+   cong2|zhe4 r5|dao4|huo3 che1 zhan4|da4 yue1|you3|wu3|gong1 li3|
+   这儿: dict ['zhe4 r5'] vs context zhe4 er2 -> zhe4 r5
+L4 肚子
+   肚子
+   du4 zi5
+   肚子: dict ['du4 zi5'] vs context du3 zi5 -> du4 zi5
+L4 我肚子疼，可能是吃了不干净的东西。
+   我|肚子|疼|，|可能|是|吃|了|不|干净|的|东西|。
+   wo3|du4 zi5|teng2||ke3 neng2|shi4|chi1|le5|bu4|gan1 jing4|de5|dong1 xi5|
+   肚子: dict ['du4 zi5'] vs context du3 zi5 -> du4 zi5 // 干净: dict ['gan1 jing4'] vs context gan4 jing4 -> gan1 jing4
+L4 医生让我爸爸不要再抽烟了。
+   医生|让|我|爸爸|不要|再|抽烟|了|。
+   yi1 sheng1|rang4|wo3|ba4 ba5|bu4 yao4|zai4|chou1 yan1|le5|
+   不要: dict ['bu4 yao4'] vs context bu2 yao4 -> bu4 yao4
+L4 你脸色不太好，是不是哪儿不舒服？
+   你|脸色|不太好|，|是不是|哪儿|不|舒服|？
+   ni3|lian3 se4|bu4 tai4 hao3||shi4 bu5 shi4|na3 r5|bu4|shu1 fu5|
+   哪儿: dict ['na3 r5'] vs context na3 er2 -> na3 r5
+L4 请问，还有空房间吗？我想住两晚。
+   请问|，|还有|空房间|吗|？|我|想|住|两|晚|。
+   qing3 wen4||hai2 you3|kong1 fang2 jian1|ma5||wo3|xiang3|zhu4|liang3|wan3|
+   空房间: dict ['kong1 fang2 jian1'] vs context kong4 fang2 jian1 -> kong1 fang2 jian1
+L4 这里的风景比照片上还要美。
+   这里|的|风景|比|照片|上|还|要|美|。
+   zhe4 li3|de5|feng1 jing3|bi3|zhao4 pian4|shang4|hai2|yao4|mei3|
+   照片: dict ['zhao4 pian4'] vs context zhao4 pian1 -> zhao4 pian4
+L4 导游说明天早上八点在宾馆门口集合。
+   导游|说|明天|早上|八|点|在|宾馆|门口|集合|。
+   dao3 you2|shuo1|ming2 tian1|zao3 shang5|ba1|dian3|zai4|bin1 guan3|men2 kou3|ji2 he2|
+   说: context shui4, usual shuo1
+L4 一到周末，这儿就特别热闹。
+   一|到|周末|，|这儿|就|特别|热闹|。
+   yi1|dao4|zhou1 mo4||zhe4 r5|jiu4|te4 bie2|re4 nao5|
+   这儿: dict ['zhe4 r5'] vs context zhe4 er2 -> zhe4 r5
+L5 不要紧
+   不要紧
+   bu4 yao4 jin3
+   不要紧: dict ['bu4 yao4 jin3'] vs context bu2 yao4 jin3 -> bu4 yao4 jin3
+L5 这点小事不要紧，你别放在心上。
+   这|点|小事|不要紧|，|你|别|放在心上|。
+   zhe4|dian3|xiao3 shi4|bu4 yao4 jin3||ni3|bie2|fang4 zai4 xin1 shang4|
+   不要紧: dict ['bu4 yao4 jin3'] vs context bu2 yao4 jin3 -> bu4 yao4 jin3
+L5 我们俩从小一起长大，就像亲兄弟一样。
+   我们|俩|从小|一起|长大|，|就|像|亲|兄弟|一样|。
+   wo3 men5|lia3|cong2 xiao3|yi1 qi3|zhang3 da4||jiu4|xiang4|qin1|xiong1 di4|yi1 yang4|
+   一起: dict ['yi1 qi3'] vs context yi4 qi3 -> yi1 qi3
+L5 那个小伙子为人老实，大家都很喜欢他。
+   那个|小伙子|为|人|老实|，|大家|都|很|喜欢|他|。
+   na4 ge5|xiao3 huo3 zi5|wei2|ren2|lao3 shi5||da4 jia1|dou1|hen3|xi3 huan5|ta1|
+   为: context wei2, usual wei4
+L5 父母离婚以后，他一直跟着姑姑生活。
+   父母|离婚|以后|，|他|一直|跟着|姑姑|生活|。
+   fu4 mu3|li2 hun1|yi3 hou4||ta1|yi1 zhi2|gen1 zhe5|gu1 gu5|sheng1 huo2|
+   一直: dict ['yi1 zhi2'] vs context yi4 zhi2 -> yi1 zhi2
+L5 请您稍等一下，经理立刻就过来。
+   请|您|稍|等|一下|，|经理|立刻|就|过来|。
+   qing3|nin2|shao1|deng3|yi1 xia4||jing1 li3|li4 ke4|jiu4|guo4 lai2|
+   一下: dict ['yi1 xia4'] vs context yi2 xia4 -> yi1 xia4
+L5 你们这儿有什么地道的小吃可以推荐吗？
+   你们|这儿|有|什么|地道|的|小吃|可以|推荐|吗|？
+   ni3 men5|zhe4 r5|you3|shen2 me5|di4 dao4|de5|xiao3 chi1|ke3 yi3|tui1 jian4|ma5|
+   这儿: dict ['zhe4 r5'] vs context zhe4 er2 -> zhe4 r5
+L5 我想开一个账户，需要办什么手续？
+   我|想|开|一个|账户|，|需要|办|什么|手续|？
+   wo3|xiang3|kai1|yi1 ge5|zhang4 hu4||xu1 yao4|ban4|shen2 me5|shou3 xu4|
+   一个: dict ['yi1 ge5'] vs context yi2 ge4 -> yi1 ge5
+L5 如果买两件，能不能再优惠一点？
+   如果|买|两|件|，|能|不能|再|优惠|一点|？
+   ru2 guo3|mai3|liang3|jian4||neng2|bu4 neng2|zai4|you1 hui4|yi1 dian3|
+   一点: dict ['yi1 dian3'] vs context yi4 dian3 -> yi1 dian3
+L5 我们家的家务一般是两个人分着做。
+   我们|家|的|家务|一般|是|两|个人|分|着|做|。
+   wo3 men5|jia1|de5|jia1 wu4|yi1 ban1|shi4|liang3|ge4 ren2|fen1|zhe5|zuo4|
+   一般: dict ['yi1 ban1'] vs context yi4 ban1 -> yi1 ban1
+L5 钥匙在门口柜子的第一个抽屉里。
+   钥匙|在|门口|柜子|的|第|一个|抽屉|里|。
+   yao4 shi5|zai4|men2 kou3|gui4 zi5|de5|di4|yi1 ge5|chou1 ti5|li3|
+   一个: dict ['yi1 ge5'] vs context yi2 ge4 -> yi1 ge5
+L5 一个人在国外生活，有时会觉得很寂寞。
+   一个|人|在|国外|生活|，|有时|会|觉得|很|寂寞|。
+   yi1 ge5|ren2|zai4|guo2 wai4|sheng1 huo2||you3 shi2|hui4|jue2 de5|hen3|ji4 mo4|
+   一个: dict ['yi1 ge5'] vs context yi2 ge4 -> yi1 ge5
+L5 别犹豫了，机会不是每天都有的。
+   别|犹豫|了|，|机会|不是|每天|都|有|的|。
+   bie2|you2 yu4|le5||ji1 hui4|bu4 shi4|mei3 tian1|dou1|you3|de5|
+   不是: dict ['bu4 shi4', 'bu4 shi5'] vs context bu2 shi4 -> bu4 shi4
+L5 我想预订一个双人间，住三个晚上。
+   我|想|预订|一个|双人间|，|住|三|个|晚上|。
+   wo3|xiang3|yu4 ding4|yi1 ge5|shuang1 ren2 jian1||zhu4|san1|ge4|wan3 shang5|
+   一个: dict ['yi1 ge5'] vs context yi2 ge4 -> yi1 ge5
+L5 下载
+   下载
+   xia4 zai3
+   下载: dict ['xia4 zai3'] vs context xia4 zai4 -> xia4 zai3
+L5 你可以下载这个软件，用起来很方便。
+   你|可以|下载|这个|软件|，|用|起来|很|方便|。
+   ni3|ke3 yi3|xia4 zai3|zhe4 ge5|ruan3 jian4||yong4|qi3 lai5|hen3|fang1 bian4|
+   下载: dict ['xia4 zai3'] vs context xia4 zai4 -> xia4 zai3
+L5 春节全家一起吃年夜饭是中国的传统。
+   春节|全家|一起|吃|年夜饭|是|中国|的|传统|。
+   chun1 jie2|quan2 jia1|yi1 qi3|chi1|nian2 ye4 fan4|shi4|zhong1 guo2|de5|chuan2 tong3|
+   一起: dict ['yi1 qi3'] vs context yi4 qi3 -> yi1 qi3
+L6 这件事就拜托您了，改天我一定登门道谢。
+   这|件|事|就|拜托|您|了|，|改天|我|一定|登门|道谢|。
+   zhe4|jian4|shi4|jiu4|bai4 tuo1|nin2|le5||gai3 tian1|wo3|yi1 ding4|deng1 men2|dao4 xie4|
+   一定: dict ['yi1 ding4'] vs context yi2 ding4 -> yi1 ding4
+L6 这对夫妇结婚三十周年了，感情一如既往地好。
+   这|对|夫妇|结婚|三十|周年|了|，|感情|一如既往|地|好|。
+   zhe4|dui4|fu1 fu4|jie2 hun1|san1 shi2|zhou1 nian2|le5||gan3 qing2|yi1 ru2 ji4 wang3|de5|hao3|
+   一如既往: dict ['yi1 ru2 ji4 wang3'] vs context yi4 ru2 ji4 wang3 -> yi1 ru2 ji4 wang3
+L6 这几天天气太热，我一点胃口都没有。
+   这|几天|天气|太|热|，|我|一点|胃口|都|没有|。
+   zhe4|ji3 tian1|tian1 qi4|tai4|re4||wo3|yi1 dian3|wei4 kou3|dou1|mei2 you3|
+   一点: dict ['yi1 dian3'] vs context yi4 dian3 -> yi1 dian3
+L6 既然来了，就一定要品尝一下当地的风味小吃。
+   既然|来|了|，|就|一定|要|品尝|一下|当地|的|风味|小吃|。
+   ji4 ran2|lai2|le5||jiu4|yi1 ding4|yao4|pin3 chang2|yi1 xia4|dang1 di4|de5|feng1 wei4|xiao3 chi1|
+   一定: dict ['yi1 ding4'] vs context yi2 ding4 -> yi1 ding4
+L6 如果提前还款，银行会不会收取额外的费用？
+   如果|提前|还款|，|银行|会|不会|收取|额外|的|费用|？
+   ru2 guo3|ti2 qian2|huan2 kuan3||yin2 hang2|hui4|bu4 hui4|shou1 qu3|e2 wai4|de5|fei4 yong4|
+   还款: dict ['huan2 kuan3'] vs context hai2 kuan3 -> huan2 kuan3 // 不会: dict ['bu4 hui4'] vs context bu2 hui4 -> bu4 hui4
+L6 下雨天路面很滑，刹车的时候一定要格外小心。
+   下雨|天|路面|很|滑|，|刹车|的|时候|一定|要|格外|小心|。
+   xia4 yu3|tian1|lu4 mian4|hen3|hua2||sha1 che1|de5|shi2 hou5|yi1 ding4|yao4|ge2 wai4|xiao3 xin1|
+   一定: dict ['yi1 ding4'] vs context yi2 ding4 -> yi1 ding4
+L6 厨房的水龙头一直漏水，麻烦尽快派人来维修。
+   厨房|的|水龙头|一直|漏水|，|麻烦|尽快|派|人|来|维修|。
+   chu2 fang2|de5|shui3 long2 tou2|yi1 zhi2|lou4 shui3||ma2 fan5|jin3 kuai4|pai4|ren2|lai2|wei2 xiu1|
+   一直: dict ['yi1 zhi2'] vs context yi4 zhi2 -> yi1 zhi2
+L6 合同到期以后，如果想续租，需要提前一个月通知房东。
+   合同|到期|以后|，|如果|想|续租|，|需要|提前|一个|月|通知|房东|。
+   he2 tong5|dao4 qi1|yi3 hou4||ru2 guo3|xiang3|xu4 zu1||xu1 yao4|ti2 qian2|yi1 ge5|yue4|tong1 zhi1|fang2 dong1|
+   一个: dict ['yi1 ge5'] vs context yi2 ge4 -> yi1 ge5
+L6 这种药虽然见效快，但是有一定的副作用。
+   这种|药|虽然|见效|快|，|但是|有|一定|的|副作用|。
+   zhe4 zhong3|yao4|sui1 ran2|jian4 xiao4|kuai4||dan4 shi4|you3|yi1 ding4|de5|fu4 zuo4 yong4|
+   一定: dict ['yi1 ding4'] vs context yi2 ding4 -> yi1 ding4
+L6 熬夜会降低免疫力，时间长了很容易生病。
+   熬夜|会|降低|免疫力|，|时间|长|了|很|容易|生病|。
+   ao2 ye4|hui4|jiang4 di1|mian3 yi4 li4||shi2 jian1|chang2|le5|hen3|rong2 yi4|sheng1 bing4|
+   长: context zhang3, usual chang2
+L6 他工作一丝不苟，入职不到两年就晋升为主管了。
+   他|工作|一丝不苟|，|入职|不到|两|年|就|晋升|为|主管|了|。
+   ta1|gong1 zuo4|yi1 si1 bu4 gou3||ru4 zhi2|bu4 dao4|liang3|nian2|jiu4|jin4 sheng1|wei2|zhu3 guan3|le5|
+   不到: dict ['bu4 dao4'] vs context bu2 dao4 -> bu4 dao4 // 为: context wei2, usual wei4
+L6 我不是在抱怨，只是希望类似的问题不要再发生。
+   我|不是|在|抱怨|，|只是|希望|类似|的|问题|不要|再|发生|。
+   wo3|bu4 shi4|zai4|bao4 yuan4||zhi3 shi4|xi1 wang4|lei4 si4|de5|wen4 ti2|bu4 yao4|zai4|fa1 sheng1|
+   不是: dict ['bu4 shi4', 'bu4 shi5'] vs context bu2 shi4 -> bu4 shi4 // 不要: dict ['bu4 yao4'] vs context bu2 yao4 -> bu4 yao4
+L6 时差
+   时差
+   shi2 cha1
+   时差: dict ['shi2 cha1'] vs context shi2 cha4 -> shi2 cha1
+L6 刚到欧洲的那几天，我一直在倒时差，白天总是犯困。
+   刚|到|欧洲|的|那|几天|，|我|一直|在|倒时差|，|白天|总是|犯困|。
+   gang1|dao4|ou1 zhou1|de5|na4|ji3 tian1||wo3|yi1 zhi2|zai4|dao3 shi2 cha1||bai2 tian1|zong3 shi4|fan4 kun4|
+   一直: dict ['yi1 zhi2'] vs context yi4 zhi2 -> yi1 zhi2 // 倒时差: dict ['dao3 shi2 cha1'] vs context dao4 shi2 cha4 -> dao3 shi2 cha1
+L6 网络上的消息真假难辨，不要轻易相信，更不要传播谣言。
+   网络|上|的|消息|真假难辨|，|不要|轻易|相信|，|更|不要|传播|谣言|。
+   wang3 luo4|shang4|de5|xiao1 xi5|zhen1 jia3 nan2 bian4||bu4 yao4|qing1 yi4|xiang1 xin4||geng4|bu4 yao4|chuan2 bo1|yao2 yan2|
+   不要: dict ['bu4 yao4'] vs context bu2 yao4 -> bu4 yao4 // 不要: dict ['bu4 yao4'] vs context bu2 yao4 -> bu4 yao4

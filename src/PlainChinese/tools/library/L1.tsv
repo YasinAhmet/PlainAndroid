@@ -1,0 +1,240 @@
+greet	w	你	you
+greet	w	我	I; me
+greet	w	好	good; fine
+greet	w	谢谢	thank you
+greet	w	不客气	you're welcome
+greet	w	对不起	sorry
+greet	w	没关系	it's okay
+greet	w	再见	goodbye
+greet	w	请	please
+greet	w	是	to be
+greet	w	不	not; no
+greet	w	吗	question particle
+greet	w	这	this
+greet	w	那	that
+greet	w	什么	what
+greet	s	你好吗？	How are you?
+greet	s	我很好，谢谢。	I'm fine, thank you.
+greet	s	你们好！	Hello, everyone!
+greet	s	谢谢你！	Thank you!
+greet	s	这是什么？	What is this?
+greet	s	我不是学生。	I am not a student.
+greet	s	老师，再见！	Goodbye, teacher!
+greet	s	请坐，请喝茶。	Please sit down and have some tea.
+people	w	他	he; him
+people	w	她	she; her
+people	w	我们	we; us
+people	w	人	person; people
+people	w	谁	who
+people	w	爸爸	dad
+people	w	妈妈	mom
+people	w	儿子	son
+people	w	女儿	daughter
+people	w	岁	years old
+people	w	名字	name
+people	w	叫	to be called
+people	s	你叫什么名字？	What is your name?
+people	s	我叫李月。	My name is Li Yue.
+people	s	他是谁？	Who is he?
+people	s	她是我妈妈。	She is my mom.
+people	s	你女儿几岁了？	How old is your daughter?
+people	s	我爸爸是医生。	My dad is a doctor.
+people	s	你家有几个人？	How many people are in your family?
+people	s	我有一个儿子。	I have one son.
+time	w	零	zero
+time	w	一	one
+time	w	二	two
+time	w	三	three
+time	w	四	four
+time	w	五	five
+time	w	六	six
+time	w	七	seven
+time	w	八	eight
+time	w	九	nine
+time	w	十	ten
+time	w	几	how many; which number
+time	w	现在	now
+time	w	今天	today
+time	w	明天	tomorrow
+time	w	昨天	yesterday
+time	w	年	year
+time	w	月	month
+time	w	日	day; date
+time	w	星期	week
+time	w	点	o'clock
+time	w	分钟	minute
+time	s	现在几点？	What time is it now?
+time	s	现在下午四点。	It's 4 p.m. now.
+time	s	今天星期几？	What day of the week is it today?
+time	s	今天星期五。	Today is Friday.
+time	s	今天是几月几日？	What is the date today?
+time	s	明天是九月十日。	Tomorrow is September 10th.
+time	s	我学了一年汉语。	I have studied Chinese for a year.
+time	s	你什么时候来？	When are you coming?
+food	w	吃	to eat
+food	w	喝	to drink
+food	w	水	water
+food	w	茶	tea
+food	w	菜	dish; vegetable
+food	w	米饭	cooked rice
+food	w	水果	fruit
+food	w	苹果	apple
+food	w	饭馆	restaurant
+food	w	杯子	cup; glass
+food	w	个	general measure word
+food	s	你想吃什么？	What would you like to eat?
+food	s	我想吃米饭。	I'd like to eat rice.
+food	s	你喝茶吗？	Do you drink tea?
+food	s	我想喝水。	I want to drink some water.
+food	s	我爱吃中国菜。	I love Chinese food.
+food	s	我们去饭馆吃饭。	We're going to a restaurant to eat.
+food	s	你喜欢吃水果吗？	Do you like eating fruit?
+food	s	请来一杯茶。	A cup of tea, please.
+shop	w	钱	money
+shop	w	块	yuan (spoken)
+shop	w	买	to buy
+shop	w	多少	how much; how many
+shop	w	东西	thing; stuff
+shop	w	商店	shop; store
+shop	w	衣服	clothes
+shop	w	大	big
+shop	w	小	small
+shop	w	太	too (much)
+shop	w	多	many; much
+shop	w	少	few; little
+shop	s	这个多少钱？	How much is this?
+shop	s	这个五十块。	This one is fifty yuan.
+shop	s	太大了，有小的吗？	It's too big. Do you have a smaller one?
+shop	s	我想买这个。	I want to buy this one.
+shop	s	你想买什么？	What do you want to buy?
+shop	s	我去商店买东西。	I'm going to the store to buy some things.
+shop	s	那些衣服很漂亮。	Those clothes are very pretty.
+shop	s	杯子多少钱一个？	How much is one cup?
+move	w	去	to go
+move	w	来	to come
+move	w	回	to return
+move	w	坐	to sit; to ride
+move	w	出租车	taxi
+move	w	在	at; in; to be at
+move	w	哪	which
+move	w	前面	in front; ahead
+move	w	后面	behind; in back
+move	w	上	on; up; above
+move	w	下	under; down; below
+move	w	里	inside
+move	s	你去哪儿？	Where are you going?
+move	s	我去学校。	I'm going to school.
+move	s	火车站在哪儿？	Where is the train station?
+move	s	医院在前面。	The hospital is up ahead.
+move	s	我坐出租车去。	I'll go by taxi.
+move	s	我们怎么去？	How do we get there?
+move	s	商店在学校后面。	The shop is behind the school.
+move	s	我明天回北京。	I'm going back to Beijing tomorrow.
+home	w	家	home; family
+home	w	住	to live (somewhere)
+home	w	桌子	table; desk
+home	w	椅子	chair
+home	w	电视	television
+home	w	电脑	computer
+home	w	狗	dog
+home	w	猫	cat
+home	w	上午	morning
+home	w	中午	noon
+home	w	下午	afternoon
+home	w	做	to do; to make
+home	s	你住在哪儿？	Where do you live?
+home	s	我住在北京。	I live in Beijing.
+home	s	小猫在椅子下面。	The kitten is under the chair.
+home	s	水果在桌子上。	The fruit is on the table.
+home	s	我在家看电视。	I'm watching TV at home.
+home	s	妈妈在做饭。	Mom is cooking.
+home	s	爸爸不在家。	Dad is not home.
+home	s	我想睡觉了。	I want to go to sleep now.
+health	w	医院	hospital
+health	w	医生	doctor
+health	w	睡觉	to sleep
+health	w	能	can; be able to
+health	w	怎么	how
+health	w	没	not have; did not
+health	w	有	to have; there is
+health	w	看	to look; to see
+health	s	你怎么了？	What's wrong?
+health	s	我想去医院。	I want to go to the hospital.
+health	s	我想看医生。	I want to see a doctor.
+health	s	多睡觉，多喝水。	Sleep more and drink more water.
+health	s	我昨天没睡觉。	I didn't sleep yesterday.
+health	s	我很冷。	I feel very cold.
+health	s	我今天不能去工作。	I can't go to work today.
+health	s	他妈妈在医院。	His mom is in the hospital.
+work	w	工作	work; job
+work	w	学校	school
+work	w	学生	student
+work	w	老师	teacher
+work	w	同学	classmate
+work	w	学习	to study
+work	w	书	book
+work	w	本	measure word (books)
+work	w	字	character; word
+work	w	写	to write
+work	w	读	to read
+work	w	汉语	Chinese (language)
+work	s	你做什么工作？	What do you do for work?
+work	s	我是老师。	I'm a teacher.
+work	s	我在医院工作。	I work at a hospital.
+work	s	你会说汉语吗？	Can you speak Chinese?
+work	s	我会说一点儿汉语。	I can speak a little Chinese.
+work	s	我在学习汉语。	I am studying Chinese.
+work	s	这个字怎么读？	How do you read this character?
+work	s	我不会写汉字。	I can't write Chinese characters.
+feel	w	高兴	happy; glad
+feel	w	喜欢	to like
+feel	w	爱	to love
+feel	w	想	to want; to think
+feel	w	很	very
+feel	w	漂亮	pretty; beautiful
+feel	w	怎么样	how is it
+feel	w	都	all; both
+feel	s	我很高兴。	I'm very happy.
+feel	s	我爱你。	I love you.
+feel	s	我不喜欢下雨。	I don't like rain.
+feel	s	你喜欢北京吗？	Do you like Beijing?
+feel	s	太好了！	That's great!
+feel	s	这个电影怎么样？	How is this movie?
+feel	s	我很想家。	I miss home a lot.
+feel	s	我们都很喜欢她。	We all like her very much.
+travel	w	飞机	airplane
+travel	w	火车站	train station
+travel	w	中国	China
+travel	w	北京	Beijing
+travel	w	天气	weather
+travel	w	下雨	to rain
+travel	w	冷	cold
+travel	w	热	hot
+travel	w	时候	time; when
+travel	w	看见	to see
+travel	s	今天天气怎么样？	How is the weather today?
+travel	s	今天很热。	It's hot today.
+travel	s	明天会下雨吗？	Will it rain tomorrow?
+travel	s	昨天下雨了。	It rained yesterday.
+travel	s	北京太冷了！	Beijing is too cold!
+travel	s	我想去中国。	I want to go to China.
+travel	s	我坐飞机去北京。	I'm flying to Beijing.
+travel	s	你是哪国人？	Which country are you from?
+social	w	朋友	friend
+social	w	认识	to know (someone)
+social	w	电影	movie
+social	w	打电话	to make a call
+social	w	喂	hello (on phone)
+social	w	说话	to speak; to talk
+social	w	听	to listen
+social	w	先生	Mr.; sir
+social	w	和	and; with
+social	w	会	can; know how to
+social	s	认识你很高兴。	Nice to meet you.
+social	s	喂，你好！	Hello? (on the phone)
+social	s	他是我的朋友。	He is my friend.
+social	s	你想去看电影吗？	Do you want to go see a movie?
+social	s	他在打电话呢。	He's on the phone.
+social	s	你认识他吗？	Do you know him?
+social	s	你在做什么呢？	What are you doing?
+social	s	我和朋友在喝茶。	I'm having tea with a friend.

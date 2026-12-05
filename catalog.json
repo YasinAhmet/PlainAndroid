@@ -99,6 +99,30 @@
       "summary_tr": "Sekmelerde Saat ve Notlar: pomodoro odak sayacı, sayaç ve kronometre, ve içine yazdığınız zamanda (\"20 dk sonra\", \"yarın 9\") hatırlatan hızlı yazılı ya da sesli notlar. İnternetsiz, arka planda hiçbir şey çalışmaz."
     },
     {
+      "key": "chinese",
+      "name": "Plain Chinese",
+      "package": "app.plain.chinese",
+      "file": "PlainChinese.apk",
+      "project": "PlainChinese",
+      "src": "PlainChinese",
+      "buildFile": "app/build.gradle.kts",
+      "tasks": [
+        "-PphoneOnly",
+        ":app:testDebugUnitTest",
+        ":app:assembleRelease"
+      ],
+      "apk": "app/build/outputs/apk/release/app-release.apk",
+      "summary": "Offline Mandarin practice: say or type Chinese and get every word's meaning, each character's strokes and origin, and how your tones really sounded. A1-C2 library of everyday words and sentences, a female voice, and quizzes you can answer by tapping or speaking. Large download (245 MB of speech models).",
+      "summary_tr": "İnternetsiz Çince alıştırması: Çince söyleyin ya da yazın; her kelimenin anlamını, karakterlerin çizgilerini ve kökenini, tonlarınızın gerçekte nasıl çıktığını görün. A1-C2 günlük kelime ve cümle kitaplığı, kadın sesi, dokunarak ya da konuşarak yanıtlanan sınavlar. Büyük indirme (245 MB konuşma modeli). Anlamlar İngilizcedir.",
+      "bundle": false,
+      "srcSkip": [
+        "dl",
+        "app/src/main/assets/models",
+        "app/libs",
+        "tools/hsk.json"
+      ]
+    },
+    {
       "key": "music",
       "name": "Plain Music",
       "package": "app.localmusic",

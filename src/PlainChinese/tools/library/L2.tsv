@@ -1,0 +1,240 @@
+greet	w	您	you (polite)
+greet	w	欢迎	to welcome
+greet	w	大家	everyone
+greet	w	可以	can; may
+greet	w	知道	to know
+greet	w	问	to ask
+greet	w	告诉	to tell
+greet	w	帮助	to help; help
+greet	w	意思	meaning
+greet	w	也	also; too
+greet	w	还	still; also
+greet	w	就	then; right away
+greet	s	大家早上好！	Good morning, everyone!
+greet	s	欢迎你来我家玩。	You're welcome to come over to my place.
+greet	s	请问，您贵姓？	Excuse me, what is your surname?
+greet	s	对不起，我不知道。	Sorry, I don't know.
+greet	s	我可以问你一个问题吗？	May I ask you a question?
+greet	s	这个字是什么意思？	What does this character mean?
+greet	s	请您再说一次。	Please say it once more.
+greet	s	谢谢你的帮助。	Thank you for your help.
+people	w	孩子	child
+people	w	男人	man
+people	w	女人	woman
+people	w	妻子	wife
+people	w	丈夫	husband
+people	w	哥哥	older brother
+people	w	姐姐	older sister
+people	w	弟弟	younger brother
+people	w	妹妹	younger sister
+people	w	姓	surname; be surnamed
+people	w	介绍	to introduce
+people	w	高	tall; high
+people	s	大家好，我姓李。	Hello everyone, my surname is Li.
+people	s	我来介绍一下，这是我妻子。	Let me introduce you: this is my wife.
+people	s	我有一个哥哥和一个妹妹。	I have an older brother and a younger sister.
+people	s	你弟弟比你高吗？	Is your younger brother taller than you?
+people	s	她丈夫在北京工作。	Her husband works in Beijing.
+people	s	你们有几个孩子？	How many children do you have?
+people	s	我姐姐已经工作了。	My older sister is already working.
+people	s	那个男人是我的老师。	That man is my teacher.
+time	w	时间	time
+time	w	小时	hour
+time	w	早上	early morning
+time	w	晚上	evening; night
+time	w	去年	last year
+time	w	号	date; number
+time	w	生日	birthday
+time	w	两	two (of something)
+time	w	百	hundred
+time	w	千	thousand
+time	w	第一	first
+time	w	每	every; each
+time	s	你的生日是几月几号？	What date is your birthday?
+time	s	明天是我妈妈的生日。	Tomorrow is my mom's birthday.
+time	s	我每天早上七点起床。	I get up at seven every morning.
+time	s	你晚上几点睡觉？	What time do you go to bed at night?
+time	s	我每天工作八个小时。	I work eight hours a day.
+time	s	对不起，我今天没有时间。	Sorry, I don't have time today.
+time	s	我是去年开始学汉语的。	I started learning Chinese last year.
+time	s	这是我第一次来中国。	This is my first time in China.
+food	w	咖啡	coffee
+food	w	牛奶	milk
+food	w	鸡蛋	egg
+food	w	鱼	fish
+food	w	羊肉	lamb; mutton
+food	w	西瓜	watermelon
+food	w	好吃	tasty; delicious
+food	w	服务员	waiter; attendant
+food	w	要	to want; will
+food	w	给	to give; for
+food	w	再	again; another
+food	w	完	to finish
+food	s	服务员，我要一杯咖啡。	Waiter, I'd like a cup of coffee.
+food	s	我要两个鸡蛋和一杯牛奶。	I'd like two eggs and a glass of milk.
+food	s	这儿的鱼真好吃！	The fish here is really delicious!
+food	s	我不吃羊肉。	I don't eat lamb.
+food	s	你吃完了吗？	Have you finished eating?
+food	s	请再给我一杯水。	Please give me another glass of water.
+food	s	晚上我们去饭馆吃吧。	Let's eat at a restaurant tonight.
+food	s	你觉得这个菜好吃吗？	Do you think this dish is tasty?
+shop	w	贵	expensive
+shop	w	便宜	cheap
+shop	w	卖	to sell
+shop	w	元	yuan (currency)
+shop	w	公斤	kilogram
+shop	w	件	measure word (clothes)
+shop	w	颜色	color
+shop	w	红	red
+shop	w	白	white
+shop	w	黑	black
+shop	w	手表	wristwatch
+shop	w	新	new
+shop	s	这件衣服多少钱？	How much is this piece of clothing?
+shop	s	太贵了，便宜一点儿吧。	That's too expensive. Make it a bit cheaper.
+shop	s	西瓜多少钱一公斤？	How much is watermelon per kilo?
+shop	s	有别的颜色吗？	Do you have other colors?
+shop	s	我喜欢红的，不喜欢黑的。	I like the red one, not the black one.
+shop	s	这块手表两千元。	This watch is two thousand yuan.
+shop	s	这儿卖手机吗？	Do you sell phones here?
+shop	s	我想买一件新衣服。	I want to buy a new piece of clothing.
+move	w	走	to walk; to go
+move	w	路	road; way
+move	w	远	far
+move	w	近	near; close
+move	w	离	away from
+move	w	从	from
+move	w	到	to arrive; to
+move	w	向	towards
+move	w	左边	left side
+move	w	右边	right side
+move	w	旁边	beside; next to
+move	w	公共汽车	bus
+move	w	自行车	bicycle
+move	s	请问，去机场怎么走？	Excuse me, how do I get to the airport?
+move	s	火车站离这儿远吗？	Is the train station far from here?
+move	s	不远，走路十分钟就到了。	Not far; it's a ten-minute walk.
+move	s	医院在学校的左边。	The hospital is to the left of the school.
+move	s	我每天坐公共汽车上班。	I take the bus to work every day.
+move	s	我的自行车在门外。	My bike is outside the door.
+move	s	我家离公司很近。	My home is very close to the office.
+move	s	向前走，商店就在右边。	Go straight ahead; the shop is right there on the right.
+home	w	房间	room
+home	w	门	door
+home	w	起床	to get up
+home	w	洗	to wash
+home	w	穿	to wear; put on
+home	w	报纸	newspaper
+home	w	进	to enter
+home	w	出	to go out
+home	w	外	outside
+home	w	正在	in the middle of
+home	w	已经	already
+home	w	找	to look for
+home	s	快起床，已经八点了！	Get up, it's already eight o'clock!
+home	s	我正在洗衣服。	I'm doing the laundry.
+home	s	这个房间真漂亮！	This room is really nice!
+home	s	请进，门开着呢。	Come in, the door is open.
+home	s	爸爸每天早上看报纸。	Dad reads the newspaper every morning.
+home	s	我在找我的手机。	I'm looking for my phone.
+home	s	妈妈出去买东西了。	Mom went out shopping.
+home	s	外面很冷，多穿一点儿衣服。	It's cold outside; put on more clothes.
+health	w	身体	body; health
+health	w	生病	to get sick
+health	w	药	medicine
+health	w	眼睛	eye
+health	w	累	tired
+health	w	休息	to rest
+health	w	运动	exercise; sports
+health	w	跑步	to run; to jog
+health	w	游泳	to swim
+health	w	打篮球	to play basketball
+health	w	踢	to kick
+health	w	可能	maybe; possibly
+health	s	我生病了，不能去上班。	I'm sick and can't go to work.
+health	s	你今天身体怎么样？	How are you feeling today?
+health	s	医生让我多休息。	The doctor told me to rest more.
+health	s	这个药一天吃三次。	Take this medicine three times a day.
+health	s	我今天太累了。	I'm so tired today.
+health	s	我的眼睛很累，想休息。	My eyes are tired; I want to rest.
+health	s	我每天早上去跑步。	I go running every morning.
+health	s	我们下午去打篮球吧。	Let's go play basketball this afternoon.
+work	w	公司	company
+work	w	上班	to go to work
+work	w	课	class; lesson
+work	w	考试	exam
+work	w	题	question (on a test)
+work	w	问题	question; problem
+work	w	教室	classroom
+work	w	忙	busy
+work	w	懂	to understand
+work	w	错	wrong; mistake
+work	w	回答	to answer
+work	w	准备	to prepare
+work	s	你在哪儿上班？	Where do you work?
+work	s	我今天工作很忙。	I'm very busy at work today.
+work	s	我明天有考试，要准备一下。	I have an exam tomorrow and need to prepare.
+work	s	老师，这个题我不懂。	Teacher, I don't understand this question.
+work	s	对不起，我回答错了。	Sorry, I answered wrong.
+work	s	我们几点开始上课？	What time does our class start?
+work	s	你说得太快，我听不懂。	You're speaking too fast; I can't understand.
+work	s	你有什么问题吗？	Do you have any questions?
+feel	w	觉得	to think; to feel
+feel	w	希望	to hope
+feel	w	快乐	happy
+feel	w	笑	to laugh; to smile
+feel	w	真	really
+feel	w	非常	extremely; very
+feel	w	最	most
+feel	w	因为	because
+feel	w	所以	so; therefore
+feel	w	但是	but
+feel	w	比	than; compared to
+feel	w	为	for; because of
+feel	s	我觉得汉语很有意思。	I think Chinese is very interesting.
+feel	s	我今天非常高兴。	I'm extremely happy today.
+feel	s	你为什么不高兴？	Why are you unhappy?
+feel	s	因为太累了，所以我不想去。	I'm too tired, so I don't want to go.
+feel	s	希望你每天都快乐。	I hope you're happy every day.
+feel	s	我最喜欢喝咖啡。	I like drinking coffee the most.
+feel	s	这个比那个好。	This one is better than that one.
+feel	s	我很想去，但是没有时间。	I'd love to go, but I don't have time.
+travel	w	旅游	to travel; tourism
+travel	w	机场	airport
+travel	w	船	boat; ship
+travel	w	票	ticket
+travel	w	张	measure word (flat things)
+travel	w	雪	snow
+travel	w	阴	overcast; cloudy
+travel	w	晴	sunny; clear
+travel	w	次	time (occurrence)
+travel	w	快	fast; quick
+travel	w	慢	slow
+travel	w	长	long
+travel	s	我想去中国旅游。	I want to travel to China.
+travel	s	我要买两张去北京的票。	I want to buy two tickets to Beijing.
+travel	s	明天可能会下雪。	It might snow tomorrow.
+travel	s	今天是阴天，可能会下雨。	It's overcast today; it might rain.
+travel	s	今天天气真好，是晴天。	The weather is really nice today; it's sunny.
+travel	s	从这儿到机场要多长时间？	How long does it take to get from here to the airport?
+travel	s	我们坐船去吧。	Let's go by boat.
+travel	s	坐飞机比坐火车快。	Flying is faster than taking the train.
+social	w	手机	mobile phone
+social	w	唱歌	to sing
+social	w	跳舞	to dance
+social	w	玩	to play; have fun
+social	w	一起	together
+social	w	送	to give (a gift)
+social	w	事情	matter; thing
+social	w	开始	to start
+social	w	让	to let; to make
+social	w	吧	suggestion particle (let's)
+social	w	别	don't
+social	s	妈妈，生日快乐！	Happy birthday, Mom!
+social	s	我们一起去唱歌吧。	Let's go sing together.
+social	s	你的手机号是多少？	What's your phone number?
+social	s	我晚上给你打电话。	I'll call you tonight.
+social	s	你会跳舞吗？	Can you dance?
+social	s	这是送给你的。	This is for you.
+social	s	星期六你有时间吗？	Are you free on Saturday?
+social	s	别玩手机了，我们走吧。	Stop playing on your phone; let's go.

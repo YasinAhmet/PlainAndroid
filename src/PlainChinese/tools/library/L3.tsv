@@ -1,0 +1,240 @@
+greet	w	祝	to wish
+greet	w	帮忙	to help out
+greet	w	当然	of course
+greet	w	明白	to understand
+greet	w	清楚	clear
+greet	w	愿意	to be willing
+greet	w	同意	to agree
+greet	w	需要	to need
+greet	w	应该	should
+greet	w	一定	definitely
+greet	w	或者	or (in statements)
+greet	w	还是	or (in questions)
+greet	s	请问，洗手间在哪儿？	Excuse me, where is the restroom?
+greet	s	你能帮我一个忙吗？	Can you do me a favor?
+greet	s	祝你生日快乐，身体健康！	Happy birthday, and good health to you!
+greet	s	不好意思，我迟到了。	Sorry, I am late.
+greet	s	我没听清楚，请再说一次。	I did not catch that; please say it once more.
+greet	s	好久不见，你最近怎么样？	Long time no see. How have you been lately?
+greet	s	如果有问题，可以问我。	If you have any questions, you can ask me.
+greet	s	我明白你的意思了。	I understand what you mean now.
+people	w	爷爷	grandpa (paternal)
+people	w	奶奶	grandma (paternal)
+people	w	叔叔	uncle
+people	w	阿姨	aunt, auntie
+people	w	邻居	neighbor
+people	w	同事	colleague
+people	w	客人	guest
+people	w	别人	other people
+people	w	自己	oneself
+people	w	年轻	young
+people	w	结婚	to get married
+people	w	照顾	to look after
+people	s	我爷爷今年七十岁了。	My grandpa is seventy this year.
+people	s	我姐姐去年结婚了。	My older sister got married last year.
+people	s	他长得像他爸爸。	He looks like his dad.
+people	s	我们的新邻居特别热情。	Our new neighbors are especially friendly.
+people	s	她又聪明又可爱。	She is both smart and cute.
+people	s	周末我要照顾奶奶。	I have to look after my grandma this weekend.
+people	s	我跟同事的关系很好。	I get along well with my colleagues.
+people	s	你弟弟比你高还是比你矮？	Is your younger brother taller or shorter than you?
+time	w	以前	before, in the past
+time	w	以后	after, later
+time	w	刚才	just now
+time	w	最近	recently
+time	w	周末	weekend
+time	w	一会儿	a little while
+time	w	马上	right away
+time	w	经常	often
+time	w	总是	always
+time	w	半	half
+time	w	刻	quarter of an hour
+time	w	季节	season
+time	s	现在差一刻八点。	It is a quarter to eight now.
+time	s	我们明天下午三点半见面。	We are meeting at half past three tomorrow afternoon.
+time	s	你一般几点起床？	What time do you usually get up?
+time	s	会议马上就要开始了。	The meeting is about to start.
+time	s	我来中国已经两年了。	I have been in China for two years already.
+time	s	你一会儿再给我打电话吧。	Call me again in a little while.
+time	s	电影还有十分钟才结束。	The movie will not end for another ten minutes.
+time	s	我以前住在北京，现在住在上海。	I used to live in Beijing; now I live in Shanghai.
+food	w	面包	bread
+food	w	蛋糕	cake
+food	w	面条	noodles
+food	w	啤酒	beer
+food	w	果汁	juice
+food	w	香蕉	banana
+food	w	菜单	menu
+food	w	筷子	chopsticks
+food	w	碗	bowl
+food	w	饿	hungry
+food	w	渴	thirsty
+food	w	饱	full (from eating)
+food	s	服务员，请给我菜单。	Waiter, the menu, please.
+food	s	我饿了，我们去吃饭吧。	I am hungry. Let us go and eat.
+food	s	我要一碗牛肉面。	I would like a bowl of beef noodles.
+food	s	这个蛋糕太甜了。	This cake is too sweet.
+food	s	你想喝啤酒还是果汁？	Would you like beer or juice?
+food	s	我已经吃饱了，谢谢。	I am already full, thank you.
+food	s	这家饭馆的鱼很新鲜。	The fish at this restaurant is very fresh.
+food	s	请再给我们拿一双筷子。	Please bring us another pair of chopsticks.
+shop	w	超市	supermarket
+shop	w	银行	bank
+shop	w	一共	in total
+shop	w	万	ten thousand
+shop	w	花	to spend
+shop	w	换	to exchange, change
+shop	w	双	pair
+shop	w	鞋	shoes
+shop	w	裤子	trousers
+shop	w	裙子	skirt, dress
+shop	w	衬衫	shirt
+shop	w	帽子	hat
+shop	s	请问，这双鞋多少钱？	Excuse me, how much are these shoes?
+shop	s	太贵了，能便宜一点儿吗？	That is too expensive. Can you make it a bit cheaper?
+shop	s	我想换一件大一点儿的。	I would like to exchange it for a bigger one.
+shop	s	一共三百二十块钱。	That is 320 yuan in total.
+shop	s	附近有没有银行？	Is there a bank nearby?
+shop	s	这条裤子有黑色的吗？	Do you have these trousers in black?
+shop	s	我先自己看看，谢谢你。	I will just look around on my own first, thank you.
+shop	s	我去超市买点儿水果。	I am going to the supermarket to buy some fruit.
+move	w	地铁	subway
+move	w	司机	driver
+move	w	站	station, stop
+move	w	骑	to ride (bike, horse)
+move	w	辆	measure word for vehicles
+move	w	地图	map
+move	w	街道	street
+move	w	附近	nearby
+move	w	中间	middle
+move	w	经过	to pass by
+move	w	电梯	elevator
+move	w	楼	building; floor
+move	s	请问，去地铁站怎么走？	Excuse me, how do I get to the subway station?
+move	s	一直向前走，地铁站就在右边。	Go straight ahead; the subway station is on the right.
+move	s	我每天骑自行车上班。	I ride my bike to work every day.
+move	s	从这儿到机场要多长时间？	How long does it take from here to the airport?
+move	s	我在下一站下车。	I am getting off at the next stop.
+move	s	银行就在超市旁边。	The bank is right next to the supermarket.
+move	s	坐地铁比坐出租车方便。	Taking the subway is more convenient than taking a taxi.
+move	s	洗手间在二楼，电梯在那边。	The restroom is on the second floor; the elevator is over there.
+home	w	厨房	kitchen
+home	w	冰箱	refrigerator
+home	w	空调	air conditioner
+home	w	灯	light, lamp
+home	w	洗澡	to take a shower
+home	w	打扫	to clean, sweep
+home	w	干净	clean
+home	w	搬	to move (house, things)
+home	w	洗手间	restroom, bathroom
+home	w	刷	to brush
+home	w	关	to turn off, close
+home	w	习惯	habit; used to
+home	s	我每天晚上十一点睡觉。	I go to bed at eleven every night.
+home	s	睡觉以前别忘了关灯。	Do not forget to turn off the light before bed.
+home	s	房间太热了，开空调吧。	The room is too hot. Let us turn on the air conditioner.
+home	s	我周末在家打扫房间。	I clean my room at home on weekends.
+home	s	冰箱里没什么吃的了。	There is hardly anything left to eat in the fridge.
+home	s	我们下个月搬家。	We are moving house next month.
+home	s	我习惯早上洗澡。	I am used to showering in the morning.
+home	s	吃完饭我来洗碗。	I will do the dishes after we eat.
+health	w	健康	healthy; health
+health	w	感冒	to catch a cold
+health	w	发烧	to have a fever
+health	w	疼	to hurt; painful
+health	w	舒服	comfortable, feeling well
+health	w	检查	to check, examine
+health	w	锻炼	to exercise
+health	w	脸	face
+health	w	腿	leg
+health	w	脚	foot
+health	w	耳朵	ear
+health	w	鼻子	nose
+health	s	我感冒了，头很疼。	I have caught a cold and my head hurts.
+health	s	你哪儿不舒服？发烧吗？	Where do you feel unwell? Do you have a fever?
+health	s	我发烧了，想去医院看看。	I have a fever and want to get it looked at in the hospital.
+health	s	这个药一天吃三次。	Take this medicine three times a day.
+health	s	你应该多喝水，多休息。	You should drink more water and rest more.
+health	s	我的腿已经疼了两天了。	My leg has been hurting for two days already.
+health	s	我每天早上去公园锻炼身体。	I go to the park to exercise every morning.
+health	s	医生说我需要检查一下。	The doctor says I need a check-up.
+work	w	办公室	office
+work	w	经理	manager
+work	w	会议	meeting
+work	w	作业	homework
+work	w	成绩	grades, results
+work	w	练习	to practice; exercise
+work	w	复习	to review
+work	w	图书馆	library
+work	w	数学	math
+work	w	迟到	to be late
+work	w	完成	to complete
+work	w	努力	to work hard
+work	s	今天下午有一个重要的会议。	There is an important meeting this afternoon.
+work	s	经理现在不在办公室。	The manager is not in the office right now.
+work	s	你的作业做完了吗？	Have you finished your homework?
+work	s	明天有考试，我今天要复习。	There is an exam tomorrow, so I need to review today.
+work	s	这个问题我不知道怎么解决。	I do not know how to solve this problem.
+work	s	我在图书馆学习了一个下午。	I studied in the library all afternoon.
+work	s	他的汉语水平提高得很快。	His Chinese has improved very quickly.
+work	s	这件事必须今天完成。	This has to be finished today.
+feel	w	担心	to worry
+feel	w	生气	angry
+feel	w	难过	sad, upset
+feel	w	害怕	to be afraid
+feel	w	着急	anxious, in a hurry
+feel	w	满意	satisfied
+feel	w	奇怪	strange
+feel	w	认为	to think, believe
+feel	w	相信	to believe, trust
+feel	w	放心	to feel at ease
+feel	w	兴趣	interest
+feel	w	重要	important
+feel	s	我觉得这个办法不错。	I think this approach is pretty good.
+feel	s	别担心，不会有问题的。	Do not worry, there will not be any problem.
+feel	s	你为什么生气了？	Why are you angry?
+feel	s	我对音乐很感兴趣。	I am very interested in music.
+feel	s	听了这个故事，我很难过。	I felt very sad after hearing this story.
+feel	s	我相信你一定能做好。	I believe you can definitely do it well.
+feel	s	我同意你的想法。	I agree with your idea.
+feel	s	我害怕晚上一个人回家。	I am afraid of going home alone at night.
+travel	w	护照	passport
+travel	w	行李箱	suitcase
+travel	w	宾馆	hotel
+travel	w	照相机	camera
+travel	w	爬山	to hike, climb mountains
+travel	w	城市	city
+travel	w	太阳	sun
+travel	w	月亮	moon
+travel	w	云	cloud
+travel	w	伞	umbrella
+travel	w	北方	the north
+travel	w	照片	photo
+travel	s	明天可能下雨，记得带伞。	It might rain tomorrow; remember to bring an umbrella.
+travel	s	请把护照给我看一下。	Please show me your passport.
+travel	s	我想去北方看雪。	I want to go to the north to see the snow.
+travel	s	外面刮风了，多穿点儿衣服。	It is windy outside; put on more clothes.
+travel	s	这个宾馆又干净又安静。	This hotel is both clean and quiet.
+travel	s	你能帮我们照一张照片吗？	Could you take a photo of us?
+travel	s	我的行李箱不见了。	My suitcase is missing.
+travel	s	这个城市的夏天特别热。	Summers in this city are especially hot.
+social	w	上网	to go online
+social	w	游戏	game
+social	w	音乐	music
+social	w	节目	program, show
+social	w	新闻	news
+social	w	见面	to meet up
+social	w	参加	to take part in
+social	w	礼物	gift
+social	w	节日	festival, holiday
+social	w	文化	culture
+social	w	爱好	hobby
+social	w	比赛	match, competition
+social	s	这个周末你有什么打算？	What are your plans for this weekend?
+social	s	我们在哪儿见面？	Where shall we meet?
+social	s	你的爱好是什么？	What are your hobbies?
+social	s	欢迎你来我家玩儿。	You are welcome to come over to my place.
+social	s	我喜欢一边听音乐一边做饭。	I like listening to music while I cook.
+social	s	谢谢你送我的礼物。	Thank you for the gift you gave me.
+social	s	你看昨天晚上的比赛了吗？	Did you watch the game last night?
+social	s	春节是中国最重要的节日。	Spring Festival is the most important holiday in China.

@@ -1,22 +1,31 @@
 {
   "repo": "YasinAhmet/PlainAndroid",
-  "updated": "2026-12-05T04:09:32Z",
+  "updated": "2026-12-05T16:18:18Z",
   "apps": [
     {
       "key": "setup",
       "name": "Plain Manager",
       "package": "app.plain.setup",
-      "versionCode": 31,
-      "versionName": "2.22",
+      "versionCode": 32,
+      "versionName": "2.23",
       "file": "PlainSetup.apk",
-      "tag": "setup-v2.22",
-      "url": "https://github.com/YasinAhmet/PlainAndroid/releases/download/setup-v2.22/PlainSetup.apk",
-      "size": 2416395,
-      "sha256": "da3fbefa9562e38cacc9da860e17433ed4b0ed5728394e674535cc3ff95ebad9",
+      "tag": "setup-v2.23",
+      "url": "https://github.com/YasinAhmet/PlainAndroid/releases/download/setup-v2.23/PlainSetup.apk",
+      "size": 2416391,
+      "sha256": "020b102fa7b3c9a8d81123e2c10df027468bec514da8bf74eac36c0fdd6ac6e5",
       "minSdk": 26,
       "summary": "Installs and updates the Plain apps, plus Battery (battery log) and Uninstaller (bulk removal, also of preinstalled apps with Shizuku) tabs. Formerly Plain Setup.",
       "summary_tr": "Plain uygulamalarını yükler ve günceller; ayrıca Pil (pil günlüğü) ve Kaldırıcı (toplu kaldırma, Shizuku ile hazır yüklü uygulamalar da) sekmeleri. Eski adı Plain Setup.",
       "history": [
+        {
+          "versionCode": 31,
+          "versionName": "2.22",
+          "tag": "setup-v2.22",
+          "url": "https://github.com/YasinAhmet/PlainAndroid/releases/download/setup-v2.22/PlainSetup.apk",
+          "size": 2416395,
+          "sha256": "da3fbefa9562e38cacc9da860e17433ed4b0ed5728394e674535cc3ff95ebad9",
+          "minSdk": 26
+        },
         {
           "versionCode": 30,
           "versionName": "2.21",
@@ -922,6 +931,22 @@
           "minSdk": 29
         }
       ]
+    },
+    {
+      "key": "chinese",
+      "name": "Plain Chinese",
+      "package": "app.plain.chinese",
+      "versionCode": 1,
+      "versionName": "1.0",
+      "file": "PlainChinese.apk",
+      "tag": "chinese-v1.0",
+      "url": "https://github.com/YasinAhmet/PlainAndroid/releases/download/chinese-v1.0/PlainChinese.apk",
+      "size": 245557337,
+      "sha256": "106a5f743c6b2aadf5e244ebd865b0302a9db97407a4a8212644c5e227e2e083",
+      "minSdk": 29,
+      "summary": "Offline Mandarin practice: say or type Chinese and get every word's meaning, each character's strokes and origin, and how your tones really sounded. A1-C2 library of everyday words and sentences, a female voice, and quizzes you can answer by tapping or speaking. Large download (245 MB of speech models).",
+      "summary_tr": "İnternetsiz Çince alıştırması: Çince söyleyin ya da yazın; her kelimenin anlamını, karakterlerin çizgilerini ve kökenini, tonlarınızın gerçekte nasıl çıktığını görün. A1-C2 günlük kelime ve cümle kitaplığı, kadın sesi, dokunarak ya da konuşarak yanıtlanan sınavlar. Büyük indirme (245 MB konuşma modeli). Anlamlar İngilizcedir.",
+      "history": []
     },
     {
       "merged_into": "media",

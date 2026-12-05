@@ -1,0 +1,240 @@
+greet	w	拜托	please; to ask a favor
+greet	w	保重	take care (of yourself)
+greet	w	过奖	you flatter me
+greet	w	不敢当	I don't deserve it
+greet	w	请教	to ask for advice
+greet	w	寒暄	to exchange pleasantries
+greet	w	拜访	to pay a visit
+greet	w	告辞	to take one's leave
+greet	w	衷心	heartfelt, sincere
+greet	w	关照	to look after
+greet	w	谅解	to understand, to forgive
+greet	w	算了	forget it, never mind
+greet	s	这件事就拜托您了，改天我一定登门道谢。	I'll leave this matter in your hands, and I'll come by to thank you in person another day.
+greet	s	您过奖了，我只是做了自己力所能及的事。	You flatter me. I only did what was within my power.
+greet	s	有个问题想向您请教，不知您现在是否方便？	There's something I'd like to ask your advice on. Is now a convenient time?
+greet	s	时间不早了，我就先告辞了，您多保重。	It's getting late, so I'll take my leave. Please take care of yourself.
+greet	s	给您带来了不便，还请您多多谅解。	We apologize for the inconvenience and ask for your understanding.
+greet	s	初次见面，今后工作上还请您多多关照。	It's nice to meet you. I look forward to your support at work from now on.
+greet	s	衷心感谢各位在百忙之中抽空前来参加。	Our heartfelt thanks to all of you for taking time out of your busy schedules to attend.
+greet	s	算了，既然事情已经过去了，就别再计较了。	Forget it. Since it's already in the past, let's not fuss over it anymore.
+people	w	夫妇	married couple
+people	w	婴儿	baby, infant
+people	w	伴侣	partner, companion
+people	w	新娘	bride
+people	w	新郎	groom
+people	w	媳妇	wife; daughter-in-law
+people	w	长辈	one's elders
+people	w	岳父	father-in-law (wife's father)
+people	w	双胞胎	twins
+people	w	家属	family members
+people	w	保姆	nanny, housekeeper
+people	w	嫂子	sister-in-law (older brother's wife)
+people	s	这对夫妇结婚三十周年了，感情一如既往地好。	This couple has been married thirty years, and they're as close as ever.
+people	s	虽然是双胞胎，但兄弟俩的性格截然不同。	Although they're twins, the two brothers have completely different personalities.
+people	s	婆媳之间难免有摩擦，关键是要互相体谅。	Friction between a mother-in-law and daughter-in-law is hard to avoid; the key is to be understanding of each other.
+people	s	他们交往了两年，最后因为性格不合分手了。	They dated for two years and in the end broke up because their personalities didn't match.
+people	s	长辈的话固然有道理，可是时代毕竟不同了。	What our elders say does make sense, but times have changed after all.
+people	s	自从有了孩子，他们请了一位保姆帮忙照料。	Ever since they had the baby, they've had a nanny to help look after it.
+people	s	手术之前，医生需要患者家属在同意书上签字。	Before the operation, the doctor needs the patient's family to sign the consent form.
+people	s	他从小由祖父母抚养长大，跟他们感情很深。	He was raised by his grandparents from a young age and is very close to them.
+time	w	凌晨	early hours (after midnight)
+time	w	黎明	dawn
+time	w	清晨	early morning
+time	w	黄昏	dusk
+time	w	周年	anniversary
+time	w	季度	quarter (of a year)
+time	w	期限	deadline, time limit
+time	w	片刻	a moment
+time	w	将近	nearly, close to
+time	w	左右	about, approximately
+time	w	当初	back then, originally
+time	w	年度	annual; fiscal year
+time	s	我昨晚加班到凌晨两点，今天实在提不起精神。	I worked overtime until two in the morning last night, and today I just can't muster any energy.
+time	s	申请的期限是本月底，过期就不再受理了。	The deadline for applications is the end of this month; after that they won't be accepted.
+time	s	请您稍等片刻，我马上帮您查一下。	Please wait a moment and I'll check that for you right away.
+time	s	这项工程将近一年才完工，比预期晚了三个月。	The project took nearly a year to complete, three months later than expected.
+time	s	第三季度的销售额比去年同期增长了百分之十左右。	Third-quarter sales were up about ten percent on the same period last year.
+time	s	要是当初听了你的建议，现在就不至于这么被动了。	If I had taken your advice back then, I wouldn't be in such a weak position now.
+time	s	岁月不饶人，转眼之间我们都到了退休的年纪。	Time spares no one. In the blink of an eye we've all reached retirement age.
+time	s	每到年底，公司都要对全体员工进行年度考核。	At the end of every year, the company carries out an annual performance review of all staff.
+food	w	粥	porridge, congee
+food	w	饮食	diet; food and drink
+food	w	胃口	appetite
+food	w	烹饪	cooking
+food	w	调料	seasoning
+food	w	可口	tasty
+food	w	油腻	greasy, oily
+food	w	素食	vegetarian food
+food	w	风味	distinctive flavor, local style
+food	w	品尝	to taste, to sample
+food	w	开水	boiled water
+food	w	丰盛	sumptuous (meal)
+food	s	医生嘱咐我饮食要清淡，尽量少吃油腻的东西。	The doctor told me to keep my diet light and eat as little greasy food as possible.
+food	s	这几天天气太热，我一点胃口都没有。	It's been so hot these past few days that I have no appetite at all.
+food	s	既然来了，就一定要品尝一下当地的风味小吃。	Since we're here, we really must try the local specialty snacks.
+food	s	他坚持素食已经好几年了，身体反而比以前好。	He's kept to a vegetarian diet for several years now, and he's actually healthier than before.
+food	s	这家店的菜物美价廉，难怪天天有人排队。	This place serves good food at low prices. No wonder people line up every day.
+food	s	您太客气了，准备了这么丰盛的一桌菜。	You're too kind, preparing such a lavish spread.
+food	s	生病的时候喝点热粥，胃里会舒服一些。	When you're sick, having some hot congee makes your stomach feel better.
+food	s	她对烹饪很有研究，做的家常菜特别可口。	She really knows her cooking, and her home-style dishes are especially tasty.
+shop	w	交易	transaction, deal
+shop	w	成本	cost
+shop	w	预算	budget
+shop	w	利率	interest rate
+shop	w	储蓄	savings; to save money
+shop	w	钞票	banknote, paper money
+shop	w	讨价还价	to haggle
+shop	w	批发	wholesale
+shop	w	款式	style, design
+shop	w	实惠	good value, affordable
+shop	w	昂贵	expensive, costly
+shop	w	开支	expenses, spending
+shop	s	这个价格已经很实惠了，实在没法再便宜了。	This price is already very good value. I really can't go any lower.
+shop	s	他很会讨价还价，最后以八折的价格成交了。	He's good at haggling, and in the end closed the deal at twenty percent off.
+shop	s	我们的预算有限，这么昂贵的设备恐怕买不起。	Our budget is limited, so I'm afraid we can't afford such expensive equipment.
+shop	s	最近银行下调了利率，存定期已经不太划算了。	The banks recently cut interest rates, so fixed-term deposits are no longer much of a deal.
+shop	s	如果提前还款，银行会不会收取额外的费用？	If I repay the loan early, will the bank charge any extra fees?
+shop	s	这种款式今年很流行，可惜您要的尺码卖完了。	This style is very popular this year, but unfortunately the size you want is sold out.
+shop	s	孩子上学以后，家里每个月的开支增加了不少。	Since our child started school, the household's monthly expenses have gone up quite a bit.
+shop	s	原材料涨价了，所以我们的成本也跟着上升了。	Raw material prices have gone up, so our costs have risen as well.
+move	w	刹车	to brake; brakes
+move	w	轮胎	tire
+move	w	隧道	tunnel
+move	w	导航	navigation, GPS
+move	w	立交桥	overpass, flyover
+move	w	堵塞	to block; blockage, congestion
+move	w	码头	dock, pier
+move	w	航空	aviation, airline
+move	w	抵达	to arrive at
+move	w	托运	to check in (luggage)
+move	w	畅通	flowing freely, unblocked
+move	w	动身	to set off
+move	s	前方发生了交通事故，导致整条路严重堵塞。	There's been a traffic accident up ahead, and the whole road is badly jammed.
+move	s	跟着导航走了半天，结果反而绕了远路。	I followed the GPS for ages and ended up taking the long way round instead.
+move	s	这件行李超过了规定尺寸，不能带上飞机，只能托运。	This bag is over the size limit, so it can't be carried on and has to be checked in.
+move	s	下雨天路面很滑，刹车的时候一定要格外小心。	The road is slippery when it rains, so be extra careful when braking.
+move	s	航班因为天气原因延误，预计晚上十点才能抵达。	The flight is delayed due to weather and isn't expected to arrive until ten at night.
+move	s	过了前面的隧道，再开十分钟就到市中心了。	Once we're through the tunnel ahead, it's another ten minutes' drive to the city center.
+move	s	我们明天一早就动身，以免赶上早高峰。	We'll set off first thing tomorrow so as not to get caught in the morning rush hour.
+move	s	地铁开通以后，这一带的交通比以前畅通多了。	Since the subway opened, traffic around here flows much better than before.
+home	w	住宅	residence, housing
+home	w	别墅	villa
+home	w	走廊	corridor, hallway
+home	w	床单	bed sheet
+home	w	水龙头	tap, faucet
+home	w	押金	deposit
+home	w	维修	to repair, to maintain
+home	w	居住	to live, to reside
+home	w	宽敞	spacious
+home	w	布置	to arrange, to decorate
+home	w	作息	work and rest routine
+home	w	电源	power supply
+home	s	这套房子虽然不大，但是布置得很温馨。	This flat isn't big, but it's furnished in a very cozy way.
+home	s	退房的时候，只要房屋没有损坏，押金会全额退还。	When you move out, the deposit will be refunded in full as long as there's no damage to the property.
+home	s	厨房的水龙头一直漏水，麻烦尽快派人来维修。	The kitchen tap keeps leaking. Please send someone to repair it as soon as possible.
+home	s	新家的客厅很宽敞，采光也比原来的好得多。	The living room in the new place is spacious, and it gets much more light than the old one.
+home	s	合同到期以后，如果想续租，需要提前一个月通知房东。	If you want to renew the lease when the contract ends, you need to give the landlord a month's notice.
+home	s	他的作息很不规律，经常熬夜到两三点才睡。	His daily routine is very irregular, and he often stays up until two or three before going to bed.
+home	s	出门之前记得关掉电源，以免发生意外。	Remember to switch off the power before you go out, to avoid accidents.
+home	s	梅雨季节屋里很潮湿，衣服晾好几天都不干。	In the rainy season the house is so damp that laundry won't dry even after hanging for days.
+health	w	症状	symptom
+health	w	疾病	disease, illness
+health	w	感染	infection; to infect
+health	w	患者	patient
+health	w	血压	blood pressure
+health	w	免疫	immunity; immune
+health	w	门诊	outpatient clinic
+health	w	发炎	to become inflamed
+health	w	腹泻	diarrhea
+health	w	近视	nearsighted
+health	w	副作用	side effect
+health	w	化验	lab test; to test
+health	s	这种药虽然见效快，但是有一定的副作用。	This medicine works fast, but it does have some side effects.
+health	s	您的血压偏高，平时要注意饮食，适当运动。	Your blood pressure is on the high side, so watch your diet and get a reasonable amount of exercise.
+health	s	化验结果要到明天下午才能出来，请您耐心等待。	The lab results won't be ready until tomorrow afternoon, so please be patient.
+health	s	如果症状持续三天以上，就应该及时去医院检查。	If the symptoms last more than three days, you should go to the hospital for a checkup promptly.
+health	s	伤口有点发炎，医生给我开了三天的消炎药。	The wound is a bit inflamed, so the doctor prescribed me three days of anti-inflammatory medicine.
+health	s	熬夜会降低免疫力，时间长了很容易生病。	Staying up late weakens your immune system, and over time you'll get sick easily.
+health	s	这种疾病只要发现得早，是完全可以治好的。	As long as this disease is caught early, it's entirely curable.
+health	s	孩子近视越来越严重，恐怕跟整天玩手机有关。	The child's nearsightedness keeps getting worse, probably from being on the phone all day.
+work	w	客户	client, customer
+work	w	岗位	post, job position
+work	w	职位	position, job title
+work	w	培训	training; to train
+work	w	薪水	salary
+work	w	就业	employment; to get a job
+work	w	兼职	part-time job
+work	w	主管	supervisor; to be in charge
+work	w	学历	educational background
+work	w	报销	to claim expenses
+work	w	考核	performance review; to assess
+work	w	晋升	to be promoted
+work	s	这个岗位要求本科以上学历和三年相关工作经验。	This position requires a bachelor's degree or above and three years of relevant work experience.
+work	s	他工作一丝不苟，入职不到两年就晋升为主管了。	He's meticulous in his work and was promoted to supervisor less than two years after joining.
+work	s	出差的费用可以报销，但是必须提供正规发票。	Business trip expenses can be reimbursed, but you must provide proper invoices.
+work	s	新员工入职后要先参加为期两周的培训。	After joining, new employees first have to attend two weeks of training.
+work	s	关于薪水，我希望能在目前的基础上提高百分之二十。	As for salary, I'm hoping for a twenty percent increase on what I earn now.
+work	s	这位客户的要求比较高，我们必须全力以赴。	This client is quite demanding, so we have to give it our all.
+work	s	如今就业形势严峻，不少毕业生选择自己创业。	The job market is tough these days, and quite a few graduates choose to start their own businesses.
+work	s	做事不能半途而废，既然开始了就要坚持到底。	You can't give up halfway. Once you've started, you have to see it through.
+feel	w	尴尬	awkward, embarrassed
+feel	w	孤独	lonely
+feel	w	惊讶	surprised, amazed
+feel	w	恐惧	fear, dread
+feel	w	渴望	to long for
+feel	w	沮丧	dejected, discouraged
+feel	w	欣慰	gratified, relieved
+feel	w	在乎	to care about
+feel	w	嫉妒	jealous; to envy
+feel	w	恼火	annoyed, irritated
+feel	w	心疼	to feel sorry for; to love dearly
+feel	w	赞同	to agree with
+feel	s	当着那么多人的面叫错了他的名字，我尴尬极了。	I got his name wrong in front of all those people and was terribly embarrassed.
+feel	s	你的看法我基本赞同，不过有几点还想补充一下。	I basically agree with your view, but there are a few points I'd like to add.
+feel	s	说实话，我并不在乎别人怎么评价我。	To be honest, I really don't care what other people think of me.
+feel	s	明明是他的错，他却怪到我头上，真让人恼火。	It was clearly his fault, yet he blamed it on me. It's really infuriating.
+feel	s	我不是在抱怨，只是希望类似的问题不要再发生。	I'm not complaining. I just hope this kind of problem doesn't happen again.
+feel	s	看到孩子们这么懂事，做父母的感到十分欣慰。	Seeing the children so thoughtful and mature is a great comfort to the parents.
+feel	s	他突然发这么大的脾气，弄得大家都莫名其妙。	He suddenly lost his temper like that and left everyone baffled.
+feel	s	看她每天起早贪黑地忙，我真的很心疼。	Seeing her working from dawn till dark every day really makes my heart ache for her.
+travel	w	时差	time difference; jet lag
+travel	w	观光	sightseeing
+travel	w	向导	guide
+travel	w	领事馆	consulate
+travel	w	帐篷	tent
+travel	w	海拔	altitude, elevation
+travel	w	瀑布	waterfall
+travel	w	台风	typhoon
+travel	w	晴朗	sunny and clear
+travel	w	炎热	scorching hot
+travel	w	洪水	flood
+travel	w	淡季	off season
+travel	s	刚到欧洲的那几天，我一直在倒时差，白天总是犯困。	My first few days in Europe I was getting over jet lag and kept feeling sleepy during the day.
+travel	s	这里海拔比较高，刚到的游客容易出现头晕等反应。	The altitude here is fairly high, and newly arrived visitors often get dizziness and similar reactions.
+travel	s	受台风影响，明天开往岛上的轮船全部停运。	Because of the typhoon, all ferries to the island are suspended tomorrow.
+travel	s	现在是旅游淡季，机票和酒店都比平时便宜得多。	It's the off season for travel now, so flights and hotels are much cheaper than usual.
+travel	s	万一护照丢了，要立刻跟当地的领事馆联系。	If you ever lose your passport, contact the local consulate immediately.
+travel	s	桂林山水举世闻名，每年都吸引大量游客前来观光。	Guilin's landscape is world-famous and draws huge numbers of sightseers every year.
+travel	s	今天天气晴朗，正好适合去郊外爬山。	It's clear and sunny today, just right for a hike outside the city.
+travel	s	连续几天的暴雨引发了洪水，不少道路被淹没了。	Several days of heavy rain caused flooding, and many roads are under water.
+social	w	网络	network; the internet
+social	w	媒体	media
+social	w	互联网	the internet
+social	w	舆论	public opinion
+social	w	隐私	privacy
+social	w	直播	live stream, live broadcast
+social	w	用户	user
+social	w	谣言	rumor
+social	w	评论	comment, review
+social	w	习俗	custom
+social	w	公民	citizen
+social	w	诈骗	fraud, scam
+social	s	网络上的消息真假难辨，不要轻易相信，更不要传播谣言。	It's hard to tell what's true online, so don't believe things too readily, and certainly don't spread rumors.
+social	s	这件事经媒体曝光以后，立刻引起了社会的广泛关注。	Once the media exposed the matter, it immediately drew widespread public attention.
+social	s	注册账号时要注意保护个人隐私，别随便填写信息。	When signing up for an account, protect your privacy and don't fill in information carelessly.
+social	s	现在很多商家通过直播卖货，销量比实体店还高。	Many businesses now sell through live streams, and their sales are even higher than in physical stores.
+social	s	随着互联网的普及，人们的生活方式发生了巨大变化。	With the spread of the internet, people's way of life has changed enormously.
+social	s	最近电话诈骗层出不穷，老年人尤其要提高警惕。	Phone scams keep cropping up lately, and older people in particular need to stay alert.
+social	s	这部电影口碑不错，网上的评论几乎都是正面的。	This film has good word of mouth, and nearly all the online reviews are positive.
+social	s	过年给孩子压岁钱是中国民间流传已久的习俗。	Giving children lucky money at New Year is a long-standing Chinese folk custom.

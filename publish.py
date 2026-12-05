@@ -17,6 +17,10 @@ Merged apps (Plain Manager, Plain Maps, Plain Camera, Plain Media) are multi-mod
 A:/Projects/PlainShared. A former app has "mergedInto" (the key of its new home) in catalog.json: its last
 release carries the MigrateProvider bridge, apps.json marks it "merged_into", Manager lists it only while it is
 installed, and it is no longer bundled.
+
+An app with "bundle": false (Plain Chinese: 245 MB of speech models) is released and listed in apps.json but not
+packed into Manager; Manager shows it after an online check and downloads it. "srcSkip" lists paths of its project
+that are not copied into src/ (downloads, model files).
 """
 import argparse, datetime, hashlib, json, os, re, shutil, subprocess, sys
 
@@ -169,12 +173,16 @@ def ensure_dist(entry):
     return path
 
 
-def mirror(src, dst):
-    """Copies a project's source into src/<name>, skipping build output, APKs, keys and local files."""
+def mirror(src, dst, skip=()):
+    """Copies a project's source into src/<name>, skipping build output, APKs, keys and local files.
+    skip: more paths (relative, "/"-separated; a folder or a file) to leave out, from the app's "srcSkip"."""
     keep = set()
+    skip = {x.strip("/") for x in skip}
     for root, dirs, files in os.walk(src):
-        dirs[:] = [d for d in dirs if d not in SKIP_DIRS and not d.startswith(".")]
         rel = os.path.relpath(root, src)
+        relp = "" if rel == "." else rel.replace("\\", "/") + "/"
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS and not d.startswith(".") and relp + d not in skip]
+        files = [f for f in files if relp + f not in skip]
         if rel.replace("\\", "/").endswith("src/main/assets/apks"):
             continue
         for f in files:
@@ -203,7 +211,7 @@ def sync_sources(apps):
         done.add(a["src"])
         src = os.path.join(PROJECTS, a["project"])
         if os.path.isdir(src):
-            mirror(src, os.path.join(REPO_DIR, "src", a["src"]))
+            mirror(src, os.path.join(REPO_DIR, "src", a["src"]), a.get("srcSkip", ()))
     for pkg, name in (("update", "PlainUpdate.kt"), ("lang", "PlainLang.kt")):
         shutil.copyfile(os.path.join(PROJECTS, "PlainShared", "src", "main", "java", "app", "plain", pkg, name),
                         os.path.join(REPO_DIR, "shared", name))
@@ -276,6 +284,8 @@ def main():
     for x in apps:
         e = live_by_key.get(x["key"])
         if x["key"] == "setup" or not e or x.get("mergedInto"):  # former apps are only updated online, never installed new
+            continue
+        if x.get("bundle") is False:  # too big to carry inside Manager: listed from the online catalog, downloaded on install
             continue
         shutil.copyfile(ensure_dist(e) if not a.dry_run else os.path.join(DIST, e["file"]), os.path.join(apk_dir, e["file"]))
         bundled.append({k: v for k, v in e.items() if k != "history"})  # rollback is online-only
