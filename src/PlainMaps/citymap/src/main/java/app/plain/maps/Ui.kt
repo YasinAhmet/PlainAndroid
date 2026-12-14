@@ -74,6 +74,13 @@ fun Context.button(label: String, color: Int = C.CARD, textColor: Int = C.TEXT, 
     setOnClickListener(onClick)
 }
 
+/** A small outlined button for a strip of controls (line screen): [button] at two thirds of its height. */
+fun Context.chip(label: String, color: Int = C.CARD, textColor: Int = C.TEXT, onClick: (View) -> Unit) = button(label, color, textColor, onClick).apply {
+    textSize = 12.5f
+    maxLines = 1
+    setPadding(dp(10), dp(4), dp(10), dp(4))
+}
+
 /** [color] made light enough to read on black (dark line colours are mixed towards white). */
 fun readable(color: Int): Int {
     val r = (color shr 16) and 0xFF; val g = (color shr 8) and 0xFF; val b = color and 0xFF

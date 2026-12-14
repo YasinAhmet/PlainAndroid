@@ -33,6 +33,9 @@ class ClockReceiver : BroadcastReceiver() {
                 Engine.WATCH -> Engine.watchLap(c)
             }
             SILENCE -> Engine.silence(c)
+            ALARM -> Alarms.check(c)
+            A_STOP -> Alarms.stop(c)
+            A_SNOOZE -> Alarms.snooze(c)
         }
     }
 
@@ -45,6 +48,9 @@ class ClockReceiver : BroadcastReceiver() {
         const val STOP = "app.plain.clock.STOP"
         const val ADD = "app.plain.clock.ADD"
         const val SILENCE = "app.plain.clock.SILENCE"
+        const val ALARM = "app.plain.clock.ALARM"
+        const val A_STOP = "app.plain.clock.ALARM_STOP"
+        const val A_SNOOZE = "app.plain.clock.ALARM_SNOOZE"
     }
 }
 
@@ -55,8 +61,8 @@ class ClockReceiver : BroadcastReceiver() {
 class ClockBoot : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         when (i.action) {
-            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> { PlainLang.init(c); Engine.restore(c) }
-            Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> { PlainLang.init(c); Engine.onClockChanged(c) }
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> { PlainLang.init(c); Engine.restore(c); Alarms.check(c) }
+            Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> { PlainLang.init(c); Engine.onClockChanged(c); Alarms.check(c) }
         }
     }
 }

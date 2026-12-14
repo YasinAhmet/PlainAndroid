@@ -331,6 +331,7 @@ class MainActivity : Activity() {
             // The views the first screens read are made here, not on the main thread at the first render (20k songs)
             runCatching { idx.byPath; idx.newPieces; idx.folderTree; idx.plainYoutube }
             runCatching { LinkedPlaylists.prepare?.invoke(app) }
+            runCatching { AlbumSync.refresh(app, idx) { render() } } // synced albums (opt-in): names now, new covers after
             runOnUiThread {
                 loading = false
                 runCatching { LinkedPlaylists.sync(this, Library.index) } // downloaded YouTube / Spotify playlists
@@ -811,7 +812,7 @@ class MainActivity : Activity() {
             listOf<Row>(HeaderRow(tr("Albums", "Albümler"), "${Text.count(packed.groups.size, "album")} · ${Text.count(lib.songs.size, "song")}" +
                 (packed.packed?.let { tr("\nSingle tracks are packed into “${Packing.singlesTitle}”", "\nTek parçalar “${Packing.singlesTitle}” içinde toplanır") } ?: ""), listOf(
                 sortButton(Sorting.Kind.ALBUMS),
-            ))) + albumGrid(listOfNotNull(packed.packed) + packed.groups)
+            ))) + albumGrid(listOfNotNull(packed.packed) + packed.groups) + syncedAlbumRows()
         }
         3 -> {
             val packed = lib.packedGenres
@@ -823,6 +824,24 @@ class MainActivity : Activity() {
         else -> listOf<Row>(HeaderRow(tr("Folders", "Klasörler"), tr("Single-subfolder chains are merged; single files are packed into “${FolderTree.looseTitle}”",
             "Tek alt klasörlü zincirler birleştirilir; tek dosyalar “${FolderTree.looseTitle}” içinde toplanır"), emptyList())) +
             lib.folderTree.map { folderRow(it) }
+    }
+
+    /** Synced albums under the tag albums (Music ⋮ → Library): same words in the title, same cover. */
+    private fun syncedAlbumRows(): List<Row> {
+        val rows = ArrayList<Row>()
+        val sort = sortOf(Sorting.Kind.ALBUMS).id
+        if (AlbumSync.namesOn() && AlbumSync.byName.isNotEmpty()) {
+            rows += SectionRow(tr("Same words in the title (${AlbumSync.byName.size})", "Adında aynı sözler (${AlbumSync.byName.size})"))
+            rows += albumGrid(Sorting.groups(AlbumSync.byName, sort))
+        }
+        if (AlbumSync.artOn()) {
+            val p = AlbumSync.progress
+            if (p != null || AlbumSync.byArt.isNotEmpty())
+                rows += SectionRow(tr("Same cover (${AlbumSync.byArt.size})", "Aynı kapak (${AlbumSync.byArt.size})") +
+                    (p?.let { tr(" · matching covers ${it.first}/${it.second}…", " · kapaklar eşleşiyor ${it.first}/${it.second}…") } ?: ""))
+            rows += albumGrid(Sorting.groups(AlbumSync.byArt, sort))
+        }
+        return rows
     }
 
     /** Plays per song id (history), for picking an artist's cover from its most-played album. */
@@ -891,7 +910,7 @@ class MainActivity : Activity() {
         val rows = ArrayList<Row>()
         val artists = lib.searchGroups(lib.artists, query).take(4)
         val plays = playCounts()
-        val albums = lib.searchGroups(lib.albums, query).take(4)
+        val albums = lib.searchGroups(lib.albums + AlbumSync.all(), query).take(4)
         val songs = lib.search(query)
         if (artists.isNotEmpty()) {
             rows += SectionRow(tr("Artists", "Sanatçılar"))
@@ -1047,12 +1066,13 @@ class MainActivity : Activity() {
     fun openAlbum(g: Group) {
         hideKeyboard()
         pushDrill(g.title, "album:" + g.key) {
-            val fresh = Library.index.albums.firstOrNull { it.key == g.key } ?: g
+            val fresh = Library.index.albums.firstOrNull { it.key == g.key } ?: AlbumSync.find(g.key) ?: g
+            val synced = AlbumSync.isSynced(fresh) // songs from many albums: art, not track numbers
             val info = listOfNotNull(fresh.artist, fresh.year.takeIf { it > 0 }?.toString()).joinToString(" · ")
             val by = artistOfAlbum(fresh) // the album artist's name opens the artist page
             listOf<Row>(HeaderRow(fresh.title, info + "\n" + fresh.stats, playButtons(fresh.songs) + eraseButton(fresh.songs, K_ALBUM, fresh.title, Packing.isPacked(fresh)),
                 link = by?.let { a -> fresh.artist to { openArtist(a) } })) +
-                fresh.songs.mapIndexed { i, s -> SongRow(s, fresh.songs, i, inAlbum = true) }
+                fresh.songs.mapIndexed { i, s -> SongRow(s, fresh.songs, i, inAlbum = !synced) }
         }
     }
 
@@ -1230,10 +1250,11 @@ class MainActivity : Activity() {
                 if (shareable) Sheet.Action(Ic.SHARE, tr("Share", "Paylaş")) { shareFile(s) } else null,
             )
         val lib = Library.index
-        val album = lib.albumOf(s); val artist = lib.artistOf(s)
-        if (album != null || artist != null) {
+        val album = lib.albumOf(s); val artist = lib.artistOf(s); val synced = AlbumSync.of(s)
+        if (album != null || artist != null || synced.isNotEmpty()) {
             sheet.section(tr("Go to", "Git"))
             album?.let { a -> sheet.item(Ic.ALBUM, a.title, sub = tr("Album · ${Text.count(a.count, "song")}", "Albüm · ${Text.count(a.count, "song")}"), more = true) { closeOverlays(); closeNowPlaying(); openAlbum(a) } }
+            synced.forEach { a -> sheet.item(Ic.ALBUM, a.title, sub = (if (a.key.startsWith(AlbumSync.ART_KEY)) tr("Same cover", "Aynı kapak") else tr("Same words in the title", "Adında aynı sözler")) + " · " + Text.count(a.count, "song"), more = true) { closeOverlays(); closeNowPlaying(); openAlbum(a) } }
             artist?.let { a -> sheet.item(Ic.ARTIST, a.title, sub = tr("Artist · ${Text.count(a.count, "song")}", "Sanatçı · ${Text.count(a.count, "song")}"), more = true) { closeOverlays(); closeNowPlaying(); openArtist(a) } }
         }
         sheet.section(tr("More", "Diğer"))
@@ -1364,6 +1385,10 @@ class MainActivity : Activity() {
             .item(Ic.REFRESH, tr("Rescan music", "Müziği yeniden tara"), sub = tr("New files usually show up by themselves", "Yeni dosyalar genelde kendiliğinden görünür")) { loadLibrary(); toast(tr("Rescanning…", "Yeniden taranıyor…")) }
             .item(Ic.FOLDER, tr("Organize library", "Kitaplığı düzenle"), sub = tr("Tidy folders and find duplicates; nothing moves until you confirm", "Klasörleri toparla, kopyaları bul; onaylayana dek hiçbir şey taşınmaz"), more = true) { openOrganizer() }
             .item(Ic.DELETE, tr("Remove duplicates", "Kopyaları kaldır"), sub = tr("Songs on the phone twice, downloads included; you review the list first", "Telefonda iki kez olan şarkılar, indirmeler dahil; önce listeyi görürsünüz"), more = true) { openDuplicates() }
+            .toggle(Ic.ALBUM, tr("Albums by cover", "Kapağa göre albümler"), AlbumSync.artOn(),
+                sub = tr("Songs with the same picture become an album too; reads each cover once", "Aynı resimli şarkılar da albüm olur; her kapak bir kez okunur")) { on -> setAlbumSync(AlbumSync.PREF_ART, on) }
+            .toggle(Ic.ALBUM, tr("Albums by name", "Ada göre albümler"), AlbumSync.namesOn(),
+                sub = tr("Titles sharing two or more words in a row become an album; a song can be in several", "Art arda iki ya da daha çok sözü ortak olan adlar albüm olur; bir şarkı birkaçında olabilir")) { on -> setAlbumSync(AlbumSync.PREF_NAMES, on) }
             .item(Ic.RESTORE, tr("Trash", "Çöp kutusu"), sub = tr("Erased songs, restorable for about 30 days", "Silinen şarkılar, yaklaşık 30 gün geri yüklenebilir"), more = true) { openTrash() }
         if (Build.VERSION.SDK_INT >= 33 && Library.hasPermission(this) && !Library.hasVideoPermission(this))
             sheet.item(Ic.VIDEO, tr("Show Plain Youtube videos", "Plain Youtube videolarını göster"), sub = tr("Needs the Videos permission", "Videolar izni gerekir")) { requestPermissions(arrayOf(Library.VIDEO_PERMISSION), REQ_VIDEO) }
@@ -1382,6 +1407,13 @@ class MainActivity : Activity() {
                     "Yalnızca bu telefonda kayıtlı müzik dosyalarını çalar.\n\nİnternet izni yok: uygulama çevrimiçi olamaz.\nArka planda yoklama yok: yalnızca müzik çalarken ya da siz ona bakarken çalışır.\n\nKitaplıkta ${lib.songs.size} şarkı var."), tr("OK", "Tamam")) {}
             }
         sheet.show()
+    }
+
+    /** Album sync switched: rebuild the synced albums off the main thread, then show them. */
+    private fun setAlbumSync(pref: String, on: Boolean) {
+        Store.prefs.edit().putBoolean(pref, on).apply()
+        val app = applicationContext
+        Thread { runCatching { AlbumSync.refresh(app, Library.index) { render() } }; runOnUiThread { render() } }.start()
     }
 
     private fun sleepValue(): String = when {

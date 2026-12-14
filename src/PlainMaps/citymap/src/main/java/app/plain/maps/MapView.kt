@@ -31,7 +31,7 @@ class MapView(ctx: Context) : View(ctx) {
      * A line drawn over the map; parts are normalised-mercator x,y pairs. Its Path is built once per
      * zoom band and only moved while panning, so long routes cost almost nothing per frame.
      */
-    class Line(val parts: List<DoubleArray>, val color: Int, val widthDp: Float, val casing: Boolean = true, val glow: Boolean = false) {
+    class Line(val parts: List<DoubleArray>, val color: Int, val widthDp: Float, val casing: Boolean = true, val glow: Boolean = false, val dashed: Boolean = false) {
         internal var path: Path? = null
         internal var builtWorld = 0.0
         internal var x0 = 0.0
@@ -574,7 +574,10 @@ class MapView(ctx: Context) : View(ctx) {
         if (l.casing) { casePaint.strokeWidth = wpx + 2.5f * density / s; c.drawPath(pa, casePaint) }
         linePaint.color = l.color
         linePaint.strokeWidth = wpx
+        // dashed: a walk (the canvas is scaled by s, so the dash lengths are divided by it)
+        linePaint.pathEffect = if (l.dashed) android.graphics.DashPathEffect(floatArrayOf(2f * density / s, 7f * density / s), 0f) else null
         c.drawPath(pa, linePaint)
+        linePaint.pathEffect = null
         c.restore()
     }
 

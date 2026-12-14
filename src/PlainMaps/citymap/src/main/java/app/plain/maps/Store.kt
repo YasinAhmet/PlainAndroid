@@ -34,6 +34,9 @@ object Mode {
  */
 class Store(val file: File) {
     companion object {
+        /** Most hits of one kind a search returns (a chain like A101 has a few thousand branches; the list fills in as it scrolls). */
+        const val MAX_HITS = 10000
+
         const val RAIL_STOP0 = 10_000_000
         const val RAIL_LINE0 = 100_000
         const val RAIL_VAR0 = 1_000_000
@@ -209,6 +212,7 @@ class Store(val file: File) {
     class PoiR(val id: Long, val lat: Double, val lon: Double, val cat: Int, val rank: Int, val name: String, val label: String, val info: String)
 
     private val PSQL = "SELECT id,lat,lon,cat,rank,name,label,info FROM poi"
+    private val PSQL_LIGHT = "SELECT id,lat,lon,cat,rank,name,label,'' FROM poi"
     private fun poiOf(c: android.database.Cursor) = PoiR(
         c.getLong(0), c.getDouble(1), c.getDouble(2), c.getInt(3), c.getInt(4), c.getString(5) ?: "", c.getString(6) ?: "", c.getString(7) ?: "",
     )
@@ -243,18 +247,18 @@ class Store(val file: File) {
         fun dist(lat: Double, lon: Double) = near?.let { Geo.dist(it.first, it.second, lat, lon) } ?: 0.0
         // lines: exact ref first, then prefix, then name matches
         if (kinds and Kinds.LINES != 0) out += q(
-            "SELECT id,ref,name,mode,color FROM line WHERE norm LIKE ? ORDER BY (lower(ref)=?) DESC, (norm LIKE ?) DESC, length(ref), ref LIMIT 25",
+            "SELECT id,ref,name,mode,color FROM line WHERE norm LIKE ? ORDER BY (lower(ref)=?) DESC, (norm LIKE ?) DESC, length(ref), ref LIMIT $MAX_HITS",
             like, n, pre,
         ) { Hit(HitKind.LINE, it.getLong(0), it.getString(2) ?: "", Mode.name(it.getInt(3)), 0.0, 0.0, it.getInt(4), it.getString(1)) }
         // nearest first in SQL, as for places: "camii" matches thousands of stops, and an arbitrary 300 of them used to
         // miss the ones around the user
         val (ord, ordArgs) = nearest(near)
-        if (kinds and Kinds.STOPS != 0) out += q("SELECT id,code,name,lat,lon,mode FROM stop WHERE norm LIKE ?$ord LIMIT 300", like, *ordArgs) { stopOf(it) }
-            .sortedBy { dist(it.lat, it.lon) }.distinctBy { it.name + "|" + (it.lat * 200).toInt() + "|" + (it.lon * 200).toInt() }.take(25)
+        if (kinds and Kinds.STOPS != 0) out += q("SELECT id,code,name,lat,lon,mode FROM stop WHERE norm LIKE ?$ord LIMIT ${2 * MAX_HITS}", like, *ordArgs) { stopOf(it) }
+            .sortedBy { dist(it.lat, it.lon) }.distinctBy { it.name + "|" + (it.lat * 200).toInt() + "|" + (it.lon * 200).toInt() }.take(MAX_HITS)
             .map { Hit(HitKind.STOP, it.id.toLong(), it.name, tr(Mode.name(it.mode) + " stop", if (it.mode == Mode.FERRY) "İskele" else Mode.name(it.mode) + " durağı") + (if (it.code.isNotEmpty() && it.mode == Mode.BUS) " · ${it.code}" else ""), it.lat, it.lon, Mode.defaultColor(it.mode), null) }
-        if (kinds and Kinds.PLACES != 0) out += placeHits(placesMatching(listOf(n), false, near, cats, 400), near).take(30)
-        if (kinds and Kinds.STREETS != 0) out += q("SELECT name,lat,lon FROM street WHERE norm LIKE ?$ord LIMIT 300", like, *ordArgs) { Triple(it.getString(0) ?: "", it.getDouble(1), it.getDouble(2)) }
-            .sortedBy { dist(it.second, it.third) }.distinctBy { it.first }.take(20)
+        if (kinds and Kinds.PLACES != 0) out += placeHits(placesMatching(listOf(n), false, near, cats, MAX_HITS, light = true), near)
+        if (kinds and Kinds.STREETS != 0) out += q("SELECT name,lat,lon FROM street WHERE norm LIKE ?$ord LIMIT ${2 * MAX_HITS}", like, *ordArgs) { Triple(it.getString(0) ?: "", it.getDouble(1), it.getDouble(2)) }
+            .sortedBy { dist(it.second, it.third) }.distinctBy { it.first }.take(MAX_HITS)
             .map { Hit(HitKind.STREET, 0, it.first, tr("Street", "Sokak"), it.second, it.third, 0xFF9E9E9E.toInt(), null) }
         return out
     }
@@ -271,9 +275,9 @@ class Store(val file: File) {
      * The ordering happens in SQL: a chain like A101 has thousands of branches, and taking an
      * arbitrary few hundred before sorting used to miss the ones on screen. [words] matches whole
      * words only ("şok" must not match "sokak", "bim" not "ibrahim"). [box] (lat0, lon0, lat1, lon1)
-     * limits the search to an area.
+     * limits the search to an area. [light] leaves out the tags (info), which a list of thousands doesn't need.
      */
-    fun placesMatching(terms: List<String>, words: Boolean, near: Pair<Double, Double>?, cats: Set<Int>?, limit: Int, box: DoubleArray? = null): List<PoiR> {
+    fun placesMatching(terms: List<String>, words: Boolean, near: Pair<Double, Double>?, cats: Set<Int>?, limit: Int, box: DoubleArray? = null, light: Boolean = false): List<PoiR> {
         val conds = ArrayList<String>(); val args = ArrayList<Any>()
         for (t0 in terms) {
             val t = t0.replace("%", "").replace("_", "")
@@ -284,7 +288,7 @@ class Store(val file: File) {
             } else { conds += "norm LIKE ?"; args += "%$t%" }
         }
         if (conds.isEmpty()) return emptyList()
-        var sql = "$PSQL WHERE (${conds.joinToString(" OR ")})"
+        var sql = "${if (light) PSQL_LIGHT else PSQL} WHERE (${conds.joinToString(" OR ")})"
         cats?.let { sql += if (it.isEmpty()) " AND 0" else " AND cat IN (${it.joinToString(",")})" }
         box?.let { sql += " AND lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?"; args += it[0]; args += it[2]; args += it[1]; args += it[3] }
         if (near != null) {

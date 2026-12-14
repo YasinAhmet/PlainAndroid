@@ -39,7 +39,7 @@ open class MainActivity : Activity() {
     private sealed class Screen {
         class Area(val lat: Double, val lon: Double, val r: Double) : Screen()
         class StopS(val id: Int) : Screen()
-        class LineS(var variant: Int, var focus: Int, var timetable: Boolean = false, var day: Int = 0) : Screen()
+        class LineS(var variant: Int, var focus: Int, var timetable: Boolean = false, var day: Int = 0, var notes: Boolean = false) : Screen()
         class PlaceS(val id: Long) : Screen()
         /** A typed search, or a saved query pack ([pack] = its name, [q] unused). */
         class Search(val q: String, val pack: String? = null) : Screen()
@@ -66,8 +66,23 @@ open class MainActivity : Activity() {
         val next: List<Int>, val geom: List<DoubleArray>, val color: Int,
     )
 
-    class RouteOpt(val j: Router.Journey, val legs: List<LegInfo>) {
+    /**
+     * A route option. [alts] are, per leg, the other lines that do the same job from the same stop ([Router.parallels]):
+     * the option is "429A › 14B / 15F / 16", whichever comes first. [widened]: nothing ended within 500 m, so the
+     * journey runs to the nearest stop the lines reach and the rest is a walk.
+     */
+    class RouteOpt(val j: Router.Journey, val legs: List<LegInfo>, val alts: List<List<LegInfo>>, val widened: Boolean) {
         val key get() = legs.joinToString(">") { it.v.ref }
+        /** Every line of leg [i]: its own first, then the parallels. */
+        fun choices(i: Int): List<LegInfo> = listOf(legs[i]) + alts.getOrElse(i) { emptyList() }
+        val stacked get() = alts.any { it.isNotEmpty() }
+        /** A saved line sequence matches when each of its lines can be taken at its leg. */
+        fun matches(saved: String): Boolean {
+            val p = saved.split(">")
+            return p.size == legs.size && p.indices.all { i -> choices(i).any { it.v.ref == p[i] } }
+        }
+        /** The next departures of any line of leg [i], soonest first, with the line. */
+        fun nextAny(i: Int): List<Pair<Int, LegInfo>> = choices(i).flatMap { l -> l.next.map { it to l } }.sortedBy { it.first }
     }
 
     private lateinit var store: Store
@@ -96,6 +111,8 @@ open class MainActivity : Activity() {
     private lateinit var sheetTitle: LinearLayout
     private lateinit var sheetBody: LinearLayout
     private lateinit var sheetScroll: ScrollView
+    /** Controls that stay put above the scrolling body (the line screen's strip and notices); emptied on every render. */
+    private lateinit var sheetPinned: LinearLayout
     private val stack = ArrayList<Screen>()
     private var expanded = false
     private var gotFix = false
@@ -395,7 +412,10 @@ open class MainActivity : Activity() {
         sheetHead.addView(sheetTitle, lpL(0, WRAP, 1f))
         sheetHead.addView(Icon(this, Icon.CLOSE).apply { background = ripple(null); setOnClickListener { closeSheet() } }, lpL(dp(36), dp(36)))
         sheet.addView(sheetHead, lpL(MATCH, WRAP))
+        sheetPinned = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, dp(10), 0) }
+        sheet.addView(sheetPinned, lpL(MATCH, WRAP))
         sheetScroll = ScrollView(this).apply { isFillViewport = false; isVerticalScrollBarEnabled = false }
+        sheetScroll.setOnScrollChangeListener { _, _, _, _, _ -> maybeMoreRows() }
         sheetBody = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, dp(10), dp(10)) }
         sheetScroll.addView(sheetBody, FrameLayout.LayoutParams(MATCH, WRAP))
         sheet.addView(sheetScroll, lpL(MATCH, WRAP))
@@ -540,12 +560,14 @@ open class MainActivity : Activity() {
         sheetHandle.visibility = v
         sheetHead.visibility = v
         sheetScroll.visibility = v
+        sheetPinned.visibility = v
         topBar.setPadding(dp(8), if (open) 0 else dp(10), dp(8), dp(8))
     }
 
     private fun render() {
         val s = stack.lastOrNull() ?: return closeSheet()
         val t = ++token
+        sheetPinned.removeAllViews()
         openSheet()
         sizeSheet()
         when (s) {
@@ -564,6 +586,8 @@ open class MainActivity : Activity() {
     /** Runs [work] off the main thread, then [done] on it unless the screen changed meanwhile. */
     private fun <T : Any> load(t: Int, work: () -> T?, done: (T) -> Unit) {
         inBg {
+            // typing queues a search per pause: one the screen has already moved past is skipped, not run
+            if (t != token) return@inBg
             val r = try { work() } catch (_: Exception) { null }
             main.post { if (!isDestroyed && t == token && r != null) done(r) }
         }
@@ -586,7 +610,19 @@ open class MainActivity : Activity() {
         if (!sub.isNullOrEmpty()) sheetTitle.addView(text(sub, 12.5f, C.DIM, lines = 1))
     }
 
+    /** Adds the next rows of a long list (search results) as the sheet scrolls near its end; null once all are shown. */
+    private var moreRows: (() -> Unit)? = null
+
+    private fun maybeMoreRows() {
+        val more = moreRows ?: return
+        if (sheetBody.height - (sheetScroll.scrollY + sheetScroll.height) < dp(900)) {
+            more()
+            sheetScroll.post { maybeMoreRows() }
+        }
+    }
+
     private fun body(vararg v: View) {
+        moreRows = null
         sheetBody.removeAllViews()
         for (x in v) sheetBody.addView(x)
         sheetScroll.scrollTo(0, 0)
@@ -771,9 +807,11 @@ open class MainActivity : Activity() {
             if (map.zoom < 15) map.centerOn(st.lat, st.lon, 15.5) else map.invalidate()
             val views = ArrayList<View>()
             views.add(routeButtons(Pt(st.lat, st.lon, st.name)))
-            for (nt in d.notices) views.add(text("⚠ ${nt.at}\n${nt.msg}", 13f, 0xFFFFCC80.toInt()).apply {
-                setPadding(dp(10), dp(8), dp(10), dp(8)); background = outline(dpf(8), 0x99FF9800.toInt())
-                layoutParams = lpL(MATCH, WRAP).apply { bottomMargin = dp(6) }
+            // notices start folded to two lines; a tap unfolds or folds one
+            for (nt in d.notices) views.add(text("⚠ ${nt.at} · ${nt.msg}", 12.5f, 0xFFFFCC80.toInt(), lines = 2).apply {
+                setPadding(dp(8), dp(4), dp(8), dp(4)); background = ripple(outline(dpf(8), 0x99FF9800.toInt()))
+                layoutParams = lpL(MATCH, WRAP).apply { bottomMargin = dp(4) }
+                setOnClickListener { maxLines = if (maxLines == 2) Int.MAX_VALUE else 2 }
             })
             if (d.rows.isEmpty()) views.add(note(tr("No departures from this stop in the timetable.", "Saat çizelgesinde bu duraktan kalkış yok.")))
             d.rows.forEachIndexed { i, r ->
@@ -802,8 +840,15 @@ open class MainActivity : Activity() {
             val v = d.v
             val col = if (v.mode == Mode.BUS) C.HIGHLIGHT else v.color
             val tripsToday = run { var k = 0; var i = 0; while (i < d.trips.size) { if (d.trips[i] and n.today != 0) k++; i += 3 }; k }
-            header("→ " + v.headsign.ifEmpty { v.lineName }, v.lineName + " · " + Mode.name(v.mode) +
-                (if (v.mode == Mode.BUS && v.ntrips > 0) tr(" · $tripsToday trips today", " · bugün $tripsToday sefer") else ""), badge(v.ref, col))
+            // the subtitle carries the times: the next departures from the focused stop, always in sight
+            val fIdx = v.stops.indexOf(s.focus).takeIf { it >= 0 && it < v.stops.size - 1 } ?: 0
+            val fStop = d.stops[v.stops.getOrElse(fIdx) { 0 }]
+            val sub = if (v.ntrips > 0) {
+                val next = Times.next(d.trips, v.dists, fIdx, n.sec, n.today, n.yesterday, 4)
+                (fStop?.name?.let { "$it: " } ?: "") + (if (next.isEmpty()) tr("no more today", "bugün sefer kalmadı") else departures(next, n.sec, 3)) +
+                    tr(" · $tripsToday today", " · bugün $tripsToday")
+            } else v.lineName + " · " + Mode.name(v.mode)
+            header("→ " + v.headsign.ifEmpty { v.lineName }, sub, badge(v.ref, col))
             // map: the route, its stops, the focused stop
             map.lines = listOf(MapView.Line(d.geom, col, 4.5f))
             val dots = ArrayList<MapView.Dot>()
@@ -812,37 +857,54 @@ open class MainActivity : Activity() {
             map.dots = dots
             val fit = !s.timetable
 
-            val views = ArrayList<View>()
-            // direction / variant switch, timetable toggle
-            val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(4), 0, dp(6)) }
+            // pinned strip, one row: direction, variants, stops/timetable, notices, and the days while the timetable is open
+            val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(2), 0, dp(4)) }
+            fun add(v0: View) = bar.addView(v0, lpL(WRAP, WRAP).apply { rightMargin = dp(6) })
             val opposite = d.others.filter { it.id != v.id && it.dir != v.dir }.maxByOrNull { it.ntrips }
                 ?: d.others.firstOrNull { it.id != v.id && it.headsign != v.headsign }
-            if (opposite != null) bar.addView(button(tr("⇄ Other direction", "⇄ Diğer yön")) {
+            if (opposite != null) add(chip(tr("⇄ Other way", "⇄ Diğer yön")) {
                 s.variant = opposite.id
                 s.focus = nearestStopIn(opposite, d.stops[s.focus])
                 render()
-            }, lpL(WRAP, WRAP).apply { rightMargin = dp(8) })
-            if (d.others.size > 2) bar.addView(button(tr("Variants (${d.others.size})", "Güzergâhlar (${d.others.size})")) { chooseVariant(s, d) }, lpL(WRAP, WRAP).apply { rightMargin = dp(8) })
-            if (v.ntrips > 0) bar.addView(button(if (s.timetable) tr("Stops", "Duraklar") else tr("Timetable", "Saatler")) {
+            })
+            if (d.others.size > 2) add(chip(tr("Variants ${d.others.size}", "Güzergâh ${d.others.size}")) { chooseVariant(s, d) })
+            if (v.ntrips > 0) add(chip(if (s.timetable) tr("Stops", "Duraklar") else tr("Timetable", "Saatler")) {
                 s.timetable = !s.timetable
                 if (s.day == 0) s.day = n.today
                 render()
             })
-            views.add(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(bar) })
-
-            for (nt in d.notices) {
-                views.add(text(tr("⚠ İETT notice", "⚠ İETT duyurusu") + " · ${nt.kind} · ${nt.at}\n${nt.msg}", 13f, 0xFFFFCC80.toInt()).apply {
-                    setPadding(dp(10), dp(8), dp(10), dp(8)); background = outline(dpf(8), 0x99FF9800.toInt())
-                    layoutParams = lpL(MATCH, WRAP).apply { bottomMargin = dp(6) }
-                })
+            if (d.notices.isNotEmpty()) add(chip("⚠ ${d.notices.size}", if (s.notes) 0xFFFFB74D.toInt() else 0x99FF9800.toInt(), 0xFFFFCC80.toInt()) {
+                s.notes = !s.notes
+                render()
+            })
+            if (s.timetable) {
+                val sat = 1 shl 5; val sun = 1 shl 6; val weekday = 0x1F
+                for ((label, mask) in listOf(tr("Weekdays", "Hafta içi") to weekday, tr("Sat", "Cmt") to sat, tr("Sun", "Paz") to sun)) {
+                    val on = s.day and mask != 0
+                    add(chip(label, if (on) C.ACCENT else C.CARD, if (on) C.ACCENT else C.TEXT) {
+                        s.day = if (mask == weekday) 1 else mask
+                        render()
+                    })
+                }
             }
+            if (bar.childCount > 0) sheetPinned.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(bar) })
+            // notices only when asked for (the ⚠ chip): a short scrolling box, so the stops stay in view
+            if (s.notes && d.notices.isNotEmpty()) {
+                val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(4)) }
+                for (nt in d.notices) box.addView(text(tr("⚠ İETT", "⚠ İETT") + " · ${nt.kind} · ${nt.at}\n${nt.msg}", 12.5f, 0xFFFFCC80.toInt()).apply { setPadding(0, dp(3), 0, dp(3)) })
+                val cap = CappedLinear(this).apply { maxH = dp(104); background = outline(dpf(8), 0x99FF9800.toInt()) }
+                cap.addView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(box) }, lpL(MATCH, WRAP))
+                sheetPinned.addView(cap, lpL(MATCH, WRAP).apply { bottomMargin = dp(4) })
+            }
+
+            val views = ArrayList<View>()
             var focusRow: View? = null
             if (s.timetable) {
                 views.addAll(timetable(s, d))
             } else {
-                if (v.mode != Mode.BUS && v.ntrips == 0) views.add(note(tr("Metro, tram and ferry lines come from OpenStreetMap, without timetables.",
+                if (v.mode != Mode.BUS && v.ntrips == 0) views.add(smallNote(tr("Metro, tram and ferry lines come from OpenStreetMap, without timetables.",
                     "Metro, tramvay ve vapur hatları OpenStreetMap'ten gelir; saatleri yoktur.")))
-                else if (v.ntrips == 0 && !City.timetables) views.add(note(tr("${City.operator} publishes no open timetables; this line comes from OpenStreetMap.",
+                else if (v.ntrips == 0 && !City.timetables) views.add(smallNote(tr("${City.operator} publishes no open timetables; this line comes from OpenStreetMap.",
                     "${City.operator} açık saat verisi yayımlamıyor; bu hat OpenStreetMap'ten gelir.")))
                 v.stops.forEachIndexed { i, sid ->
                     val st = d.stops[sid] ?: return@forEachIndexed
@@ -855,11 +917,14 @@ open class MainActivity : Activity() {
                 }
             }
             body(*views.toTypedArray())
-            focusRow?.let { fr -> sheetScroll.post { sheetScroll.scrollTo(0, maxOf(0, fr.top - dp(80))) } }
+            focusRow?.let { fr -> sheetScroll.post { sheetScroll.scrollTo(0, maxOf(0, fr.top - dp(56))) } }
             // fit the route once the sheet has its new height, so none of it hides behind the sheet
             if (fit) sheet.post { updatePads(); fitGeom(d.geom) }
         }
     }
+
+    /** A one-line-ish explanation in the label grey, with little padding (compact screens). */
+    private fun smallNote(s: String) = text(s, 12f, C.DIM).apply { setPadding(dp(6), dp(2), dp(6), dp(4)) }
 
     private fun nearestStopIn(v: Store.Variant, from: Store.StopR?): Int {
         if (from == null) return v.stops.firstOrNull() ?: 0
@@ -890,26 +955,17 @@ open class MainActivity : Activity() {
         val idx = v.stops.indexOf(s.focus).takeIf { it >= 0 && it < v.stops.size - 1 } ?: 0
         val st = d.stops[v.stops[idx]]
         val out = ArrayList<View>()
-        val days = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, 0, dp(6)) }
         val sat = 1 shl 5; val sun = 1 shl 6; val weekday = 0x1F
-        for ((label, mask) in listOf(tr("Weekdays", "Hafta içi") to weekday, tr("Saturday", "Cumartesi") to sat, tr("Sunday", "Pazar") to sun)) {
-            val on = s.day and mask != 0
-            days.addView(button(label, if (on) C.ACCENT else C.CARD, if (on) C.ACCENT else C.TEXT) {
-                s.day = if (mask == weekday) 1 else mask
-                render()
-            }, lpL(WRAP, WRAP).apply { rightMargin = dp(8) })
-        }
-        out.add(days)
-        out.add(note(tr("Departures at ${st?.name ?: "the first stop"}", "Kalkışlar: ${st?.name ?: "ilk durak"}") +
-            if (idx > 0) tr(" (estimated from the first stop's times)", " (ilk durağın saatlerinden tahmini)") else ""))
+        out.add(smallNote(tr("At ${st?.name ?: "the first stop"}", "${st?.name ?: "İlk durak"}") +
+            if (idx > 0) tr(" · estimated from the first stop", " · ilk duraktan tahmini") else ""))
         val dayMask = if (s.day and weekday != 0 && s.day and (sat or sun) == 0) (s.day and weekday).let { if (it == 0) 1 else it } else s.day
         val times = Times.all(d.trips, v.dists, idx, dayMask)
-        if (times.isEmpty()) { out.add(note(tr("No trips on this day.", "Bu gün sefer yok."))); return out }
+        if (times.isEmpty()) { out.add(smallNote(tr("No trips on this day.", "Bu gün sefer yok."))); return out }
         val byHour = times.groupBy { (it / 3600) }
         for ((h, l) in byHour.toSortedMap()) {
-            val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(6), dp(3), dp(6), dp(3)) }
-            r.addView(text(String.format(java.util.Locale.US, "%02d", h % 24), 15f, C.ACCENT, bold = true), lpL(dp(34), WRAP))
-            r.addView(text(l.joinToString("   ") { String.format(java.util.Locale.US, "%02d", (it / 60) % 60) }, 15f), lpL(0, WRAP, 1f))
+            val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(6), dp(1), dp(6), dp(1)) }
+            r.addView(text(String.format(java.util.Locale.US, "%02d", h % 24), 14f, C.ACCENT, bold = true), lpL(dp(30), WRAP))
+            r.addView(text(l.joinToString("  ") { String.format(java.util.Locale.US, "%02d", (it / 60) % 60) }, 14f).apply { fontFeatureSettings = "tnum" }, lpL(0, WRAP, 1f))
             out.add(r)
         }
         return out
@@ -1002,58 +1058,75 @@ open class MainActivity : Activity() {
         val kinds = if (pack != null) Store.Kinds.PLACES else searchKinds
         val cats = searchCats
         fun inView(x: Double, y: Double) = x in view[0]..view[2] && y in view[1]..view[3]
-        class Found(val hits: List<Store.Hit>, val glowLines: Map<Long, List<List<DoubleArray>>>, val glowPlaces: List<Store.PoiR>)
+        class Found(val hits: List<Store.Hit>, val glowLines: Map<Long, List<List<DoubleArray>>>)
         load(t, {
             val terms = pack?.terms?.map { Text.norm(it) }?.filter { it.isNotEmpty() } ?: listOf(Text.norm(s.q))
-            val hits = if (pack != null) store.placeHits(store.placesMatching(terms, true, near, cats, 400), near).take(60)
+            val hits = if (pack != null) store.placeHits(store.placesMatching(terms, true, near, cats, Store.MAX_HITS, light = true), near)
             else store.search(s.q, near, kinds, cats)
-            // every matching place on screen glows, not just the ones listed
-            val glowPlaces = if (kinds and Store.Kinds.PLACES != 0) store.placesMatching(terms, pack != null, near, cats, 600, box) else emptyList()
             // lines with a stretch inside the visible map glow too
             val gl = LinkedHashMap<Long, List<List<DoubleArray>>>()
             for (h in hits.filter { it.kind == Store.HitKind.LINE }.take(8)) {
                 val geoms = store.variantsOfLine(h.id.toInt()).take(2).map { v -> store.geometry(v).map { Pieces.merc(it) } }
                 if (geoms.any { g -> g.any { p -> (0 until p.size / 2).any { inView(p[2 * it], p[2 * it + 1]) } } }) gl[h.id] = geoms
             }
-            Found(hits, gl, glowPlaces)
+            Found(hits, gl)
         }) { f ->
             val hits = f.hits
-            val onScreen = f.glowPlaces.size
-            header(title, (if (hits.isEmpty()) tr("Nothing found", "Sonuç yok") else tr("${hits.size} results", "${hits.size} sonuç")) +
+            // every hit is on the map, all of them, not just the listed ones: pan or zoom out to see the rest
+            val glowDots = ArrayList<MapView.Dot>()
+            val glowLines = ArrayList<MapView.Line>()
+            var onScreen = 0
+            val visible = BooleanArray(hits.size)
+            hits.forEachIndexed { i, h ->
+                if (h.kind == Store.HitKind.LINE) {
+                    if (f.glowLines.containsKey(h.id)) { visible[i] = true; f.glowLines[h.id]?.forEach { g -> glowLines.add(MapView.Line(g, h.color, 3f, casing = false, glow = true)) } }
+                } else {
+                    val x = Geo.mx(h.lon); val y = Geo.my(h.lat)
+                    visible[i] = inView(x, y)
+                    if (visible[i] && h.kind == Store.HitKind.PLACE) onScreen++
+                    glowDots.add(MapView.Dot(x, y, h.color, 4.5f, 0xFF000000.toInt(), glow = true))
+                }
+            }
+            // a kind at the cap may have more matches than were fetched
+            val capped = listOf(Store.HitKind.LINE, Store.HitKind.STOP, Store.HitKind.PLACE, Store.HitKind.STREET).any { k -> hits.count { it.kind == k } >= Store.MAX_HITS }
+            val count = if (capped) "${hits.size}+" else "${hits.size}"
+            header(title, (if (hits.isEmpty()) tr("Nothing found", "Sonuç yok") else tr("$count results", "$count sonuç")) +
                 (if (onScreen > 0) tr(" · $onScreen places on screen", " · ekranda $onScreen yer") else "") +
                 (if (kinds != Store.Kinds.ALL && pack == null || cats != null) tr(" · filtered", " · filtreli") else ""))
             val views = ArrayList<View>()
             views.add(searchFilters(kinds, cats, pack, s.q))
             if (pack != null && pack.terms.isNotEmpty()) views.add(note(pack.terms.joinToString(" · ")))
-            var lastKind = -1
-            val glowDots = ArrayList<MapView.Dot>()
-            val glowLines = ArrayList<MapView.Line>()
-            for (h in hits) {
-                if (h.kind != lastKind) {
-                    lastKind = h.kind
-                    val label = when (h.kind) {
-                        Store.HitKind.LINE -> tr("Lines", "Hatlar"); Store.HitKind.STOP -> tr("Stops", "Duraklar")
-                        Store.HitKind.PLACE -> tr("Places", "Yerler"); else -> tr("Streets", "Sokaklar")
-                    }
-                    views.add(text(label, 13f, C.DIM, bold = true).apply { setPadding(dp(6), dp(10), dp(6), dp(2)) })
-                }
-                val x = Geo.mx(h.lon); val y = Geo.my(h.lat)
-                val visible = if (h.kind == Store.HitKind.LINE) f.glowLines.containsKey(h.id) else inView(x, y)
-                if (visible) {
-                    if (h.kind == Store.HitKind.LINE) f.glowLines[h.id]?.forEach { g -> glowLines.add(MapView.Line(g, h.color, 3f, casing = false, glow = true)) }
-                    else glowDots.add(MapView.Dot(x, y, h.color, 4.5f, 0xFF000000.toInt(), glow = true))
-                }
-                val lead: View = if (h.badge != null) badge(h.badge, h.color) else View(this).apply { background = oval(h.color) }
-                views.add(row(lead, h.title, h.sub + if (visible) tr(" · in view", " · görünümde") else "", leadSize = if (h.badge != null) 0 else dp(12)) {
-                    hideKeyboard(); search.clearFocus()
-                    pick(h)
-                })
-            }
-            val listed = hits.filter { it.kind == Store.HitKind.PLACE }.mapTo(HashSet()) { it.id }
-            for (p in f.glowPlaces) if (p.id !in listed) glowDots.add(MapView.Dot(Geo.mx(p.lon), Geo.my(p.lat), Poi.color(p.cat), 4.5f, 0xFF000000.toInt(), glow = true))
             if (hits.isEmpty() && pack != null) views.add(note(tr("No place matches this pack. Edit it to change the names.",
                 "Bu pakete uyan yer yok. Adları değiştirmek için paketi düzenleyin.")))
             body(*views.toTypedArray())
+            // the rows themselves fill in as the list scrolls: thousands of views at once would stall the sheet
+            var lastKind = -1
+            var shown = 0
+            fun addRows(n: Int) {
+                val end = minOf(hits.size, shown + n)
+                for (i in shown until end) {
+                    val h = hits[i]
+                    if (h.kind != lastKind) {
+                        lastKind = h.kind
+                        val label = when (h.kind) {
+                            Store.HitKind.LINE -> tr("Lines", "Hatlar"); Store.HitKind.STOP -> tr("Stops", "Duraklar")
+                            Store.HitKind.PLACE -> tr("Places", "Yerler"); else -> tr("Streets", "Sokaklar")
+                        }
+                        val k = h.kind
+                        val nk = hits.count { it.kind == k }
+                        sheetBody.addView(text("$label · $nk", 13f, C.DIM, bold = true).apply { setPadding(dp(6), dp(10), dp(6), dp(2)) })
+                    }
+                    val lead: View = if (h.badge != null) badge(h.badge, h.color) else View(this).apply { background = oval(h.color) }
+                    sheetBody.addView(row(lead, h.title, h.sub + if (visible[i]) tr(" · in view", " · görünümde") else "", leadSize = if (h.badge != null) 0 else dp(12)) {
+                        hideKeyboard(); search.clearFocus()
+                        pick(h)
+                    })
+                }
+                shown = end
+                if (shown >= hits.size) moreRows = null
+            }
+            addRows(60)
+            if (shown < hits.size) moreRows = { addRows(150) }
             map.lines = glowLines
             map.dots = glowDots
         }
@@ -1230,22 +1303,42 @@ open class MainActivity : Activity() {
     /** The best 3 options, plus the saved route's line sequence [prefer] when it is among the candidates but ranked lower. */
     private fun routeOptions(net: Network, a: Pt, b: Pt, prefer: String? = null): List<RouteOpt> {
         val n = now()
-        // a few more candidates than shown, so lines that don't run now (night lines by day, say) can drop behind
-        val opts = Router.find(net, a.lat, a.lon, b.lat, b.lon, k = if (prefer != null) 16 else 8).mapNotNull { j ->
-            val legs = j.legs.mapIndexed { i, l ->
-                val v = store.variant(net.varId[l.v]) ?: return@mapNotNull null
-                val st = store.stops(intArrayOf(v.stops[l.from], v.stops[l.to]))
-                val board = st[v.stops[l.from]] ?: return@mapNotNull null
-                val alight = st[v.stops[l.to]] ?: return@mapNotNull null
-                val next = if (v.ntrips > 0) Times.next(store.trips(v.id), v.dists, l.from, n.sec, n.today, n.yesterday, 4) else emptyList()
-                LegInfo(v, board, alight, l.from, l.to, next, slice(v, l.from, l.to), if (v.mode == Mode.BUS) legColors[i % legColors.size] else v.color)
-            }
-            RouteOpt(j, legs)
+        // a few more candidates than shown, so lines that don't run now (night lines by day, say) can drop behind, and
+        // options that differ only by a parallel line can fold into one
+        val found = Router.findAlways(net, a.lat, a.lon, b.lat, b.lon, k = if (prefer != null) 16 else 12)
+        fun info(l: Router.Leg, color: Int?, geom: Boolean): LegInfo? {
+            val v = store.variant(net.varId[l.v]) ?: return null
+            val st = store.stops(intArrayOf(v.stops[l.from], v.stops[l.to]))
+            val board = st[v.stops[l.from]] ?: return null
+            val alight = st[v.stops[l.to]] ?: return null
+            val next = if (v.ntrips > 0) Times.next(store.trips(v.id), v.dists, l.from, n.sec, n.today, n.yesterday, 4) else emptyList()
+            return LegInfo(v, board, alight, l.from, l.to, next, if (geom) slice(v, l.from, l.to) else emptyList(),
+                if (v.mode == Mode.BUS) color ?: C.HIGHLIGHT else v.color)
         }
-        // a bus leg with no departure in the next two hours makes an option "not now"
-        fun notNow(o: RouteOpt) = o.legs.any { l -> l.v.mode == Mode.BUS && l.v.ntrips > 0 && (l.next.firstOrNull()?.let { it - n.sec > 2 * 3600 } ?: true) }
-        return Router.withPreferred(opts.sortedWith(compareBy({ notNow(it) }, { it.j.changes }, { it.j.score })), 3, prefer) { it.key }
+        val opts = found.journeys.mapNotNull { j ->
+            val legs = j.legs.mapIndexed { i, l -> info(l, legColors[i % legColors.size], true) ?: return@mapNotNull null }
+            // parallels share their leg's colour; only the option's own lines are drawn on the map
+            val alts = Router.parallels(net, j, b.lat, b.lon).mapIndexed { i, ls -> ls.mapNotNull { info(it, legs[i].color, false) } }
+            RouteOpt(j, legs, alts, found.widened)
+        }
+        // a bus leg where none of its lines leaves in the next two hours makes an option "not now"
+        fun notNow(o: RouteOpt) = o.legs.indices.any { i ->
+            o.choices(i).all { l -> l.v.mode == Mode.BUS && l.v.ntrips > 0 && (l.next.firstOrNull()?.let { it - n.sec > 2 * 3600 } ?: true) }
+        }
+        val sorted = opts.sortedWith(compareBy({ notNow(it) }, { if (found.widened) 0 else it.j.changes }, { it.j.score + if (found.widened) 1500 * it.j.changes else 0 }))
+        val stacked = Router.stack(sorted, { o -> o.legs.map { it.v.line } }, { o -> o.legs.indices.map { i -> o.choices(i).mapTo(HashSet()) { it.v.line } } }).ifEmpty { sorted }
+        // a saved route matches an option whose stacks hold its lines
+        return Router.withPreferred(stacked, 3, prefer) { o -> if (prefer != null && o.matches(prefer)) prefer else o.key }
     }
+
+    /** Minutes on foot for a straight-line distance (4.8 km/h, streets about a third longer than the straight line). */
+    private fun walkMin(m: Double) = maxOf(1, Math.round(m * 1.3 / 80.0).toInt())
+
+    private fun walkText(m: Double) = tr("${Fmt.dist(m)} (~${walkMin(m)} min walk)", "${Fmt.dist(m)} (~${walkMin(m)} dk yürüme)")
+
+    /** "3 min 14B · 9 min 429A": the next departures of any line of a stacked leg. */
+    private fun anyDepartures(o: RouteOpt, i: Int, shown: Int, now: Int): String =
+        o.nextAny(i).take(shown).joinToString(" · ") { (t, l) -> Times.mins(t, now) + " " + l.v.ref }
 
     /** The part of a line between two of its stops (normalised mercator). */
     private fun slice(v: Store.Variant, a: Int, b: Int): List<DoubleArray> {
@@ -1274,13 +1367,24 @@ open class MainActivity : Activity() {
         return listOf(Pieces.merc(a2))
     }
 
-    private fun legBadges(o: RouteOpt): View {
+    /**
+     * The option's lines as badges, "›" between legs. With [stacks], a leg's parallels follow its own line, split by
+     * "/", up to [perLeg] of them and then "+n".
+     */
+    private fun legBadges(o: RouteOpt, stacks: Boolean = false, perLeg: Int = 3): View {
         val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         o.legs.forEachIndexed { i, l ->
-            if (i > 0) r.addView(text("›", 16f, C.DIM).apply { setPadding(dp(3), 0, dp(3), 0) })
+            if (i > 0) r.addView(text("›", 16f, C.DIM).apply { setPadding(dp(4), 0, dp(4), 0) })
             r.addView(badge(l.v.ref, l.color).apply { minWidth = dp(38) })
+            if (!stacks) return@forEachIndexed
+            val alts = o.alts.getOrElse(i) { emptyList() }
+            for (a in alts.take(perLeg - 1)) {
+                r.addView(text("/", 13f, C.DIM).apply { setPadding(dp(2), 0, dp(2), 0) })
+                r.addView(badge(a.v.ref, a.color).apply { minWidth = dp(30); textSize = 12f; setPadding(dp(4), dp(2), dp(4), dp(2)) })
+            }
+            if (alts.size > perLeg - 1) r.addView(text("+${alts.size - (perLeg - 1)}", 12.5f, C.DIM).apply { setPadding(dp(4), 0, 0, 0) })
         }
-        return r
+        return HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(r) }
     }
 
     private fun renderRoute(t: Int) {
@@ -1346,38 +1450,47 @@ open class MainActivity : Activity() {
             val pref = prefer
             prefer = null
             if (opts.isEmpty()) {
-                sheetBody.addView(note(tr("No line connection found within 500 m of both ends and two changes. Try points closer to a stop.",
-                    "İki uca 500 m mesafede, en çok iki aktarmalı hat bağlantısı bulunamadı. Bir durağa daha yakın noktalar deneyin.")))
+                sheetBody.addView(note(tr("No line reaches from here: the start's stops don't connect to the rest of the network.",
+                    "Buradan hiçbir hat ulaşmıyor: başlangıçtaki duraklar ağın geri kalanına bağlanmıyor.")))
                 return@load
             }
             // a saved route whose lines are gone since the last sync (renumbered, dropped): say so, show today's options
-            if (pref != null && opts.none { it.key == pref }) sheetBody.addView(note(
+            if (pref != null && opts.none { it.matches(pref) }) sheetBody.addView(note(
                 tr("The saved lines (${pref.replace(">", " › ")}) don't connect these places now; they may have changed in the last sync. These are today's options.",
                     "Kayıtlı hatlar (${pref.replace(">", " › ")}) bu iki yeri artık bağlamıyor; son eşitlemede değişmiş olabilirler. Bugünkü seçenekler bunlar."), C.ACCENT))
+            if (opts.first().widened) sheetBody.addView(note(tr("No line stops within 500 m of both ends. These go to the nearest stops the lines reach; walk the rest.",
+                "İki uca 500 m mesafede duran hat yok. Bunlar hatların ulaştığı en yakın duraklara gider; kalanı yürüyerek.")))
             val n = now()
             opts.forEachIndexed { i, o ->
                 val first = o.legs.first()
-                val dep = first.next.firstOrNull()?.let { tr(" · next ", " · sonraki ") + departures(first.next, n.sec, 1) }
-                    ?: if (first.v.ntrips == 0) "" else tr(" · no more today", " · bugün sefer kalmadı")
+                val nextAny = o.nextAny(0)
+                val dep = when {
+                    nextAny.isEmpty() -> if (o.choices(0).all { it.v.ntrips == 0 }) "" else tr(" · no more today", " · bugün sefer kalmadı")
+                    o.alts[0].isEmpty() -> tr(" · next ", " · sonraki ") + departures(first.next, n.sec, 1)
+                    else -> tr(" · next ", " · sonraki ") + anyDepartures(o, 0, 2, n.sec)
+                }
                 val km = String.format(java.util.Locale.US, "%.1f", o.j.rideMeters / 1000.0)
-                val end = Fmt.dist(o.j.endDist.toDouble())
-                val sub = changes(o.j.changes) +
-                    tr(" · $km km by line · ends $end from the destination", " · hatla $km km · hedefe $end kala biter") +
-                    tr("\nBoard at ${first.board.name}$dep", "\nBiniş: ${first.board.name}$dep")
+                val endM = o.j.endDist.toDouble()
+                val end = if (endM > 500) tr(" · then walk ${walkText(endM)}", " · sonra ${walkText(endM)}")
+                    else tr(" · ends ${Fmt.dist(endM)} from the destination", " · hedefe ${Fmt.dist(endM)} kala biter")
+                val startW = if (o.j.startDist > 500) tr("Walk ${walkText(o.j.startDist.toDouble())}, then board", "${walkText(o.j.startDist.toDouble())}, sonra biniş")
+                    else tr("Board", "Biniş")
+                val sub = changes(o.j.changes) + tr(" · $km km by line", " · hatla $km km") + end +
+                    "\n" + startW + tr(" at ${first.board.name}$dep", ": ${first.board.name}$dep")
                 val r = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(8), dp(8), dp(8))
                     background = ripple(outline(dpf(10), if (i == 0) C.ACCENT else C.OUTLINE))
                     setOnClickListener { show(Screen.Legs(o)) }
                     layoutParams = lpL(MATCH, WRAP).apply { topMargin = dp(6) }
                 }
-                r.addView(legBadges(o))
+                r.addView(legBadges(o, stacks = true))
                 r.addView(text(sub, 13f, C.DIM).apply { setPadding(0, dp(4), 0, 0) })
                 sheetBody.addView(r)
             }
             // the best option, faint, on the map
-            map.lines = opts.first().legs.map { MapView.Line(it.geom, it.color, 3f, casing = true) }
+            map.lines = opts.first().legs.map { MapView.Line(it.geom, it.color, 3f, casing = true) } + walks(opts.first())
             fitPoints(listOf(a, b))
-            if (pref != null) opts.firstOrNull { it.key == pref }?.let { show(Screen.Legs(it)) }
+            if (pref != null) opts.firstOrNull { it.matches(pref) }?.let { show(Screen.Legs(it)) }
         }
     }
 
@@ -1390,14 +1503,28 @@ open class MainActivity : Activity() {
     /** "Direct" / "1 change" / "2 changes". */
     private fun changes(k: Int) = if (k == 0) tr("Direct", "Aktarmasız") else tr("$k change${if (k > 1) "s" else ""}", "$k aktarma")
 
+    /** Dashed walks: start → first boarding stop and last stop → destination, when longer than a crossing. */
+    private fun walks(o: RouteOpt): List<MapView.Line> {
+        val out = ArrayList<MapView.Line>()
+        fun walk(aLat: Double, aLon: Double, bLat: Double, bLon: Double) {
+            if (Geo.dist(aLat, aLon, bLat, bLon) < 40) return
+            out.add(MapView.Line(listOf(doubleArrayOf(Geo.mx(aLon), Geo.my(aLat), Geo.mx(bLon), Geo.my(bLat))), C.DIM, 3f, casing = false, dashed = true))
+        }
+        from?.let { f -> o.legs.first().board.let { walk(f.lat, f.lon, it.lat, it.lon) } }
+        to?.let { t -> o.legs.last().alight.let { walk(it.lat, it.lon, t.lat, t.lon) } }
+        return out
+    }
+
     private fun renderLegs(s: Screen.Legs) {
         val o = s.opt
         header(changes(o.j.changes), "${from?.name ?: "?"} → ${to?.name ?: "?"}", legBadges(o))
         map.circle = null
         val n = now()
         val views = ArrayList<View>()
-        if (o.j.startDist > 30) views.add(note(tr("Start: ${o.legs.first().board.name} is about ${Fmt.dist(o.j.startDist.toDouble())} from your start.",
-            "Başlangıç: ${o.legs.first().board.name}, başlangıç noktanıza yaklaşık ${Fmt.dist(o.j.startDist.toDouble())} uzakta.")))
+        val startM = o.j.startDist.toDouble()
+        if (startM > 30) views.add(note(if (startM > 500) tr("Walk ${walkText(startM)} to ${o.legs.first().board.name}.", "${o.legs.first().board.name} durağına ${walkText(startM)}.")
+            else tr("Start: ${o.legs.first().board.name} is about ${Fmt.dist(startM)} from your start.",
+                "Başlangıç: ${o.legs.first().board.name}, başlangıç noktanıza yaklaşık ${Fmt.dist(startM)} uzakta.")))
         o.legs.forEachIndexed { i, l ->
             if (i > 0) {
                 val prev = o.legs[i - 1].alight
@@ -1405,7 +1532,9 @@ open class MainActivity : Activity() {
                 views.add(note(if (gap < 40) tr("Change at ${l.board.name}", "Aktarma: ${l.board.name}")
                     else tr("Change: ${prev.name} → ${l.board.name} (about ${Fmt.dist(gap)})", "Aktarma: ${prev.name} → ${l.board.name} (yaklaşık ${Fmt.dist(gap)})"), C.ACCENT))
             }
+            val alts = o.alts.getOrElse(i) { emptyList() }
             val dep = when {
+                alts.isNotEmpty() && o.nextAny(i).isNotEmpty() -> tr("next ", "sonraki ") + anyDepartures(o, i, 3, n.sec)
                 l.next.isNotEmpty() -> tr("next ", "sonraki ") + departures(l.next, n.sec, 3)
                 l.v.mode != Mode.BUS -> tr("no timetable offline", "çevrimdışı saat yok")
                 else -> tr("no more today", "bugün sefer kalmadı")
@@ -1416,18 +1545,33 @@ open class MainActivity : Activity() {
                     val km = String.format(java.util.Locale.US, "%.1f", (l.v.dists[l.alightIdx] - l.v.dists[l.boardIdx]) / 1000.0)
                     tr("Board at ${l.board.name} · $dep\n$stopsN stop${if (stopsN > 1) "s" else ""} ($km km) to ${l.alight.name}",
                         "Biniş: ${l.board.name} · $dep\n$stopsN durak ($km km), iniş: ${l.alight.name}")
-                }, onLong = { show(Screen.StopS(l.board.id)) }) { // hold: the boarding stop
+                }, subLines = 3, onLong = { show(Screen.StopS(l.board.id)) }) { // hold: the boarding stop
                 show(Screen.LineS(l.v.id, l.board.id))
             })
+            // the stack: any of these from (about) the same stop does the same leg; tap one for its route and times
+            if (alts.isNotEmpty()) {
+                val strip = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(6), 0, dp(6), dp(6)) }
+                strip.addView(text(tr("or", "ya da"), 12.5f, C.DIM).apply { setPadding(0, 0, dp(6), 0) })
+                for (a in alts) strip.addView(badge(a.v.ref, a.color).apply {
+                    minWidth = dp(36); textSize = 12f; setPadding(dp(5), dp(4), dp(5), dp(4))
+                    background = ripple(background)
+                    setOnClickListener { show(Screen.LineS(a.v.id, a.board.id)) }
+                    setOnLongClickListener { show(Screen.StopS(a.board.id)); true }
+                }, lpL(WRAP, WRAP).apply { rightMargin = dp(6) })
+                views.add(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(strip) })
+            }
         }
-        views.add(note(tr("Get off at ${o.legs.last().alight.name}, about ${Fmt.dist(o.j.endDist.toDouble())} from the destination.",
-            "İniş: ${o.legs.last().alight.name}, hedefe yaklaşık ${Fmt.dist(o.j.endDist.toDouble())}.")))
+        val endM = o.j.endDist.toDouble()
+        views.add(note(if (endM > 500) tr("Get off at ${o.legs.last().alight.name} and walk ${walkText(endM)} to the destination.",
+                "${o.legs.last().alight.name} durağında inin ve hedefe ${walkText(endM)}.")
+            else tr("Get off at ${o.legs.last().alight.name}, about ${Fmt.dist(endM)} from the destination.",
+                "İniş: ${o.legs.last().alight.name}, hedefe yaklaşık ${Fmt.dist(endM)}.")))
         views.add(button(tr("★ Save to My routes", "★ Rotalarıma kaydet"), C.ACCENT, C.ACCENT) { saveRoute(o) }.apply {
             layoutParams = lpL(MATCH, WRAP).apply { topMargin = dp(8) }
         })
         body(*views.toTypedArray())
-        // map: each leg in its colour, boarding and alighting stops, both ends
-        map.lines = o.legs.map { MapView.Line(it.geom, it.color, 4.5f) }
+        // map: each leg in its colour, boarding and alighting stops, both ends, the walks dashed
+        map.lines = o.legs.map { MapView.Line(it.geom, it.color, 4.5f) } + walks(o)
         val dots = ArrayList<MapView.Dot>()
         for (l in o.legs) {
             dots.add(MapView.Dot(Geo.mx(l.board.lon), Geo.my(l.board.lat), 0xFFFFFFFF.toInt(), 3.5f, l.color, l.board.name))
@@ -1708,7 +1852,7 @@ open class MainActivity : Activity() {
     }
 
     // ------------------------------------------------------------------ rows
-    private fun row(lead: View, title: String, sub: String?, leadSize: Int = 0, onLong: (() -> Unit)? = null, onClick: () -> Unit): View {
+    private fun row(lead: View, title: String, sub: String?, leadSize: Int = 0, subLines: Int = 2, onLong: (() -> Unit)? = null, onClick: () -> Unit): View {
         val r = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -1721,7 +1865,7 @@ open class MainActivity : Activity() {
         else r.addView(lead, lpL(WRAP, WRAP).apply { rightMargin = dp(10) })
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         col.addView(text(title, 14f, lines = 1))
-        if (!sub.isNullOrEmpty()) col.addView(text(sub, 12f, C.DIM, lines = 2))
+        if (!sub.isNullOrEmpty()) col.addView(text(sub, 12f, C.DIM, lines = subLines))
         r.addView(col, lpL(0, WRAP, 1f))
         return r
     }
@@ -1745,8 +1889,8 @@ open class MainActivity : Activity() {
                 p.color = color; c.drawCircle(x, y, dpf(if (focus) 3.2f else 2f), p)
             }
         }
-        r.addView(track, lpL(dp(22), dp(30)))
-        r.addView(text(name, 13.5f, if (focus) C.HIGHLIGHT else C.TEXT, bold = focus, lines = 1).apply { setPadding(dp(8), 0, 0, 0) }, lpL(0, WRAP, 1f))
+        r.addView(track, lpL(dp(22), dp(26)))
+        r.addView(text(name, 13f, if (focus) C.HIGHLIGHT else C.TEXT, bold = focus, lines = 1).apply { setPadding(dp(8), 0, 0, 0) }, lpL(0, WRAP, 1f))
         if (time.isNotEmpty()) r.addView(text(time, 12f, C.DIM).apply { typeface = Typeface.MONOSPACE })
         return r
     }

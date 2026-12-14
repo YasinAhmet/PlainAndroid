@@ -29,16 +29,21 @@ object Engine {
     const val POMO = "pomo"
     const val TIMER = "timer"
     const val WATCH = "watch"
+    /** The Alarm mode of the Clock tab (its state lives in [Alarms]). */
+    const val ALARM = "alarm"
 
     const val CH_RUN = "clock_running"
     const val CH_TIMER = "clock_timer_done"
     const val CH_POMO = "clock_pomodoro"
+    const val CH_ALARM = "clock_alarm"
 
     const val N_POMO = 1
     const val N_TIMER = 2
     const val N_WATCH = 3
     const val N_TIMER_DONE = 11
     const val N_POMO_DONE = 12
+    const val N_ALARM = 13
+    const val N_ALARM_MISSED = 14
 
     /** The open Clock screen (main thread). */
     var listener: (() -> Unit)? = null
@@ -320,6 +325,14 @@ object Engine {
             vibrationPattern = longArrayOf(0, 500, 400, 500)
             setBypassDnd(true)
         })
+        nm.createNotificationChannel(NotificationChannel(CH_ALARM, tr("Alarm", "Alarm"), NotificationManager.IMPORTANCE_HIGH).apply {
+            setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
+                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
+            enableVibration(true)
+            vibrationPattern = longArrayOf(0, 600, 400, 600, 400, 600)
+            setBypassDnd(true)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        })
         nm.createNotificationChannel(NotificationChannel(CH_POMO, tr("Pomodoro", "Pomodoro"), NotificationManager.IMPORTANCE_HIGH).apply {
             enableVibration(true)
             vibrationPattern = longArrayOf(0, 300, 200, 300)
@@ -422,7 +435,7 @@ object Engine {
     }
 
     /** What ended while the phone was off: on the silent channel, no sound and no vibration. */
-    private fun notifyLate(c: Context, id: Int, title: String, text: String) {
+    internal fun notifyLate(c: Context, id: Int, title: String, text: String) {
         PlainLang.init(c)
         channels(c)
         val b = base(c, CH_RUN).setContentTitle(title).setContentText(text).setAutoCancel(true).setTimeoutAfter(60 * 60_000L)

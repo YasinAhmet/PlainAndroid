@@ -28,6 +28,7 @@ class NotesReceiver : BroadcastReceiver() {
             R_REMIND -> Routines.fire(c, id)
             R_DONE -> Routines.doneFromNotification(c, id, day, min)
             R_SNOOZE -> Routines.snooze(c, id, day, min)
+            C_REMIND -> Days.check(c)
             SNOOZE -> Notes.get(c, id)?.let { Notes.remind(c, it, System.currentTimeMillis() + Notes.snoozeMinutes(c) * 60_000L) }
         }
     }
@@ -39,6 +40,8 @@ class NotesReceiver : BroadcastReceiver() {
         const val R_REMIND = "app.plain.routines.REMIND"
         const val R_DONE = "app.plain.routines.DONE"
         const val R_SNOOZE = "app.plain.routines.SNOOZE"
+        /** the Calendar section's one alarm: plaincalendar://0 */
+        const val C_REMIND = "app.plain.calendar.REMIND"
     }
 }
 
@@ -53,10 +56,12 @@ class NotesBoot : BroadcastReceiver() {
                 PlainLang.init(c)
                 Notes.restore(c)
                 Routines.restore(c)
+                Days.check(c)
             }
             Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> {
                 PlainLang.init(c)
                 Routines.restore(c)
+                Days.check(c)
             }
         }
     }

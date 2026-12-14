@@ -44,7 +44,8 @@ import kotlin.math.abs
 import kotlin.math.min
 
 /**
- * Clock tab: Focus (pomodoro), Timer and Stopwatch, picked in the thumb bar. One big dial with the time in the middle,
+ * Clock tab: Focus (pomodoro), Timer, Stopwatch and Alarm (the time of day, big, with the alarms under it), picked in
+ * the thumb bar. One big dial with the time in the middle,
  * the controls under it in thumb reach. All state lives in [Engine]; this screen only draws it and ticks while it is
  * visible (nothing runs here once it's paused).
  *
@@ -71,6 +72,11 @@ class ClockActivity : Activity() {
     private lateinit var right: TextView
     private lateinit var go: GoButton
     private val tabs = LinkedHashMap<String, TextView>()
+    private lateinit var controls: LinearLayout
+    private lateinit var alarmList: LinearLayout
+    private lateinit var alarmScroll: ScrollView
+    private lateinit var alarmBar: LinearLayout
+    private var shownAlarms: String? = null
 
     private val hm by lazy { SimpleDateFormat("HH:mm", PlainLang.locale) }
     private val dateFmt by lazy { SimpleDateFormat("EEEE d MMMM", PlainLang.locale) }
@@ -101,7 +107,7 @@ class ClockActivity : Activity() {
         PlainLang.init(this)
         super.onCreate(b)
         if (Hub.gate(this, "clock")) { finish(); return }
-        mode = Engine.prefs(this).getString("mode", Engine.POMO)?.takeIf { it in listOf(Engine.POMO, Engine.TIMER, Engine.WATCH) } ?: Engine.POMO
+        mode = Engine.prefs(this).getString("mode", Engine.POMO)?.takeIf { it in MODES } ?: Engine.POMO
 
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(C.BG) }
 
@@ -161,8 +167,17 @@ class ClockActivity : Activity() {
         }
         root.addView(warn, LinearLayout.LayoutParams(-1, -2))
 
+        // ---- Alarm mode: the alarms, and its own buttons
+        alarmList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        alarmScroll = object : ScrollView(this) {
+            override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, MeasureSpec.makeMeasureSpec(dp(232), MeasureSpec.AT_MOST))
+        }.apply { addView(alarmList); isVerticalScrollBarEnabled = false; visibility = View.GONE }
+        root.addView(alarmScroll, LinearLayout.LayoutParams(-1, -2))
+        alarmBar = LinearLayout(this).apply { gravity = Gravity.CENTER; setPadding(dp(20), dp(8), dp(20), dp(12)); visibility = View.GONE }
+        root.addView(alarmBar, LinearLayout.LayoutParams(-1, -2))
+
         // ---- controls
-        val controls = LinearLayout(this).apply { gravity = Gravity.CENTER; setPadding(0, dp(4), 0, dp(12)) }
+        controls = LinearLayout(this).apply { gravity = Gravity.CENTER; setPadding(0, dp(4), 0, dp(12)) }
         left = pill("") { onLeft() }
         right = pill("") { onRight() }
         right.setOnLongClickListener { onRightHold() }
@@ -179,7 +194,8 @@ class ClockActivity : Activity() {
 
         // ---- thumb bar: the three modes and ⋮
         Hub.bar(this)?.let { bar ->
-            for ((k, label) in listOf(Engine.POMO to tr("Focus", "Odak"), Engine.TIMER to tr("Timer", "Sayaç"), Engine.WATCH to tr("Stopwatch", "Kronometre"))) {
+            for ((k, label) in listOf(Engine.POMO to tr("Focus", "Odak"), Engine.TIMER to tr("Timer", "Sayaç"), Engine.WATCH to tr("Stopwatch", "Kronometre"),
+                Engine.ALARM to tr("Alarm", "Alarm"))) {
                 val t = text(label, 14f, C.DIM).apply {
                     gravity = Gravity.CENTER
                     minHeight = dp(44)
@@ -188,7 +204,8 @@ class ClockActivity : Activity() {
                     setOnClickListener { setMode(k) }
                 }
                 tabs[k] = t
-                bar.addView(t, LinearLayout.LayoutParams(0, dp(44), 1f))
+                // (four labels: each gets room by its length, so "Kronometre" isn't cut)
+                bar.addView(t, LinearLayout.LayoutParams(0, dp(44), label.length + 5f))
             }
             bar.addView(ImageView(this).apply {
                 setImageResource(app.plain.shared.R.drawable.sheet_ic_tune)
@@ -219,6 +236,13 @@ class ClockActivity : Activity() {
                 if (sec in 1..86_400) startTimer(sec * 1000L)
             }
             AlarmClock.ACTION_SHOW_TIMERS -> setMode(Engine.TIMER)
+            AlarmClock.ACTION_SHOW_ALARMS, ACTION_ALARMS -> setMode(Engine.ALARM)
+            AlarmClock.ACTION_SET_ALARM -> {
+                setMode(Engine.ALARM)
+                val h = i.getIntExtra(AlarmClock.EXTRA_HOUR, -1)
+                val m = i.getIntExtra(AlarmClock.EXTRA_MINUTES, 0)
+                if (h in 0..23 && m in 0..59) addAlarm(h * 60 + m, i.getStringExtra(AlarmClock.EXTRA_MESSAGE).orEmpty().take(60)) else newAlarm()
+            }
         }
     }
 
@@ -248,10 +272,18 @@ class ClockActivity : Activity() {
 
     private fun toast(t: String) = Toast.makeText(this, t, Toast.LENGTH_SHORT).show()
 
+    companion object {
+        /** An alarm's notification, or its entry in the status bar: open the Alarm mode. */
+        const val ACTION_ALARMS = "app.plain.clock.ALARMS"
+        private val MODES = listOf(Engine.POMO, Engine.TIMER, Engine.WATCH, Engine.ALARM)
+    }
+
     // ------------------------------------------------------------------ drawing
 
     /** Until the next redraw: every 100 ms while this mode's countdown or the stopwatch runs, else the next minute. */
     private fun nextTick(): Long {
+        // Alarm mode: once a second (the ring round the time is the second hand)
+        if (mode == Engine.ALARM) return 1000 - Math.floorMod(System.currentTimeMillis(), 1000L) + 10
         val running = when (mode) {
             Engine.WATCH -> Engine.watch(this).running
             Engine.POMO -> Engine.pomoCd(this).running
@@ -261,7 +293,7 @@ class ClockActivity : Activity() {
     }
 
     /** The channel that rings at the end in this mode. */
-    private fun modeChannel() = if (mode == Engine.TIMER) Engine.CH_TIMER else Engine.CH_POMO
+    private fun modeChannel() = when (mode) { Engine.TIMER -> Engine.CH_TIMER; Engine.ALARM -> Engine.CH_ALARM; else -> Engine.CH_POMO }
 
     private fun setMode(m: String) {
         if (m == mode && ::big.isInitialized) { draw(); return }
@@ -285,8 +317,15 @@ class ClockActivity : Activity() {
         val pc = Engine.pomoCd(this)
         val tc = Engine.timerCd(this)
         val w = Engine.watch(this)
+        val ringingAlarm = Alarms.ringing(this)
+        val alarm = mode == Engine.ALARM
+        nowTime.visibility = if (alarm) View.GONE else View.VISIBLE
+        nowDate.visibility = nowTime.visibility
+        controls.visibility = nowTime.visibility
+        alarmScroll.visibility = if (alarm) View.VISIBLE else View.GONE
+        alarmBar.visibility = alarmScroll.visibility
         for ((k, t) in tabs) {
-            val busy = when (k) { Engine.POMO -> !pc.idle && !(pc.paused && pc.left == pc.total); Engine.TIMER -> !tc.idle || Engine.ringing(this); else -> !w.idle }
+            val busy = when (k) { Engine.POMO -> !pc.idle && !(pc.paused && pc.left == pc.total); Engine.TIMER -> !tc.idle || Engine.ringing(this); Engine.ALARM -> ringingAlarm != 0L; else -> !w.idle }
             val sel = k == mode
             t.setTextColor(if (sel) C.ACCENT else C.DIM)
             t.setTypeface(null, if (sel) Typeface.BOLD else Typeface.NORMAL)
@@ -343,6 +382,21 @@ class ClockActivity : Activity() {
                 left.enable(ringing || !tc.idle)
                 right.text = tr("+1 min", "+1 dk")
                 right.enable(true)
+            }
+            Engine.ALARM -> {
+                val next = Alarms.nextAt(this, now)
+                phase.text = dateFmt.format(Date(now))
+                phase.setTextColor(C.DIM)
+                big.text = hm.format(Date(now))
+                big.setTextColor(C.TEXT)
+                sub.text = when {
+                    ringingAlarm != 0L -> tr("Alarm ringing", "Alarm çalıyor")
+                    next > 0 -> tr("Alarm ", "Alarm ") + AlarmMath.left(next, now)
+                    else -> tr("No alarm set", "Kurulu alarm yok")
+                }
+                if (ringingAlarm != 0L) sub.setTextColor(C.ACCENT)
+                dial.set(Math.floorMod(now, 60_000L) / 60_000f)
+                showAlarms(ringingAlarm, now)
             }
             else -> {
                 val el = w.elapsed(now)
@@ -412,6 +466,7 @@ class ClockActivity : Activity() {
     private fun onGo() {
         when (mode) {
             Engine.POMO -> if (Engine.pomoCd(this).running) Engine.pomoPause(this) else { askNotify(); Engine.pomoStart(this) }
+            Engine.ALARM -> if (Alarms.ringing(this) != 0L) Alarms.stop(this) else newAlarm()
             Engine.TIMER -> {
                 val tc = Engine.timerCd(this)
                 when {
@@ -501,13 +556,142 @@ class ClockActivity : Activity() {
         e.requestFocus()
     }
 
+    // ------------------------------------------------------------------ alarms
+
+    /** The alarm rows and the mode's buttons; rebuilt only when something changed (this runs every second). */
+    private fun showAlarms(ringing: Long, now: Long) {
+        val list = Alarms.all(this)
+        val snoozed = Alarms.snoozeAt(this) > now
+        val sig = PlainLang.choice.toString() + ringing + snoozed + list.joinToString { it.encode() }
+        if (sig == shownAlarms) return
+        shownAlarms = sig
+        alarmList.removeAllViews()
+        for (a in list) {
+            val row = LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dp(58)
+                setPadding(dp(20), dp(4), dp(8), dp(4))
+                background = ripple(null, android.graphics.drawable.ColorDrawable(C.BG))
+                setOnClickListener { alarmSheet(a.id) }
+            }
+            row.addView(text(AlarmMath.hhmm(a.min), 26f, if (a.id == ringing) C.ACCENT else if (a.on) C.TEXT else C.LABEL).apply {
+                typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+                fontFeatureSettings = "tnum"
+            }, LinearLayout.LayoutParams(-2, -2))
+            val what = listOf(a.label.trim(), AlarmMath.daysLabel(a.days)).filter { it.isNotEmpty() }.joinToString(" · ")
+            row.addView(text(what, 13f, C.LABEL, lines = 2).apply { setPadding(dp(14), 0, dp(8), 0) }, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(Toggle(this).apply {
+                checked = a.on
+                contentDescription = if (a.on) tr("On. Tap to turn off.", "Açık. Kapatmak için dokunun.") else tr("Off. Tap to turn on.", "Kapalı. Açmak için dokunun.")
+                background = ripple(null, ring(C.BG))
+                setOnClickListener { setAlarmOn(a.id, !a.on) }
+            }, LinearLayout.LayoutParams(dp(58), dp(48)))
+            alarmList.addView(row)
+        }
+        alarmBar.removeAllViews()
+        if (ringing != 0L) {
+            alarmBar.addView(pill(tr("Snooze ${Alarms.snoozeMinutes(this)} min", "${Alarms.snoozeMinutes(this)} dk ertele")) { Alarms.snooze(this) },
+                LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(10) })
+            alarmBar.addView(pill(tr("Stop alarm", "Alarmı kapat"), C.ACCENT, C.ACCENT) { Alarms.stop(this) }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        } else {
+            if (snoozed) alarmBar.addView(pill(tr("Cancel snooze", "Ertelemeyi iptal et")) { Alarms.cancelSnooze(this) },
+                LinearLayout.LayoutParams(-2, dp(44)).apply { marginEnd = dp(10) })
+            alarmBar.addView(pill(tr("+ Alarm", "+ Alarm"), C.ACCENT, C.ACCENT) { newAlarm() }, LinearLayout.LayoutParams(-2, dp(44)))
+        }
+    }
+
+    /** "+ Alarm": pick the time; it is set for once (the row's sheet has Repeat and Label). */
+    private fun newAlarm() {
+        if (Alarms.all(this).size >= Alarms.MAX) { toast(tr("That's a lot of alarms. Delete one first.", "Çok fazla alarm var. Önce birini silin.")); return }
+        val c = java.util.Calendar.getInstance().apply { add(java.util.Calendar.HOUR_OF_DAY, 1) }
+        android.app.TimePickerDialog(this, { _, h, m -> addAlarm(h * 60 + m, "") }, c.get(java.util.Calendar.HOUR_OF_DAY), 0, true).show()
+    }
+
+    private fun addAlarm(min: Int, label: String) {
+        askNotify()
+        val a = Alarm(id = Alarms.newId(this), min = min, label = label)
+        Alarms.put(this, a)
+        rings(a.id)
+    }
+
+    private fun ringsIn(at: Long, now: Long) = tr("Rings ", "") + AlarmMath.left(at, now) + tr("", " çalacak")
+
+    private fun rings(id: Long) {
+        val now = System.currentTimeMillis()
+        val at = Alarms.get(this, id)?.let { AlarmMath.next(it, now) } ?: 0L
+        if (at > 0) toast(ringsIn(at, now))
+    }
+
+    private fun setAlarmOn(id: Long, on: Boolean) {
+        val a = Alarms.get(this, id) ?: return
+        if (on) askNotify()
+        Alarms.put(this, a.copy(on = on))
+        if (on) rings(id)
+    }
+
+    private fun alarmSheet(id: Long) {
+        val a = Alarms.get(this, id) ?: return
+        val now = System.currentTimeMillis()
+        val next = AlarmMath.next(a, now)
+        Sheet(this, C.ACCENT).header(AlarmMath.hhmm(a.min) + if (a.label.isBlank()) "" else " · " + a.label.trim(),
+            if (next > 0) ringsIn(next, now) else tr("Off", "Kapalı"))
+            .item(Ic.HISTORY, tr("Time", "Saat"), value = AlarmMath.hhmm(a.min), more = true) {
+                android.app.TimePickerDialog(this, { _, h, m ->
+                    Alarms.get(this, id)?.let { Alarms.put(this, it.copy(min = h * 60 + m, on = true)); rings(id) }
+                }, a.min / 60, a.min % 60, true).show()
+            }
+            .item(Ic.SYNC, tr("Repeat", "Yinele"), value = AlarmMath.daysLabel(a.days), more = true) { repeatSheet(id) }
+            .item(Ic.EDIT, tr("Label", "Etiket"), value = a.label.trim().ifEmpty { tr("None", "Yok") }, more = true) { askLabel(id) }
+            .toggle(Ic.BELL, tr("On", "Açık"), a.on) { setAlarmOn(id, it) }
+            .section(null)
+            .item(Ic.DELETE, tr("Delete", "Sil"), danger = true) { Alarms.delete(this, id) }
+            .show()
+    }
+
+    private fun repeatSheet(id: Long) {
+        val a = Alarms.get(this, id) ?: return
+        val presets = listOf(0, AlarmMath.ALL, AlarmMath.WEEKDAYS, AlarmMath.WEEKENDS)
+        val s = Sheet(this, C.ACCENT).header(tr("Repeat", "Yinele"), AlarmMath.hhmm(a.min))
+        for (d in presets) s.choice(AlarmMath.daysLabel(d), a.days == d) { Alarms.get(this, id)?.let { Alarms.put(this, it.copy(days = d, on = true)) } }
+        s.section(tr("Days", "Günler"))
+        for (dow in AlarmMath.ORDER) {
+            val bit = 1 shl (dow - 1)
+            s.toggle(null, AlarmMath.dayName(dow, short = false), (a.days and bit) != 0) { on ->
+                Alarms.get(this, id)?.let { cur -> Alarms.put(this, cur.copy(days = if (on) cur.days or bit else cur.days and bit.inv(), on = true)) }
+            }
+        }
+        s.show()
+    }
+
+    private fun askLabel(id: Long) {
+        val a = Alarms.get(this, id) ?: return
+        val e = EditText(this).apply {
+            setText(a.label)
+            setSelection(text.length)
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            filters = arrayOf(android.text.InputFilter.LengthFilter(60))
+            setTextColor(C.TEXT)
+        }
+        val box = FrameLayout(this).apply { setPadding(dp(20), dp(8), dp(20), 0); addView(e) }
+        val d = AlertDialog.Builder(this)
+            .setTitle(tr("Alarm label", "Alarm etiketi"))
+            .setView(box)
+            .setPositiveButton(tr("Save", "Sakla")) { _, _ -> Alarms.rename(this, id, e.text.toString().trim()) }
+            .setNegativeButton(tr("Cancel", "İptal"), null)
+            .create()
+        d.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        d.show()
+        e.requestFocus()
+    }
+
     private fun gestures(v: View) {
         val gd = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent) = true
             override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
                 val dx = e2.x - (e1?.x ?: return false)
                 if (abs(dx) < dp(60) || abs(vx) < abs(vy)) return false
-                val order = listOf(Engine.POMO, Engine.TIMER, Engine.WATCH)
+                val order = MODES
                 val i = order.indexOf(mode) + if (dx < 0) 1 else -1
                 if (i in order.indices) setMode(order[i])
                 return true
@@ -532,7 +716,7 @@ class ClockActivity : Activity() {
     private fun settings() {
         val cfg = Engine.config(this)
         val upd = { f: (PomoConfig) -> PomoConfig -> Engine.setConfig(this, f(Engine.config(this))) }
-        val s = Sheet(this, C.ACCENT).header(tr("Clock", "Saat"), tr("Focus, timer and stopwatch", "Odak, sayaç ve kronometre"))
+        val s = Sheet(this, C.ACCENT).header(tr("Clock", "Saat"), tr("Focus, timer, stopwatch and alarm", "Odak, sayaç, kronometre ve alarm"))
             .section(tr("Focus (pomodoro)", "Odak (pomodoro)"))
         minutesRow(s, tr("Focus length", "Odak süresi"), tr("One work session", "Bir çalışma oturumu"), cfg.work, 25,
             listOf(10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 90)) { m -> upd { it.copy(work = m) } }
@@ -550,7 +734,13 @@ class ClockActivity : Activity() {
         }
         s.toggle(Ic.PLAY_NEXT, tr("Start the next phase by itself", "Sonraki aşama kendiliğinden başlasın"), cfg.auto,
             sub = tr("Off: a chime, then you tap Start", "Kapalı: bir uyarı, sonra Başlat'a siz dokunursunuz")) { on -> upd { it.copy(auto = on) } }
-            .section(tr("Sound and screen", "Ses ve ekran"))
+            .section(tr("Alarm", "Alarm"))
+            .item(Ic.BELL, tr("Alarm sound", "Alarm sesi"), sub = tr("Android's sound settings for alarms", "Alarmlar için Android ses ayarları"), more = true) {
+                openNotificationSettings(Engine.CH_ALARM)
+            }
+        minutesRow(s, tr("Snooze length", "Erteleme süresi"), tr("How long Snooze waits", "Ertele ne kadar bekler"), Alarms.snoozeMinutes(this), 10,
+            listOf(5, 10, 15, 20, 30)) { m -> Engine.prefs(this).edit().putInt("alarm_snooze_min", m).apply() }
+        s.section(tr("Sound and screen", "Ses ve ekran"))
             .item(Ic.BELL, tr("Timer alarm sound", "Sayaç alarm sesi"), sub = tr("Android's sound settings for “Time's up”", "“Süre doldu” için Android ses ayarları"), more = true) {
                 openNotificationSettings(Engine.CH_TIMER)
             }
@@ -565,6 +755,30 @@ class ClockActivity : Activity() {
             .item(Ic.LANGUAGE, tr("Language", "Dil"), value = Sheet.languageValue(), more = true, reset = Sheet.languageReset(this)) { Sheet.language(this, C.ACCENT) }
             .item(Ic.UPDATE, tr("Check for updates", "Güncellemeleri denetle"), value = Sheet.version(this)) { PlainUpdate.check(this) }
             .show()
+    }
+}
+
+/** An on/off switch drawn like the sheets' one: an outlined track and a small knob, the accent when on. */
+class Toggle(ctx: Context) : View(ctx) {
+    var checked = false
+        set(v) { if (field != v) { field = v; invalidate() } }
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rect = RectF()
+
+    override fun onDraw(c: Canvas) {
+        val d = resources.displayMetrics.density
+        val w = 42 * d
+        val h = 24 * d
+        val x = (width - w) / 2f
+        val y = (height - h) / 2f
+        rect.set(x + d, y + d, x + w - d, y + h - d)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 1.5f * d
+        p.color = if (checked) C.ACCENT else 0xFF555555.toInt()
+        c.drawRoundRect(rect, h / 2, h / 2, p)
+        p.style = Paint.Style.FILL
+        p.color = if (checked) C.ACCENT else 0xFF8A8A8A.toInt()
+        c.drawCircle(if (checked) x + w - h / 2 else x + h / 2, y + h / 2, h / 2 - 4 * d, p)
     }
 }
 
