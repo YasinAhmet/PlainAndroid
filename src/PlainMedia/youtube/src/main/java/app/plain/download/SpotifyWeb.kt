@@ -153,7 +153,53 @@ object SpotifyWeb {
   out({found: true, name: h.textContent.trim(), showAll, lists: [...lists].map(([id, name]) => ({id, name}))});
 } catch (e) { window.__plainOut = JSON.stringify({found: false, error: String(e)}); } })();"""
 
-    /** A playlist page: {found, name, owner, total, tracks:[{id,t,a,d}]} (rows are only in the page near the view: step row by row). */
+    /** The artists tab of a search page: {found, artists:[{id,name}]} in Spotify's order (3.24). */
+    const val ARTIST_SEARCH_JS = """(async () => { try {
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const out = o => { window.__plainOut = JSON.stringify(o); };
+  const links = () => [...document.querySelectorAll('main a[href*="/artist/"]')].filter(a => !a.closest('nav, footer'));
+  for (let i = 0; i < 40 && !links().length; i++) await wait(400);
+  await wait(800);
+  const seen = new Map();
+  for (const a of links()) {
+    const id = (a.getAttribute('href').split('/artist/')[1] || '').split(/[?#\/]/)[0]; if (!id || seen.has(id)) continue;
+    const n = (a.getAttribute('title') || a.textContent || '').trim(); if (n) seen.set(id, n);
+    if (seen.size >= 20) break; }
+  out({found: seen.size > 0, artists: [...seen].map(([id, name]) => ({id, name}))});
+} catch (e) { window.__plainOut = JSON.stringify({found: false, error: String(e)}); } })();"""
+
+    /**
+     * An artist's discography/all page (3.24): {found, name, releases:[{id,t,k,y}]}. Releases are listed one under the
+     * other with their tracks, only near the view: step down to the last row until nothing new comes. Each release's
+     * header reads "Title / Album · 2019 · 11 songs" (k = that type, y = the year).
+     */
+    const val DISCOGRAPHY_JS = """(async () => { try {
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const out = o => { window.__plainOut = JSON.stringify(o); };
+  const links = () => [...document.querySelectorAll('main a[href*="/album/"]')].filter(a => !a.closest('nav, footer'));
+  for (let i = 0; i < 50 && !links().length; i++) await wait(400);
+  if (!links().length) { out({found: false}); return; }
+  const rel = new Map(); let lastEl = null;
+  const meta = a => { let p = a;
+    for (let i = 0; i < 6 && p; i++) { p = p.parentElement; if (!p) break;
+      const m = (p.innerText || '').slice(0, 300).match(/\n\s*([^\n•·]{2,20}?)\s*\n?\s*[•·]\s*\n?\s*(\d{4})/);
+      if (m) return {k: m[1].trim(), y: parseInt(m[2])}; }
+    return {k: '', y: 0}; };
+  const grab = () => { for (const a of links()) {
+    lastEl = a;
+    const id = (a.getAttribute('href').split('/album/')[1] || '').split(/[?#\/]/)[0]; const t = a.textContent.trim();
+    if (!id || !t || rel.has(id)) continue;
+    rel.set(id, Object.assign({id, t}, meta(a))); } };
+  let last = -1, idle = 0;
+  while (idle < 15) { grab(); if (rel.size === last) idle++; else { idle = 0; last = rel.size; }
+    const rows = document.querySelectorAll('[data-testid="tracklist-row"]');
+    const el = rows[rows.length - 1] || lastEl; if (el) el.scrollIntoView({block: 'start'}); await wait(300); }
+  grab();
+  const name = ((document.querySelector('main a[href^="/artist/"]') || {}).textContent || '').trim();
+  out({found: true, name, releases: [...rel.values()]});
+} catch (e) { window.__plainOut = JSON.stringify({found: false, error: String(e)}); } })();"""
+
+    /** A playlist page: {found, name, owner, total, tracks:[{id,t,a,d,al}]} (rows are only in the page near the view: step row by row). */
     const val PLAYLIST_JS = """(async () => { try {""" + WAIT_H1 + """
   for (let i = 0; i < 25 && !document.querySelector('[data-testid="tracklist-row"]'); i++) await wait(400);
   const head = (document.querySelector('main') || document.body).innerText;
@@ -168,7 +214,8 @@ object SpotifyWeb {
     const id = (t.getAttribute('href').split('/track/')[1] || '').split(/[?#\/]/)[0]; if (!id || seen.has(id)) continue;
     const a = [...r.querySelectorAll('a[href*="/artist/"]')].map(x => x.textContent.trim()).filter(x => x);
     const d = (r.innerText.match(/\b\d{1,2}:\d{2}(:\d{2})?\b/g) || []).pop() || '';
-    seen.set(id, {id, t: t.textContent.trim(), a, d}); } };
+    const al = ((r.querySelector('a[href*="/album/"]') || {}).textContent || '').trim();
+    seen.set(id, {id, t: t.textContent.trim(), a, d, al}); } };
   let last = -1, idle = 0;
   while (!(total > 0 && seen.size >= total) && idle < (total > 0 ? 40 : 12)) {
     grab(); if (seen.size === last) idle++; else { idle = 0; last = seen.size; }

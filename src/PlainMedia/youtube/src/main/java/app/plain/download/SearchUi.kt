@@ -316,7 +316,7 @@ class SearchScreen(private val act: MainActivity) {
     fun bulk(items: List<Item>, album: String? = null, title: String? = null, music: Boolean = false, link: String? = null, after: () -> Unit = {}) {
         val vids = items.filter { it.isVideo }
         if (vids.isEmpty()) { act.toast(tr("No videos selected", "Seçili video yok")); return }
-        bulkTracks(listOf(album to vids), title ?: album ?: tr("${vids.size} selected videos", "Seçili ${vids.size} video"), music, link, after)
+        bulkTracks(listOf(album to vids), title ?: album ?: tr("${vids.size} selected videos", "Seçili ${vids.size} video"), music, link, after = after)
     }
 
     /**
@@ -325,7 +325,7 @@ class SearchScreen(private val act: MainActivity) {
      * continue). [music]: audio is the default choice (albums, Topic / artist channels). [link]: the whole playlist
      * ("yt:…" / "spotify:…") also becomes a playlist in the Music tab once the options are confirmed ([PlaylistLinks]).
      */
-    fun bulkTracks(lists: List<Pair<String?, List<Item>>>, title: String, music: Boolean, link: String? = null, after: () -> Unit = {}) {
+    fun bulkTracks(lists: List<Pair<String?, List<Item>>>, title: String, music: Boolean, link: String? = null, channel: String = "", after: () -> Unit = {}) {
         val n = lists.flatMap { it.second }.filter { it.isVideo }.distinctBy { it.id }.size
         if (n == 0) { act.toast(tr("Nothing to download", "İndirilecek bir şey yok")); return }
         BulkDialog(act, n, music) { kind, fmt, q, height ->
@@ -339,9 +339,10 @@ class SearchScreen(private val act: MainActivity) {
                 val batch = if (plan.take.size > 1) baseId else 0L
                 Store.addAll(plan.take.mapIndexed { i, t ->
                     Job(
-                        id = baseId + i, videoId = t.item.id, title = t.item.title, channel = "", durationSec = t.item.durationSec,
-                        kind = kind, audioFmt = fmt, audioQ = q, height = height, codec = VCodec.AVC,
+                        id = baseId + i, videoId = t.item.id, title = t.item.title, channel = Naming.channel(channel).takeIf { channel.isNotBlank() }.orEmpty(),
+                        durationSec = t.item.durationSec, kind = kind, audioFmt = fmt, audioQ = q, height = height, codec = VCodec.AVC,
                         album = Albums.pick(null, false, t.album), batch = batch, batchTitle = title,
+                        albumGuess = link != null, // a playlist (its own Music-tab playlist), not an album page
                     )
                 })
                 DownloadService.start(act)
@@ -1739,7 +1740,7 @@ class SearchScreen(private val act: MainActivity) {
     inner class SpotifyPage : ListPage(), SpotifyRefresh {
         private val info = act.text("", 13f, C.DIM, lines = 4)
         private val input = android.widget.EditText(act).apply {
-            hint = tr("Spotify profile link, username or playlist link", "Spotify profil bağlantısı, kullanıcı adı ya da liste bağlantısı")
+            hint = tr("Profile, playlist link or artist name", "Profil, liste bağlantısı ya da sanatçı adı")
             setTextColor(C.TEXT); setHintTextColor(C.LABEL); textSize = 14f
             isSingleLine = true
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
@@ -1749,6 +1750,7 @@ class SearchScreen(private val act: MainActivity) {
             setOnEditorActionListener { _, _, _ -> findNow(); true }
         }
         private val findBtn = act.pill(tr("Find", "Bul"), C.ACCENT, C.ACCENT) { findNow() }
+        private val artistBtn = act.pill(tr("Artist", "Sanatçı")) { findArtist() }
         private val sync = act.pill(tr("Sync", "Eşitle"), C.ACCENT, C.ACCENT) { SpotifySync.start(act); refresh() }
         private val stop = act.pill(tr("Stop", "Durdur")) { SpotifySync.stop() }
         private val more = act.icon(R.drawable.yt_ic_more, desc = tr("More", "Diğer")) { menu() }
@@ -1759,6 +1761,8 @@ class SearchScreen(private val act: MainActivity) {
             ask.addView(input, lpL(0, WRAP, 1f))
             ask.addView(View(act), lpL(act.dp(8), 1))
             ask.addView(findBtn)
+            ask.addView(View(act), lpL(act.dp(6), 1))
+            ask.addView(artistBtn)
             head.addView(ask, lpL(MATCH, WRAP))
             val row = LinearLayout(act).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, act.dp(2), 0, act.dp(6)) }
             row.addView(sync)
@@ -1773,8 +1777,57 @@ class SearchScreen(private val act: MainActivity) {
             val q = input.text?.toString().orEmpty().trim()
             if (q.isEmpty()) { act.toast(tr("Type a Spotify profile link or username first", "Önce bir Spotify profil bağlantısı ya da kullanıcı adı yazın")); return }
             act.getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(input.windowToken, 0)
+            SpotifyArtist.linkId(q)?.let { openArtist(SpotifyArtist.Artist(it, "")); return } // an artist link
             SpotifySync.find(act, q) { f -> choose(f) }
             refresh()
+        }
+
+        /** Artist (3.24): search Spotify artists by the typed name, pick one, pick its releases, download them all. */
+        private fun findArtist() {
+            val q = input.text?.toString().orEmpty().trim()
+            if (q.isEmpty()) { act.toast(tr("Type an artist's name first", "Önce bir sanatçı adı yazın")); return }
+            act.getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(input.windowToken, 0)
+            SpotifyArtist.linkId(q)?.let { openArtist(SpotifyArtist.Artist(it, "")); return }
+            SpotifySync.findArtists(act, q) { list ->
+                if (act.isDestroyed) return@findArtists
+                act.menu(tr("Which artist?", "Hangi sanatçı?"), list.map { a -> a.name to { openArtist(a) } })
+            }
+            refresh()
+        }
+
+        private fun openArtist(a: SpotifyArtist.Artist) {
+            SpotifySync.readArtist(act, a) { d -> if (!act.isDestroyed) pickReleases(a.copy(name = a.name.ifEmpty { d.name }.ifEmpty { "Spotify" }), d) }
+            refresh()
+        }
+
+        /** Every release, albums and EPs ticked (singles, compilations repeat album songs); Everything takes them all. */
+        private fun pickReleases(a: SpotifyArtist.Artist, d: SpotifyArtist.Discography) {
+            val rs = d.releases
+            val ticks = BooleanArray(rs.size) { rs[it].kind.wanted }
+            val labels = rs.map { r -> r.name + " · " + tr(r.kind.en, r.kind.trk) + if (r.year > 0) " · ${r.year}" else "" }
+            val go = { picked: List<SpotifyArtist.Release> ->
+                if (picked.isEmpty()) act.toast(tr("Nothing picked", "Hiçbiri seçilmedi"))
+                else { SpotifySync.matchArtist(act, a, picked) { res -> if (!act.isDestroyed) downloadArtist(a, res) }; refresh() }
+            }
+            android.app.AlertDialog.Builder(act)
+                .setTitle(tr("${a.name}: ${rs.size} releases", "${a.name}: ${rs.size} yayın"))
+                .setMultiChoiceItems(labels.toTypedArray(), ticks) { _, i, on -> ticks[i] = on }
+                .setPositiveButton(tr("Find songs", "Şarkıları bul")) { _, _ -> go(rs.filterIndexed { i, _ -> ticks[i] }) }
+                .setNeutralButton(tr("Everything", "Hepsi")) { _, _ -> go(rs) }
+                .setNegativeButton(tr("Cancel", "İptal"), null)
+                .show()
+        }
+
+        private fun downloadArtist(a: SpotifyArtist.Artist, res: SpotifySync.ArtistSongs) {
+            if (res.found == 0) {
+                act.message("Spotify", tr("None of the ${res.total} songs of ${a.name} were found on YouTube Music.", "${a.name} şarkılarının ${res.total} tanesinden hiçbiri YouTube Music'te bulunamadı."))
+                return
+            }
+            val miss = res.total - res.found
+            act.toast(tr("Found ${res.found} of ${res.total} songs", "${res.total} şarkıdan ${res.found} tanesi bulundu") +
+                (if (miss > 0) tr(" ($miss not on YouTube Music)", " ($miss tanesi YouTube Music'te yok)") else "") +
+                (if (res.unread > 0) tr(", ${res.unread} release(s) couldn't be read", ", ${res.unread} yayın okunamadı") else ""))
+            bulkTracks(res.lists, a.name, music = true, channel = a.name)
         }
 
         /** Which of the found playlists to convert (all ticked at first; the ones already converted stay ticked). */
@@ -1813,12 +1866,13 @@ class SearchScreen(private val act: MainActivity) {
             if (input.text.isNullOrEmpty() && d.profile.isNotEmpty() && !input.hasFocus()) input.setText(d.profile)
             val busy = SpotifySync.running
             findBtn.visibility = if (busy) View.GONE else View.VISIBLE
+            artistBtn.visibility = findBtn.visibility
             sync.visibility = if (!busy && d.playlists.isNotEmpty()) View.VISIBLE else View.GONE
             stop.visibility = if (busy) View.VISIBLE else View.GONE
             more.visibility = if (d.playlists.isNotEmpty() || d.profile.isNotEmpty()) View.VISIBLE else View.GONE
             info.text = if (d.playlists.isEmpty()) tr(
-                "Type a Spotify profile (its link: Profile → ⋯ → Share → Copy link, or the username) and tap Find: its public playlists are read without signing in. Each song is found on YouTube Music and every saved playlist downloads by itself into the Music tab. Spotify's own audio isn't used.",
-                "Bir Spotify profili yazın (bağlantısı: Profil → ⋯ → Paylaş → Bağlantıyı kopyala, ya da kullanıcı adı) ve Bul'a dokunun: herkese açık listeleri oturum açmadan okunur. Her şarkı YouTube Music'te bulunur ve kayıtlı her liste kendiliğinden Müzik sekmesine iner. Spotify'ın kendi sesi kullanılmaz.")
+                "Type a Spotify profile (its link: Profile → ⋯ → Share → Copy link, or the username) and tap Find: its public playlists are read without signing in. Each song is found on YouTube Music and every saved playlist downloads by itself into the Music tab. Or type an artist's name and tap Artist to download their albums. Spotify's own audio isn't used.",
+                "Bir Spotify profili yazın (bağlantısı: Profil → ⋯ → Paylaş → Bağlantıyı kopyala, ya da kullanıcı adı) ve Bul'a dokunun: herkese açık listeleri oturum açmadan okunur. Her şarkı YouTube Music'te bulunur ve kayıtlı her liste kendiliğinden Müzik sekmesine iner. Ya da bir sanatçı adı yazıp Sanatçı'ya dokunarak albümlerini indirin. Spotify'ın kendi sesi kullanılmaz.")
             else listOfNotNull(
                 if (d.user.isNotEmpty()) "Spotify: ${d.user}" else null,
                 tr("synced ${ago(d.synced)}", "eşitlendi: ${ago(d.synced)}"),

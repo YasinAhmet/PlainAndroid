@@ -8,6 +8,16 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- alarms don't survive a restart: set them again -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- a ringing alarm: a foreground service plays its sound (only while it rings), its screen opens full screen -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- a song from the phone as the alarm sound (asked only when picking one) -->
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <!-- "Alarms may be blocked": one tap asks Android to leave the app out of battery saving -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <application>
         <activity
@@ -15,6 +25,21 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
             android:launchMode="singleTop"
             android:theme="@style/clk_AppTheme"
+            android:exported="false" />
+        <!-- the ringing alarm: over the lock screen, its own task (not the app's) -->
+        <activity
+            android:name=".RingActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
+            android:launchMode="singleTask"
+            android:taskAffinity="app.plain.utility.ring"
+            android:excludeFromRecents="true"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:theme="@style/clk_AppTheme"
+            android:exported="false" />
+        <service
+            android:name=".AlarmService"
+            android:foregroundServiceType="mediaPlayback"
             android:exported="false" />
         <receiver android:name=".ClockReceiver" android:exported="false" />
         <receiver android:name=".ClockBoot" android:exported="true">

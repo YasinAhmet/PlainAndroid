@@ -17,18 +17,31 @@ data class Alarm(
     val on: Boolean = true,
     val since: Long = id,
     val label: String = "",
+    /** How it is turned off: [AlarmMath.STOP_TRACE], [AlarmMath.STOP_HOLD] or [AlarmMath.STOP_SLIDE]. */
+    val stopBy: Int = AlarmMath.STOP_TRACE,
+    /** What it plays: "" = the phone's alarm sound, else a content:// uri (a song on the phone). */
+    val sound: String = "",
 ) {
     val once: Boolean get() = (days and AlarmMath.ALL) == 0
 
-    /** One line: "id,min,days,on,since,label" (the label last: it may hold commas). */
-    fun encode() = "$id,$min,$days,${if (on) 1 else 0},$since," + label.replace('\n', ' ')
+    /** One line: "v2,id,min,days,on,since,stopBy,sound,label" (sound url-encoded; the label last: it may hold commas). */
+    fun encode() = "v2,$id,$min,$days,${if (on) 1 else 0},$since,$stopBy," + java.net.URLEncoder.encode(sound, "UTF-8") + "," + label.replace('\n', ' ')
 
     companion object {
         fun decode(s: String): Alarm? {
-            val p = s.split(",", limit = 6)
-            if (p.size < 5) return null
             return try {
-                Alarm(p[0].toLong(), Math.floorMod(p[1].toInt(), 1440), p[2].toInt() and AlarmMath.ALL, p[3] == "1", p[4].toLong(), p.getOrElse(5) { "" })
+                if (s.startsWith("v2,")) {
+                    val p = s.substring(3).split(",", limit = 8)
+                    if (p.size < 7) return null
+                    Alarm(p[0].toLong(), Math.floorMod(p[1].toInt(), 1440), p[2].toInt() and AlarmMath.ALL, p[3] == "1", p[4].toLong(),
+                        p.getOrElse(7) { "" }, p[5].toInt().takeIf { it in AlarmMath.STOPS } ?: AlarmMath.STOP_TRACE,
+                        java.net.URLDecoder.decode(p[6], "UTF-8"))
+                } else {
+                    // (1.5 and older: "id,min,days,on,since,label")
+                    val p = s.split(",", limit = 6)
+                    if (p.size < 5) return null
+                    Alarm(p[0].toLong(), Math.floorMod(p[1].toInt(), 1440), p[2].toInt() and AlarmMath.ALL, p[3] == "1", p[4].toLong(), p.getOrElse(5) { "" })
+                }
             } catch (_: Exception) { null }
         }
 
@@ -42,6 +55,18 @@ object AlarmMath {
     const val ALL = 127
     const val WEEKDAYS = 0b0111110
     const val WEEKENDS = 0b1000001
+
+    /** Turning a ringing alarm off: trace numbered dots in order, hold a circle, or slide a knob all the way. */
+    const val STOP_TRACE = 0
+    const val STOP_HOLD = 1
+    const val STOP_SLIDE = 2
+    val STOPS = listOf(STOP_TRACE, STOP_HOLD, STOP_SLIDE)
+
+    fun stopLabel(s: Int): String = when (s) {
+        STOP_HOLD -> tr("Hold for 3 seconds", "3 saniye basılı tut")
+        STOP_SLIDE -> tr("Slide all the way", "Sonuna kadar kaydır")
+        else -> tr("Trace the dots 1-2-3-4", "Noktaları 1-2-3-4 sırayla çiz")
+    }
 
     /** An alarm found this long after its time (the phone was off) no longer rings: it is shown as missed. */
     const val LATE_MS = 3 * 60_000L
@@ -112,5 +137,27 @@ object AlarmMath {
         if (h > 0) parts += tr("$h h", "$h sa")
         if ((mm > 0 && d == 0L) || parts.isEmpty()) parts += tr("$mm min", "$mm dk")
         return tr("in ", "") + parts.joinToString(" ") + tr("", " sonra")
+    }
+}
+
+/** Where the dots of the "trace 1-2-3-4" gesture go (pure, AlarmTest). */
+object TraceMath {
+    /** 4 points inside [w]×[h] keeping [margin] from the edges and 2×[margin] apart; random each ring. */
+    fun dots(r: java.util.Random, w: Float, h: Float, margin: Float): List<Pair<Float, Float>> {
+        val gap = 2 * margin
+        repeat(400) {
+            val l = ArrayList<Pair<Float, Float>>()
+            for (k in 0 until 4) {
+                var ok = false
+                for (t in 0 until 60) {
+                    val p = Pair(margin + r.nextFloat() * (w - 2 * margin).coerceAtLeast(0f), margin + r.nextFloat() * (h - 2 * margin).coerceAtLeast(0f))
+                    if (l.all { Math.hypot((it.first - p.first).toDouble(), (it.second - p.second).toDouble()) >= gap }) { l += p; ok = true; break }
+                }
+                if (!ok) break
+            }
+            if (l.size == 4) return l
+        }
+        // (a box too small for random spots: the four corners, shuffled)
+        return listOf(Pair(margin, margin), Pair(w - margin, margin), Pair(margin, h - margin), Pair(w - margin, h - margin)).shuffled(r)
     }
 }

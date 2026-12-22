@@ -262,6 +262,100 @@ object SpotifySync {
         return SpMatch(null, rejected = rejected)
     }
 
+    // ---- artists (3.24) ----
+
+    /** Search Spotify artists by name ([SpotifyArtist]); [done] on the main thread with up to 10 of them. */
+    fun findArtists(act: MainActivity, query: String, done: (List<SpotifyArtist.Artist>) -> Unit) {
+        if (running) return
+        running = true; lastError = null; lastNote = null
+        say(tr("Searching Spotify artists…", "Spotify sanatçıları aranıyor…"))
+        val g = calls.gen
+        Thread {
+            try {
+                Net.network(act.applicationContext, Store.wifiOnly)
+                val found = SpotifyArtist.artists(SpotifyWeb.read(act, "https://open.spotify.com/search/${enc(query)}/artists",
+                    SpotifyWeb.ARTIST_SEARCH_JS, { calls.gen != g }, 90_000))
+                if (found.isEmpty()) throw IOException(tr("No artist found for “$query”", "“$query” için sanatçı bulunamadı"))
+                main.post { done(found.take(10)) }
+            } catch (_: Cancelled) {
+            } catch (e: Exception) { lastError = failText(e)
+            } finally { running = false; say(null) }
+        }.start()
+    }
+
+    /** Every release of [artist] (its discography page); [done] on the main thread. */
+    fun readArtist(act: MainActivity, artist: SpotifyArtist.Artist, done: (SpotifyArtist.Discography) -> Unit) {
+        if (running) return
+        running = true; lastError = null; lastNote = null
+        say(tr("Reading the releases of ${artist.name}…", "${artist.name} yayınları okunuyor…"))
+        val g = calls.gen
+        Thread {
+            try {
+                Net.network(act.applicationContext, Store.wifiOnly)
+                val d = SpotifyArtist.discography(SpotifyWeb.read(act, "https://open.spotify.com/artist/${enc(artist.id)}/discography/all",
+                    SpotifyWeb.DISCOGRAPHY_JS, { calls.gen != g }, 240_000))
+                if (d.releases.isEmpty()) throw IOException(tr("Couldn't read the releases of ${artist.name}", "${artist.name} yayınları okunamadı"))
+                main.post { done(d) }
+            } catch (_: Cancelled) {
+            } catch (e: Exception) { lastError = failText(e)
+            } finally { running = false; say(null) }
+        }.start()
+    }
+
+    /** What [matchArtist] found: one list per release (its name = the album folder), and the counts. */
+    class ArtistSongs(val lists: List<Pair<String?, List<Item>>>, val found: Int, val total: Int, val unread: Int)
+
+    /**
+     * The tracks of the [picked] releases (each release's embed page), each song once (the first release it's on:
+     * albums before singles, oldest first; a remaster is the same song), found on YouTube Music like playlist songs.
+     * Songs matched before (in a synced playlist) aren't looked up again. [done] on the main thread.
+     */
+    fun matchArtist(act: MainActivity, artist: SpotifyArtist.Artist, picked: List<SpotifyArtist.Release>, done: (ArtistSongs) -> Unit) {
+        if (running) return
+        val app = act.applicationContext
+        init(app)
+        running = true; lastError = null; lastNote = null
+        val g = calls.gen
+        Thread {
+            val pool = Executors.newFixedThreadPool(3)
+            try {
+                Net.network(app, Store.wifiOnly)
+                val seen = HashSet<String>()
+                val perRelease = ArrayList<Pair<SpotifyArtist.Release, List<SpTrack>>>()
+                var unread = 0
+                picked.forEachIndexed { i, r ->
+                    calls.check(g)
+                    say(tr("Reading ${r.name} (${i + 1} of ${picked.size})…", "${r.name} okunuyor (${i + 1} / ${picked.size})…"))
+                    val ts = try { SpotifyArtist.tracks(String(WebApi.get(app, calls, g, "https://open.spotify.com/embed/album/${enc(r.id)}", Clients.WEB_UA), Charsets.UTF_8), r) }
+                        catch (c: Cancelled) { throw c } catch (w: NoWifi) { throw w } catch (_: Exception) { null }
+                    if (ts == null) { unread++; return@forEachIndexed }
+                    perRelease += r to ts.filter { seen.add(Browse.fold(SpMatcher.core(it.title))) }
+                }
+                val todo = perRelease.flatMap { it.second }
+                val known = data().matches
+                val found = java.util.concurrent.ConcurrentHashMap<String, SpMatch>()
+                val n = AtomicInteger()
+                val futures = todo.map { t ->
+                    pool.submit {
+                        calls.check(g)
+                        val m = known[t.id]?.takeIf { it.videoId != null } ?: find(app, g, t, emptyList())
+                        found[t.id] = m
+                        say(tr("Finding songs on YouTube… ${n.incrementAndGet()} of ${todo.size}", "Şarkılar YouTube'da aranıyor… ${n.get()} / ${todo.size}"))
+                    }
+                }
+                for (f in futures) try { f.get() } catch (e: java.util.concurrent.ExecutionException) { throw (e.cause ?: e) }
+                val lists = perRelease.map { (r, ts) ->
+                    r.name to ts.mapNotNull { t -> val m = found[t.id]; val v = m?.videoId ?: return@mapNotNull null
+                        Item(IKind.VIDEO, v, t.title, channel = artist.name, durationSec = m.durationSec, thumbId = v) }
+                }.filter { it.second.isNotEmpty() }
+                val res = ArtistSongs(lists, lists.sumOf { it.second.size }, todo.size, unread)
+                main.post { done(res) }
+            } catch (_: Cancelled) {
+            } catch (e: Exception) { lastError = failText(e)
+            } finally { pool.shutdownNow(); running = false; say(null) }
+        }.start()
+    }
+
     /** "Not this one": that video is rejected for the track and the next best is looked up. */
     fun reject(ctx: Context, trackId: String, videoId: String) {
         val app = ctx.applicationContext
@@ -300,7 +394,9 @@ object SpotifySync {
             if (its.isEmpty()) continue
             PlaylistLinks.remember(ctx, "spotify:" + p.id, p.name, its)
             val active = Store.activeIds()
-            val plan = Collect.plan(listOf(p.name to its)) { id -> id in taken || id in active || Store.downloadedAny(id) }
+            val plan = Collect.plan(listOf(null to its)) { id -> id in taken || id in active || Store.downloadedAny(id) }
+            // each song under its own album (3.24): one playlist of 110 songs is not one album
+            val albumOf = p.trackIds.mapNotNull { tid -> d.matches[tid]?.videoId?.let { it to d.albumOf(tid) } }.toMap()
             if (plan.take.isEmpty()) continue
             val baseId = Store.newId()
             val batch = if (plan.take.size > 1) baseId else 0L
@@ -309,7 +405,7 @@ object SpotifySync {
                 Job(
                     id = baseId + i, videoId = t.item.id, title = t.item.title, channel = "", durationSec = t.item.durationSec,
                     kind = Kind.AUDIO, audioFmt = Store.audioFmt, audioQ = Store.audioQ, height = Store.videoP, codec = VCodec.AVC,
-                    album = Albums.pick(null, false, t.album), batch = batch, batchTitle = p.name,
+                    album = Naming.album(albumOf[t.item.id]), batch = batch, batchTitle = p.name, albumGuess = albumOf[t.item.id] == null,
                 )
             })
             queued += plan.take.size

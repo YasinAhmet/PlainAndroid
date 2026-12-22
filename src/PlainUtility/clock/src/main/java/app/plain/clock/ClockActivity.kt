@@ -68,6 +68,8 @@ class ClockActivity : Activity() {
     private lateinit var laps: LinearLayout
     private lateinit var lapScroll: ScrollView
     private lateinit var warn: TextView
+    /** In Alarm mode: what tapping the warning fixes (null = the notification settings). */
+    private var warnFix: (() -> Unit)? = null
     private lateinit var left: TextView
     private lateinit var right: TextView
     private lateinit var go: GoButton
@@ -163,7 +165,7 @@ class ClockActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(dp(20), dp(4), dp(20), dp(8))
             // all notifications off: the app's page; only this mode's channel off: that channel's page
-            setOnClickListener { openNotificationSettings(if (Engine.canNotify(this@ClockActivity)) modeChannel() else null) }
+            setOnClickListener { val f = warnFix; if (f != null) f() else openNotificationSettings(if (Engine.canNotify(this@ClockActivity)) modeChannel() else null) }
         }
         root.addView(warn, LinearLayout.LayoutParams(-1, -2))
 
@@ -276,6 +278,8 @@ class ClockActivity : Activity() {
         /** An alarm's notification, or its entry in the status bar: open the Alarm mode. */
         const val ACTION_ALARMS = "app.plain.clock.ALARMS"
         private val MODES = listOf(Engine.POMO, Engine.TIMER, Engine.WATCH, Engine.ALARM)
+        private const val RC_AUDIO = 2
+        private const val RC_SOUND_FILE = 3
     }
 
     // ------------------------------------------------------------------ drawing
@@ -293,7 +297,7 @@ class ClockActivity : Activity() {
     }
 
     /** The channel that rings at the end in this mode. */
-    private fun modeChannel() = when (mode) { Engine.TIMER -> Engine.CH_TIMER; Engine.ALARM -> Engine.CH_ALARM; else -> Engine.CH_POMO }
+    private fun modeChannel() = when (mode) { Engine.TIMER -> Engine.CH_TIMER; Engine.ALARM -> Engine.CH_RING; else -> Engine.CH_POMO }
 
     private fun setMode(m: String) {
         if (m == mode && ::big.isInitialized) { draw(); return }
@@ -422,7 +426,16 @@ class ClockActivity : Activity() {
         go.contentDescription = if (running) tr("Pause", "Duraklat") else tr("Start", "Başlat")
         // (before Android 13+ has asked, the first Start asks: no warning yet)
         val asked = Build.VERSION.SDK_INT < 33 || Engine.prefs(this).getBoolean("asked_notify", false)
-        warn.visibility = if (Engine.canNotify(this, modeChannel()) || mode == Engine.WATCH || !asked) View.GONE else View.VISIBLE
+        warnFix = null
+        if (mode == Engine.ALARM) {
+            val p = alarmProblem()
+            warn.visibility = if (p == null) View.GONE else View.VISIBLE
+            if (p != null) { if (warn.text != p.first) warn.text = p.first; warnFix = p.second }
+        } else {
+            val t = tr("Notifications are off, so timers can't ring. Tap to turn them on.", "Bildirimler kapalı, bu yüzden sayaçlar çalamaz. Açmak için dokunun.")
+            if (warn.text != t) warn.text = t
+            warn.visibility = if (Engine.canNotify(this, modeChannel()) || mode == Engine.WATCH || !asked) View.GONE else View.VISIBLE
+        }
         val keep = running && Engine.prefs(this).getBoolean("keep_on", false)
         if (keep) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
@@ -466,7 +479,7 @@ class ClockActivity : Activity() {
     private fun onGo() {
         when (mode) {
             Engine.POMO -> if (Engine.pomoCd(this).running) Engine.pomoPause(this) else { askNotify(); Engine.pomoStart(this) }
-            Engine.ALARM -> if (Alarms.ringing(this) != 0L) Alarms.stop(this) else newAlarm()
+            Engine.ALARM -> if (Alarms.ringing(this) != 0L) RingActivity.open(this) else newAlarm()
             Engine.TIMER -> {
                 val tc = Engine.timerCd(this)
                 when {
@@ -520,6 +533,12 @@ class ClockActivity : Activity() {
     }
 
     override fun onRequestPermissionsResult(rc: Int, p: Array<out String>, r: IntArray) {
+        if (rc == RC_AUDIO) {
+            val id = soundFor
+            if (id == 0L || r.isEmpty()) return
+            if (r[0] == PackageManager.PERMISSION_GRANTED) soundSheet(id) else pickSoundFile(id)
+            return
+        }
         if (r.isNotEmpty()) Engine.prefs(this).edit().putBoolean("asked_notify", true).apply()   // answered (not interrupted)
         Engine.refreshNotifications(this)
         draw()
@@ -592,7 +611,7 @@ class ClockActivity : Activity() {
         if (ringing != 0L) {
             alarmBar.addView(pill(tr("Snooze ${Alarms.snoozeMinutes(this)} min", "${Alarms.snoozeMinutes(this)} dk ertele")) { Alarms.snooze(this) },
                 LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(10) })
-            alarmBar.addView(pill(tr("Stop alarm", "Alarmı kapat"), C.ACCENT, C.ACCENT) { Alarms.stop(this) }, LinearLayout.LayoutParams(0, dp(44), 1f))
+            alarmBar.addView(pill(tr("Turn off…", "Kapat…"), C.ACCENT, C.ACCENT) { RingActivity.open(this) }, LinearLayout.LayoutParams(0, dp(44), 1f))
         } else {
             if (snoozed) alarmBar.addView(pill(tr("Cancel snooze", "Ertelemeyi iptal et")) { Alarms.cancelSnooze(this) },
                 LinearLayout.LayoutParams(-2, dp(44)).apply { marginEnd = dp(10) })
@@ -642,10 +661,124 @@ class ClockActivity : Activity() {
             }
             .item(Ic.SYNC, tr("Repeat", "Yinele"), value = AlarmMath.daysLabel(a.days), more = true) { repeatSheet(id) }
             .item(Ic.EDIT, tr("Label", "Etiket"), value = a.label.trim().ifEmpty { tr("None", "Yok") }, more = true) { askLabel(id) }
+            .item(Ic.PLAY, tr("Sound", "Ses"), value = soundName(a.sound), more = true) { soundSheet(id) }
+            .item(Ic.LOCK, tr("Turn off by", "Kapatma"), value = AlarmMath.stopLabel(a.stopBy), more = true) {
+                Sheet.choose(this, tr("Turn off by", "Kapatma"), AlarmMath.STOPS.map { AlarmMath.stopLabel(it) }, AlarmMath.STOPS.indexOf(a.stopBy), C.ACCENT,
+                    tr("Snooze is always one tap", "Erteleme her zaman tek dokunuş")) { i ->
+                    Alarms.get(this, id)?.let { Alarms.edit(this, it.copy(stopBy = AlarmMath.STOPS[i])) }
+                }
+            }
             .toggle(Ic.BELL, tr("On", "Açık"), a.on) { setAlarmOn(id, it) }
+            .item(Ic.PLAY_NEXT, tr("Try it", "Dene"), sub = tr("Rings now: hear the sound, try turning it off", "Şimdi çalar: sesi dinleyin, kapatmayı deneyin")) {
+                if (Alarms.ringing(this) != 0L) RingActivity.open(this) else { askNotify(); Alarms.test(this, id); RingActivity.open(this) }
+            }
             .section(null)
             .item(Ic.DELETE, tr("Delete", "Sil"), danger = true) { Alarms.delete(this, id) }
             .show()
+    }
+
+    // ------------------------------------------------------------------ alarm sound
+
+    /** The alarm whose sound is being picked (a permission prompt or the file picker in between). */
+    private var soundFor = 0L
+
+    private fun audioPermission() = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+
+    /** A song's title, a file's name; "" when it can't be read any more (then the phone's alarm sound plays). */
+    private fun soundTitle(uri: String): String = try {
+        val u = android.net.Uri.parse(uri)
+        val col = if (u.authority == android.provider.MediaStore.AUTHORITY) android.provider.MediaStore.Audio.Media.TITLE else android.provider.OpenableColumns.DISPLAY_NAME
+        contentResolver.query(u, arrayOf(col), null, null, null)?.use { if (it.moveToFirst()) it.getString(0).orEmpty() else "" } ?: ""
+    } catch (_: Exception) { "" }
+
+    private fun soundName(uri: String): String {
+        if (uri.isBlank()) return tr("Phone's alarm sound", "Telefonun alarm sesi")
+        return soundTitle(uri).ifBlank { tr("Missing song", "Şarkı bulunamadı") }
+    }
+
+    private fun setSound(id: Long, uri: String) {
+        Alarms.get(this, id)?.let { Alarms.edit(this, it.copy(sound = uri)) }
+    }
+
+    /** The phone's alarm sound, or a song on the phone (asks to read music the first time), or any audio file. */
+    private fun soundSheet(id: Long) {
+        val a = Alarms.get(this, id) ?: return
+        soundFor = id
+        if (checkSelfPermission(audioPermission()) != PackageManager.PERMISSION_GRANTED) {
+            Sheet(this, C.ACCENT).header(tr("Alarm sound", "Alarm sesi"), AlarmMath.hhmm(a.min))
+                .choice(tr("Phone's alarm sound", "Telefonun alarm sesi"), a.sound.isBlank()) { setSound(id, "") }
+                .item(Ic.ALBUM, tr("A song on the phone…", "Telefondaki bir şarkı…"), sub = tr("Asks to see your music", "Müziğinizi görmek için izin ister"), more = true) {
+                    requestPermissions(arrayOf(audioPermission()), RC_AUDIO)
+                }
+                .item(Ic.FOLDER, tr("Choose a file…", "Dosya seç…"), more = true) { pickSoundFile(id) }
+                .show()
+            return
+        }
+        class Song(val uri: String, val title: String, val artist: String)
+        val songs = ArrayList<Song>()
+        try {
+            val base = android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+            contentResolver.query(base, arrayOf(android.provider.MediaStore.Audio.Media._ID, android.provider.MediaStore.Audio.Media.TITLE, android.provider.MediaStore.Audio.Media.ARTIST),
+                android.provider.MediaStore.Audio.Media.DURATION + " >= 5000", null, android.provider.MediaStore.Audio.Media.TITLE + " COLLATE NOCASE")?.use { cur ->
+                while (cur.moveToNext() && songs.size < 2000) {
+                    val artist = cur.getString(2).orEmpty().takeUnless { it == "<unknown>" }.orEmpty()
+                    songs += Song(android.content.ContentUris.withAppendedId(base, cur.getLong(0)).toString(), cur.getString(1).orEmpty(), artist)
+                }
+            }
+        } catch (_: Exception) {}
+        val s = Sheet(this, C.ACCENT).header(tr("Alarm sound", "Alarm sesi"), AlarmMath.hhmm(a.min) + " · " + soundName(a.sound))
+            .choice(tr("Phone's alarm sound", "Telefonun alarm sesi"), a.sound.isBlank()) { setSound(id, "") }
+            .item(Ic.FOLDER, tr("Choose a file…", "Dosya seç…"), more = true) { pickSoundFile(id) }
+        // (a file picked earlier, not in the list: still shown, checked)
+        if (a.sound.isNotBlank() && songs.none { it.uri == a.sound }) s.choice(soundName(a.sound), true) {}
+        s.section(if (songs.isEmpty()) tr("No songs on the phone", "Telefonda şarkı yok") else tr("Songs · ${songs.size}", "Şarkılar · ${songs.size}"))
+        for (g in songs) s.choice(g.title, g.uri == a.sound, sub = g.artist.ifBlank { null }) { setSound(id, g.uri) }
+        s.show()
+    }
+
+    /** Android's file picker (no permission needed): any audio file, kept readable after a restart. */
+    private fun pickSoundFile(id: Long) {
+        soundFor = id
+        try {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("audio/*"), RC_SOUND_FILE)
+        } catch (_: Exception) {
+            toast(tr("This phone has no file picker", "Bu telefonda dosya seçici yok"))
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(rc: Int, res: Int, data: Intent?) {
+        super.onActivityResult(rc, res, data)
+        if (rc != RC_SOUND_FILE || res != RESULT_OK) return
+        val u = data?.data ?: return
+        try { contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+        if (soundFor != 0L) setSound(soundFor, u.toString())
+    }
+
+    /** Something that would keep alarms from ringing well, and what tapping the warning does; null = all fine. */
+    private fun alarmProblem(): Pair<String, () -> Unit>? {
+        if (Alarms.all(this).none { it.on }) return null
+        val nm = getSystemService(android.app.NotificationManager::class.java)
+        if (!Engine.canNotify(this, Engine.CH_RING)) return Pair(
+            tr("Notifications are off, so a ringing alarm can't open its screen. Tap to turn them on.",
+                "Bildirimler kapalı, çalan alarm ekranını açamaz. Açmak için dokunun."),
+            { openNotificationSettings(if (Engine.canNotify(this)) Engine.CH_RING else null) })
+        if (Build.VERSION.SDK_INT >= 34 && nm?.canUseFullScreenIntent() == false) return Pair(
+            tr("Alarms can't open full screen. Tap to allow it.", "Alarmlar tam ekran açılamıyor. İzin vermek için dokunun."),
+            { try { startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, android.net.Uri.parse("package:$packageName"))) } catch (_: Exception) {} })
+        val pm = getSystemService(android.os.PowerManager::class.java)
+        if (pm?.isIgnoringBatteryOptimizations(packageName) == false) return Pair(
+            tr("Battery saving may hold alarms back. Tap to let them ring.", "Pil tasarrufu alarmları geciktirebilir. Çalabilmeleri için dokunun."),
+            {
+                @Suppress("BatteryLife")
+                val i = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:$packageName"))
+                try { startActivity(i) } catch (_: Exception) { try { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (_: Exception) {} }
+            })
+        val am = getSystemService(android.media.AudioManager::class.java)
+        if (am != null && am.getStreamVolume(android.media.AudioManager.STREAM_ALARM) == 0) return Pair(
+            tr("Alarm volume is 0. Tap to turn it up.", "Alarm sesi 0. Açmak için dokunun."),
+            { try { startActivity(Intent(Settings.ACTION_SOUND_SETTINGS)) } catch (_: Exception) {} })
+        return null
     }
 
     private fun repeatSheet(id: Long) {
@@ -735,9 +868,14 @@ class ClockActivity : Activity() {
         s.toggle(Ic.PLAY_NEXT, tr("Start the next phase by itself", "Sonraki aşama kendiliğinden başlasın"), cfg.auto,
             sub = tr("Off: a chime, then you tap Start", "Kapalı: bir uyarı, sonra Başlat'a siz dokunursunuz")) { on -> upd { it.copy(auto = on) } }
             .section(tr("Alarm", "Alarm"))
-            .item(Ic.BELL, tr("Alarm sound", "Alarm sesi"), sub = tr("Android's sound settings for alarms", "Alarmlar için Android ses ayarları"), more = true) {
-                openNotificationSettings(Engine.CH_ALARM)
+        val ringOpts = listOf(0, 5, 10, 15, 30, 60)
+        val ringFmt = { m: Int -> if (m == 0) tr("Until turned off", "Kapatılana dek") else tr("$m min", "$m dk") }
+        s.item(Ic.HISTORY, tr("Ring for", "Çalma süresi"), sub = tr("With nobody there to turn it off", "Kapatan olmazsa"), value = ringFmt(Alarms.ringMinutes(this)),
+            more = true, reset = Sheet.Reset(ringFmt(0)) { Engine.prefs(this).edit().putInt("alarm_ring_min", 0).apply() }) {
+            Sheet.choose(this, tr("Ring for", "Çalma süresi"), ringOpts.map(ringFmt), ringOpts.indexOf(Alarms.ringMinutes(this)), C.ACCENT) { i ->
+                Engine.prefs(this).edit().putInt("alarm_ring_min", ringOpts[i]).apply()
             }
+        }
         minutesRow(s, tr("Snooze length", "Erteleme süresi"), tr("How long Snooze waits", "Ertele ne kadar bekler"), Alarms.snoozeMinutes(this), 10,
             listOf(5, 10, 15, 20, 30)) { m -> Engine.prefs(this).edit().putInt("alarm_snooze_min", m).apply() }
         s.section(tr("Sound and screen", "Ses ve ekran"))

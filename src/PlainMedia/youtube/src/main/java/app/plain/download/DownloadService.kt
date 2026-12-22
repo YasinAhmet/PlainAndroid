@@ -363,6 +363,10 @@ class DownloadService : Service() {
                 // YouTube Music track: its album becomes the folder below the channel
                 album = Albums.pick(WebApi.remixAlbum(this, Calls(), 0, j.videoId), true, null)
                 if (album != null) Store.update(id) { it.album = album }
+            } else if (j.kind == Kind.AUDIO && (j.albumGuess || album == null)) {
+                // 3.24: a playlist's name (or nothing) is only a guess: YouTube Music's album for the song wins
+                val real = try { AlbumLookup.find(this, Calls(), 0, j.videoId, j.title.ifBlank { t.info.title }, channel) } catch (e: Cancelled) { throw e } catch (_: Exception) { null }
+                if (real != null) { album = real; Store.update(id) { it.album = real; it.albumGuess = false } }
             }
             val rel = Naming.relativePath(j.kind, channel, album)
             // saved meanwhile (a cache completed while this downloaded), or before 3.3 with only the mark: keep that one
@@ -482,8 +486,9 @@ class DownloadService : Service() {
     private fun runArtJob(id: Long, job: Job) {
         val uri = android.net.Uri.parse(job.uri ?: throw IOException(tr("No file", "Dosya yok")))
         val started = System.currentTimeMillis()
-        val jpeg = Art.fetch(this, job.videoId, null, Store.artQuality.takeIf { it != ArtQuality.NONE } ?: ArtQuality.LOW, 20_000)
-            ?: throw IOException(tr("Couldn't get the cover art", "Kapak resmi alınamadı"))
+        val jpeg = if (job.retag) null // only the album changes: the cover in the file stays
+            else Art.fetch(this, job.videoId, null, Store.artQuality.takeIf { it != ArtQuality.NONE } ?: ArtQuality.LOW, 20_000)
+                ?: throw IOException(tr("Couldn't get the cover art", "Kapak resmi alınamadı"))
         Store.update(id, persist = false) { it.phase = Phase.COPY; it.savePct = 50 }
         notifyProgress(id, force = true)
         try {
@@ -492,7 +497,19 @@ class DownloadService : Service() {
             throw IOException(tr("Skipped: the file isn't Plain Youtube's (e.g. after a reinstall)", "Atlandı: dosya Plain Youtube'a ait değil (ör. yeniden yüklemeden sonra)"))
         }
         Store.update(id) { it.state = State.DONE; it.finished = System.currentTimeMillis(); it.saveMs = it.finished - started; it.savedConverted = false; it.phase = Phase.DOWNLOAD }
+        if (job.retag) {
+            // the song's own download row and the Music tab (MediaStore's ALBUM) follow the new tag
+            Store.snapshot().filter { it.uri == job.uri && !it.art && it.id != id }.forEach { o -> Store.update(o.id) { it.album = job.album; it.albumGuess = false } }
+            rescan(uri)
+        }
     }
+
+    private fun rescan(uri: android.net.Uri) = try {
+        contentResolver.query(uri, arrayOf(android.provider.MediaStore.MediaColumns.DATA), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0)?.let { android.media.MediaScannerConnection.scanFile(this, arrayOf(it), null, null) }
+        }
+        Unit
+    } catch (_: Exception) {}
 
     private fun deleteParts(id: Long) = Store.deleteParts(id)
 

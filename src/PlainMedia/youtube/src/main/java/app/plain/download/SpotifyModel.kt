@@ -51,6 +51,8 @@ data class SpMatch(
     val durationSec: Long = 0,
     val score: Double = 0.0,
     val rejected: List<String> = emptyList(),
+    /** The YouTube Music album of the match ("" = none or not known: matched before 3.24, or a video). */
+    val album: String = "",
 )
 
 /**
@@ -77,6 +79,13 @@ data class SpData(
         Item(IKind.VIDEO, v, t.title, channel = t.artist, durationSec = m.durationSec, thumbId = v)
     }
 
+    /**
+     * The album a converted song is saved under: Spotify's own (read from the playlist page), else the YouTube Music
+     * album of the match, else none. Never the playlist's name: the playlist is its own Music-tab playlist (3.24).
+     */
+    fun albumOf(trackId: String): String? =
+        tracks[trackId]?.album?.takeIf { it.isNotBlank() } ?: matches[trackId]?.album?.takeIf { it.isNotBlank() }
+
     /** The Spotify track behind a converted row (for "Not this one"). */
     fun trackFor(p: SpPlaylist, videoId: String): String? = p.trackIds.firstOrNull { matches[it]?.videoId == videoId }
 
@@ -97,7 +106,7 @@ data class SpData(
             matches.forEach { (k, m) ->
                 put(k, JSONObject().apply {
                     m.videoId?.let { put("v", it) }
-                    if (m.videoId != null) { put("t", m.ytTitle); put("a", m.ytArtist); put("d", m.durationSec); put("s", m.score) }
+                    if (m.videoId != null) { put("t", m.ytTitle); put("a", m.ytArtist); put("d", m.durationSec); put("s", m.score); if (m.album.isNotEmpty()) put("al", m.album) }
                     if (m.rejected.isNotEmpty()) put("x", JSONArray(m.rejected))
                 })
             }
@@ -125,7 +134,7 @@ data class SpData(
             mo.keys().forEach { k ->
                 val m = mo.optJSONObject(k) ?: return@forEach
                 matches[k] = SpMatch(m.optString("v").ifEmpty { null }, m.optString("t"), m.optString("a"), m.optLong("d"),
-                    m.optDouble("s", 0.0), strings(m.optJSONArray("x")))
+                    m.optDouble("s", 0.0), strings(m.optJSONArray("x")), m.optString("al"))
             }
             SpData(o.optString("user"), o.optLong("synced"), playlists, tracks, matches, o.optString("profile"))
         } catch (_: Exception) { SpData() }
@@ -217,7 +226,7 @@ object SpotifyPublic {
             val id = t.optString("id").ifEmpty { return@mapNotNull null }
             if (!seen.add(id)) return@mapNotNull null
             val aa = t.optJSONArray("a") ?: JSONArray()
-            SpTrack(id, t.optString("t"), (0 until aa.length()).map { aa.optString(it) }.filter { it.isNotBlank() }, "",
+            SpTrack(id, t.optString("t"), (0 until aa.length()).map { aa.optString(it) }.filter { it.isNotBlank() }, t.optString("al"),
                 Browse.parseDuration(t.optString("d")) * 1000)
         }
         return Page(o.optString("name"), o.optString("owner"), o.optInt("total", tracks.size), tracks)
@@ -333,5 +342,5 @@ object SpMatcher {
             .maxByOrNull { it.second }
 
     fun match(c: YtSong, score: Double, rejected: List<String> = emptyList()) =
-        SpMatch(c.videoId, c.title, c.artists.joinToString(", "), c.durationSec, score, rejected)
+        SpMatch(c.videoId, c.title, c.artists.joinToString(", "), c.durationSec, score, rejected, c.album)
 }

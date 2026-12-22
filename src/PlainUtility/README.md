@@ -20,5 +20,13 @@ Battery: nothing runs in the background. A running pomodoro/timer or a timed not
 (`USE_EXACT_ALARM`) at its end; the running notification's countdown is Android's chronometer. Screens tick only while
 visible. Alarms are set again after a restart or update (`ClockBoot`, `NotesBoot`).
 
+Alarm mode (1.6): a ringing alarm is `AlarmService`, a foreground service that runs only while it rings. It plays the
+alarm's sound looped on the alarm stream: a song on the phone (MediaStore, or any file through the picker), falling back
+to the phone's alarm sound, then its ringtone, then a generated beep. The vibration loops too. `RingActivity` opens full
+screen over the lock screen. It can only be turned off with the alarm's gesture: trace dots 1-2-3-4 (random places, the
+default), hold for 3 s, or slide all the way. Back and the volume keys do nothing there; Snooze is one tap. It rings
+until turned off ("Ring for" in settings can limit that). A warning line under the alarms points at whatever could block
+them (notifications, full-screen permission, battery saving, alarm volume 0).
+
 Build: `.\gradlew.bat testDebugUnitTest assembleRelease` (APK in `app/build/outputs/apk/release`, copied to
 `PlainUtility.apk`). Not in `PlainAndroid/catalog.json` yet, so not published.

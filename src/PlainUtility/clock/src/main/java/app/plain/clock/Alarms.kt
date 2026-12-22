@@ -1,7 +1,6 @@
 package app.plain.clock
 
 import android.app.AlarmManager
-import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -11,8 +10,8 @@ import app.plain.lang.tr
 
 /**
  * The alarms (prefs "clock", key "alarms") and their ringing. Nothing runs in the background: the soonest alarm is one
- * Android alarm-clock entry (so the status bar shows it and Doze can't delay it); when it goes off the alarm rings as
- * an insistent notification on its own channel (the phone's alarm sound, until Stop, Snooze or ten minutes).
+ * Android alarm-clock entry (so the status bar shows it and Doze can't delay it); when it goes off [AlarmService] rings
+ * it (its sound looped on the alarm stream, full screen [RingActivity]) until it is turned off with its gesture or snoozed.
  */
 object Alarms {
     const val WHICH = "alarm"
@@ -41,6 +40,12 @@ object Alarms {
         if (ringing(c) == id) stop(c)
         if (snoozeId(c) == id) clearSnooze(c)
         schedule(c)
+        Engine.listener?.invoke()
+    }
+
+    /** How it rings (sound, turning off): the alarm's times are untouched. */
+    fun edit(c: Context, a: Alarm) {
+        save(c, all(c).map { if (it.id == a.id) a.copy(since = it.since, on = it.on, min = it.min, days = it.days) else it })
         Engine.listener?.invoke()
     }
 
@@ -74,24 +79,43 @@ object Alarms {
     fun ringing(c: Context): Long {
         val id = Engine.prefs(c).getLong("alarm_ringing", 0)
         if (id == 0L) return 0
-        // (its notification went by itself: timed out, or the phone restarted)
-        val live = try { nm(c)?.activeNotifications?.any { it.id == Engine.N_ALARM } != false } catch (_: Exception) { true }
-        if (!live) { Engine.prefs(c).edit().remove("alarm_ringing").apply(); return 0 }
+        // (its service is gone: the process was ended, or the phone restarted)
+        if (!AlarmService.live) { Engine.prefs(c).edit().remove("alarm_ringing").remove("alarm_test").apply(); return 0 }
         return id
     }
 
-    fun stop(c: Context) {
-        val was = Engine.prefs(c).getLong("alarm_ringing", 0)
+    /** The ringing one is only a try ("Try it" in the alarm's menu): snooze just stops it. */
+    fun testing(c: Context) = Engine.prefs(c).getBoolean("alarm_test", false)
+
+    /** Turns the ringing alarm off. [timedOut]: it rang for "Ring for" minutes with nobody there (listed as missed). */
+    fun stop(c: Context, timedOut: Boolean = false) {
+        val p = Engine.prefs(c)
+        val was = p.getLong("alarm_ringing", 0)
+        AlarmService.stop(c)
         nm(c)?.cancel(Engine.N_ALARM)
         if (was == 0L) return
-        Engine.prefs(c).edit().remove("alarm_ringing").apply()
+        p.edit().remove("alarm_ringing").remove("alarm_test").apply()
+        if (timedOut) get(c, was)?.let { a ->
+            Engine.notifyLate(c, Engine.N_ALARM_MISSED, tr("Alarm rang with nobody to stop it", "Alarm çaldı, kapatan olmadı"),
+                AlarmMath.hhmm(a.min) + if (a.label.isBlank()) "" else " " + a.label)
+        }
+        RingActivity.close()
         Engine.listener?.invoke()
     }
+
+    /** Rings [id] now, to hear its sound and try its gesture. */
+    fun test(c: Context, id: Long) {
+        if (get(c, id) == null) return
+        AlarmService.start(c, id, test = true)
+    }
+
+    /** How long an alarm rings with nobody there, in minutes; 0 = until it is turned off. */
+    fun ringMinutes(c: Context) = Engine.prefs(c).getInt("alarm_ring_min", 0).coerceIn(0, 120)
 
     /** The ringing alarm again in [snoozeMinutes]. */
     fun snooze(c: Context) {
         val id = ringing(c)
-        if (id == 0L) { stop(c); return }
+        if (id == 0L || testing(c)) { stop(c); return }
         Engine.prefs(c).edit().putLong("alarm_snooze_at", System.currentTimeMillis() + snoozeMinutes(c) * 60_000L).putLong("alarm_snooze_id", id).apply()
         stop(c)
         schedule(c)
@@ -157,35 +181,14 @@ object Alarms {
         Engine.listener?.invoke()
     }
 
-    // ------------------------------------------------------------------ notification
+    // ------------------------------------------------------------------ ringing
 
     private fun nm(c: Context) = c.getSystemService(NotificationManager::class.java)
-
-    private fun actionPi(c: Context, action: String, code: Int) = PendingIntent.getBroadcast(c, code,
-        Intent(c, ClockReceiver::class.java).setAction(action).putExtra(ClockReceiver.WHICH, WHICH),
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
     private fun ring(c: Context, a: Alarm) {
         PlainLang.init(c)
         Engine.channels(c)
-        Engine.prefs(c).edit().putLong("alarm_ringing", a.id).apply()
-        val snooze = snoozeMinutes(c)
-        val n = Notification.Builder(c, Engine.CH_ALARM)
-            .setSmallIcon(R.drawable.clk_ic_timer)
-            .setColor(C.ACCENT)
-            .setContentTitle(tr("Alarm · ", "Alarm · ") + AlarmMath.hhmm(a.min))
-            .setContentText(a.label.ifBlank { AlarmMath.daysLabel(a.days) })
-            .setCategory(Notification.CATEGORY_ALARM)
-            .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .setContentIntent(openPi(c))
-            .setAutoCancel(false)
-            .setOngoing(true)
-            .setTimeoutAfter(10 * 60_000L)   // never rings for ever
-            .setDeleteIntent(actionPi(c, ClockReceiver.A_STOP, 20))
-            .addAction(Notification.Action.Builder(null, tr("Stop", "Durdur"), actionPi(c, ClockReceiver.A_STOP, 21)).build())
-            .addAction(Notification.Action.Builder(null, tr("Snooze $snooze min", "$snooze dk ertele"), actionPi(c, ClockReceiver.A_SNOOZE, 22)).build())
-            .build()
-        n.flags = n.flags or Notification.FLAG_INSISTENT   // the alarm sound repeats until Stop
-        try { nm(c)?.notify(Engine.N_ALARM, n) } catch (_: Exception) {}
+        Engine.prefs(c).edit().putLong("alarm_ringing", a.id).putBoolean("alarm_test", false).apply()
+        AlarmService.start(c, a.id)
     }
 }

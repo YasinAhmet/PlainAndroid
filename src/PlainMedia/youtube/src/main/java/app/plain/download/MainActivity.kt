@@ -563,6 +563,7 @@ class MainActivity : Activity() {
             .item(Ic.PHOTO, tr("Cover art in audio files", "Ses dosyalarında kapak"), value = Store.artQuality.label, more = true,
                 reset = Sheet.Reset(ArtQuality.LOW.label) { Store.artQuality = ArtQuality.LOW }) { artMenu() }
             .item(Ic.ADD, tr("Add missing cover art", "Eksik kapakları ekle"), sub = tr("For files saved without one", "Kapaksız kaydedilen dosyalar için")) { offerArt(force = true) }
+            .item(Ic.ALBUM, tr("Find real albums", "Gerçek albümleri bul"), sub = tr("For songs saved under a playlist's name", "Çalma listesi adıyla kaydedilen şarkılar için")) { findAlbums() }
             .section(tr("Storage", "Depolama"))
             .item(Ic.CACHE, tr("Cache limits", "Önbellek sınırları"), value = "${Store.videoCapGb} / ${Store.musicCapGb} GB", sub = tr("Video / music", "Video / müzik"), more = true) { cacheLimits() }
             .item(Ic.RESTORE, tr("Trash", "Çöp kutusu"), value = "$trashCount" + if (trashBytes > 0) " · " + Text.size(trashBytes) else "", more = true) { trashView() }
@@ -1246,6 +1247,68 @@ class MainActivity : Activity() {
         })
         DownloadService.start(this)
         toast(tr("Adding cover art to ${missing.size} song(s)", "${missing.size} şarkıya kapak resmi ekleniyor"))
+    }
+
+    /**
+     * ⋮ → Find real albums (3.24): every saved song is looked up ([AlbumLookup]); the ones whose album differs (a
+     * playlist's name, or none) can get the real one written into the file's album tag, as a batch in the downloads
+     * list. Files stay where they are; covers stay. The lookup runs only while the dialog is open (Stop ends it).
+     */
+    private fun findAlbums() {
+        if (!wifiOk()) return
+        val calls = Calls()
+        val g = calls.gen
+        val status = text(tr("Reading your songs…", "Şarkılarınız okunuyor…"), 14f, C.TEXT)
+        val dlg = android.app.AlertDialog.Builder(this).setTitle(tr("Find real albums", "Gerçek albümleri bul")).setView(status.apply { setPadding(dp(24), dp(12), dp(24), 0) })
+            .setNegativeButton(tr("Stop", "Durdur")) { _, _ -> calls.cancelAll() }.setCancelable(false).show()
+        Thread {
+            val songs = try { Art.scanSaved(this) } catch (_: Exception) { emptyList() }
+            val fix = ArrayList<Pair<Art.Missing, String>>()
+            var unknown = 0
+            try {
+                songs.forEachIndexed { i, m ->
+                    calls.check(g)
+                    main.post { status.text = tr("Looking up ${i + 1} of ${songs.size}…", "${i + 1} / ${songs.size} aranıyor…") }
+                    val real = AlbumLookup.find(this, calls, g, m.videoId, m.title, m.channel)
+                    when {
+                        real == null -> unknown++
+                        !real.equals(m.album.orEmpty(), ignoreCase = true) -> fix += m to real
+                    }
+                }
+            } catch (_: Cancelled) { main.post { if (!isDestroyed) dlg.dismiss() }; return@Thread
+            } catch (e: Exception) {
+                main.post { if (!isDestroyed) { dlg.dismiss(); message(tr("Find real albums", "Gerçek albümleri bul"), e.message ?: e.javaClass.simpleName) } }
+                return@Thread
+            }
+            main.post {
+                if (isDestroyed) return@post
+                dlg.dismiss()
+                val notFound = if (unknown > 0) tr("\n\n$unknown song(s) weren't found on YouTube Music and keep their album.",
+                    "\n\n$unknown şarkı YouTube Music'te bulunamadı, albümleri aynı kalır.") else ""
+                if (fix.isEmpty()) {
+                    message(tr("Find real albums", "Gerçek albümleri bul"), tr("Every song already has its album.", "Her şarkının albümü zaten doğru.") + notFound)
+                    return@post
+                }
+                val top = fix.groupingBy { it.second }.eachCount().entries.sortedByDescending { it.value }
+                val list = top.take(8).joinToString("\n") { "• ${it.key} (${it.value})" } + if (top.size > 8) tr("\n… and ${top.size - 8} more", "\n… ve ${top.size - 8} tane daha") else ""
+                android.app.AlertDialog.Builder(this).setTitle(tr("Find real albums", "Gerçek albümleri bul"))
+                    .setMessage(tr("${fix.size} song(s) get their real album (${top.size} album(s)):\n\n$list\n\nThe album is written into each file; files and covers stay as they are.",
+                        "${fix.size} şarkı gerçek albümünü alır (${top.size} albüm):\n\n$list\n\nAlbüm her dosyaya yazılır; dosyalar ve kapaklar olduğu gibi kalır.") + notFound)
+                    .setPositiveButton(tr("Fix now", "Şimdi düzelt")) { _, _ -> enqueueAlbums(fix) }
+                    .setNegativeButton(tr("Not now", "Şimdi değil"), null).show()
+            }
+        }.start()
+    }
+
+    private fun enqueueAlbums(fix: List<Pair<Art.Missing, String>>) {
+        val base = Store.newId()
+        Store.addAll(fix.mapIndexed { i, (m, album) ->
+            Job(id = base + i, videoId = m.videoId, title = m.title, channel = m.channel, durationSec = 0, kind = Kind.AUDIO,
+                audioFmt = AudioFmt.M4A, audioQ = AudioQ.HIGH, height = 0, codec = VCodec.AVC, uri = m.uri, fileName = m.fileName,
+                album = album, art = true, retag = true, batch = if (fix.size > 1) base else 0L, batchTitle = tr("Real albums", "Gerçek albümler"))
+        })
+        DownloadService.start(this)
+        toast(tr("Fixing the album of ${fix.size} song(s)", "${fix.size} şarkının albümü düzeltiliyor"))
     }
 
     private fun refreshTrashSummary() {

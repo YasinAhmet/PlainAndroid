@@ -35,7 +35,10 @@ object Engine {
     const val CH_RUN = "clock_running"
     const val CH_TIMER = "clock_timer_done"
     const val CH_POMO = "clock_pomodoro"
-    const val CH_ALARM = "clock_alarm"
+    /** 1.5's alarm channel (the sound was the notification's); deleted since 1.6. */
+    const val CH_ALARM_OLD = "clock_alarm"
+    /** A ringing alarm: silent (AlarmService plays the sound), full screen. */
+    const val CH_RING = "clock_ring"
 
     const val N_POMO = 1
     const val N_TIMER = 2
@@ -325,12 +328,12 @@ object Engine {
             vibrationPattern = longArrayOf(0, 500, 400, 500)
             setBypassDnd(true)
         })
-        nm.createNotificationChannel(NotificationChannel(CH_ALARM, tr("Alarm", "Alarm"), NotificationManager.IMPORTANCE_HIGH).apply {
-            setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
-                AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-            enableVibration(true)
-            vibrationPattern = longArrayOf(0, 600, 400, 600, 400, 600)
+        try { nm.deleteNotificationChannel(CH_ALARM_OLD) } catch (_: Exception) {}
+        nm.createNotificationChannel(NotificationChannel(CH_RING, tr("Ringing alarm", "Çalan alarm"), NotificationManager.IMPORTANCE_HIGH).apply {
+            setSound(null, null)
+            enableVibration(false)
             setBypassDnd(true)
+            setShowBadge(false)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         })
         nm.createNotificationChannel(NotificationChannel(CH_POMO, tr("Pomodoro", "Pomodoro"), NotificationManager.IMPORTANCE_HIGH).apply {

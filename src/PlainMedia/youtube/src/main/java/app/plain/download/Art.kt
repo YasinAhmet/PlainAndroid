@@ -129,6 +129,26 @@ object Art {
     /** Saved / public-cached audio files of ours without cover art (checked by reading each file's header). */
     class Missing(val uri: String, val videoId: String, val title: String, val channel: String, val album: String?, val fileName: String?)
 
+    /** Every saved / public-cached audio file of ours (for ⋮ → Find real albums), without reading the files. */
+    fun scanSaved(ctx: Context): List<Missing> {
+        val out = ArrayList<Missing>()
+        val seen = HashSet<String>()
+        for (j in Store.snapshot().filter { it.state == State.DONE && it.kind == Kind.AUDIO && it.uri != null && it.media == Media.OK && !it.art })
+            if (seen.add(j.uri!!)) out += Missing(j.uri!!, j.videoId, j.title, j.channel.ifBlank { channelOf(j.relPath) }, j.album, j.fileName)
+        for (m in Store.cache.list(CacheKind.MUSIC).filter { it.published }) {
+            val u = m.publicUri ?: continue
+            if (seen.add(u)) out += Missing(u, m.videoId, m.title, Naming.channel(m.channel), m.album, m.fileName)
+        }
+        return out
+    }
+
+    /** "Music/PlainDownload/[Cached/]<Channel>/…" → the channel folder (bulk jobs keep no channel of their own). */
+    fun channelOf(relPath: String?): String {
+        val r = relPath?.removePrefix(Naming.AUDIO_ROOT) ?: return ""
+        val parts = r.split('/').filter { it.isNotBlank() }
+        return (if (parts.firstOrNull() == Naming.CACHED) parts.getOrNull(1) else parts.firstOrNull()).orEmpty()
+    }
+
     fun scanMissing(ctx: Context): Pair<List<Missing>, Int> {
         val cr = ctx.contentResolver
         val out = ArrayList<Missing>()

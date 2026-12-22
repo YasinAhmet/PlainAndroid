@@ -47,13 +47,17 @@ data class Job(
     var media: Media = Media.OK,
     // "Add missing cover art": a job that tags an already saved file ([uri]) in place instead of downloading
     val art: Boolean = false,
+    // 3.24: an art job that only rewrites the album tag (⋮ → Find real albums); the cover stays
+    val retag: Boolean = false,
+    // 3.24: [album] is only the playlist's name (or none): a real YouTube Music album found when saving wins
+    var albumGuess: Boolean = false,
     // members-only video (2.0): blue MEMBERS badge in the downloads list
     var members: Boolean = false,
 ) {
     val active get() = state == State.QUEUED || state == State.RUNNING
 
     val what: String
-        get() = if (art) tr("Cover art", "Kapak resmi") else if (cache) (if (kind == Kind.AUDIO) tr("Cache · music", "Önbellek · müzik") else tr("Cache · video ${height}p", "Önbellek · video ${height}p"))
+        get() = if (retag) tr("Album", "Albüm") else if (art) tr("Cover art", "Kapak resmi") else if (cache) (if (kind == Kind.AUDIO) tr("Cache · music", "Önbellek · müzik") else tr("Cache · video ${height}p", "Önbellek · video ${height}p"))
         else if (kind == Kind.AUDIO) tr("Audio ${audioFmt.label}", "Ses ${audioFmt.label}") else "Video MP4 ${height}p" + if (codec == VCodec.AV1) " AV1" else ""
 }
 
@@ -76,6 +80,8 @@ object JobCodec {
             if (j.batch != 0L) { put("batch", j.batch); put("batchTitle", j.batchTitle) }
             if (j.media != Media.OK) put("media", j.media.name)
             if (j.art) put("art", true)
+            if (j.retag) put("retag", true)
+            if (j.albumGuess) put("ag", true)
             if (j.members) put("members", true)
         })
         return a.toString()
@@ -116,6 +122,8 @@ object JobCodec {
                     batchTitle = o.optString("batchTitle"),
                     media = enumOr(o.optString("media"), Media.OK),
                     art = o.optBoolean("art"),
+                    retag = o.optBoolean("retag"),
+                    albumGuess = o.optBoolean("ag"),
                 )
             } catch (_: Exception) {
             }

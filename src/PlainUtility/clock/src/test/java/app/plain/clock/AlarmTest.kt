@@ -14,6 +14,26 @@ class AlarmTest {
         val a = Alarm(5, 7 * 60 + 30, AlarmMath.WEEKDAYS, true, 99, "Work, early")
         assertEquals(listOf(a), Alarm.decodeAll(Alarm.encodeAll(listOf(a))))
         assertEquals(emptyList<Alarm>(), Alarm.decodeAll("rubbish\n\n1,2"))
+        val b = Alarm(6, 60, 0, false, 7, "a,b", AlarmMath.STOP_SLIDE, "content://media/external/audio/media/12?x=1,2")
+        assertEquals(listOf(a, b), Alarm.decodeAll(Alarm.encodeAll(listOf(a, b))))
+        assertEquals(emptyList<Alarm>(), Alarm.decodeAll("v2,1,2"))
+    }
+
+    @Test fun oldLinesStillRead() {
+        val a = Alarm.decode("5,450,62,1,99,Work, early")!!
+        assertEquals(Alarm(5, 450, AlarmMath.WEEKDAYS, true, 99, "Work, early"), a)
+        assertEquals(AlarmMath.STOP_TRACE, a.stopBy)
+        assertEquals("", a.sound)
+    }
+
+    @Test fun traceDotsAreApart() {
+        val r = java.util.Random(3)
+        repeat(200) {
+            val d = TraceMath.dots(r, 300f, 300f, 40f)
+            assertEquals(4, d.size)
+            for (i in d.indices) for (j in i + 1 until d.size) assertTrue(Math.hypot((d[i].first - d[j].first).toDouble(), (d[i].second - d[j].second).toDouble()) >= 80.0)
+            d.forEach { assertTrue(it.first in 40f..260f && it.second in 40f..260f) }
+        }
     }
 
     @Test fun onceRingsAtTheFirstTimeThenNever() {
