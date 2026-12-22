@@ -190,10 +190,13 @@ object SpotifyWeb {
     const id = (a.getAttribute('href').split('/album/')[1] || '').split(/[?#\/]/)[0]; const t = a.textContent.trim();
     if (!id || !t || rel.has(id)) continue;
     rel.set(id, Object.assign({id, t}, meta(a))); } };
-  let last = -1, idle = 0;
-  while (idle < 15) { grab(); if (rel.size === last) idle++; else { idle = 0; last = rel.size; }
-    const rows = document.querySelectorAll('[data-testid="tracklist-row"]');
-    const el = rows[rows.length - 1] || lastEl; if (el) el.scrollIntoView({block: 'start'}); await wait(300); }
+  // the list is only rendered near the view: step the page's scroll box down a screen at a time (scrollIntoView of
+  // the last row alone stopped short on the emulator); a slow phone loads the next releases late, so stop only after
+  // ~15 s with nothing new
+  const box = (() => { for (let p = links()[0]; p; p = p.parentElement) if (p.scrollHeight > p.clientHeight + 20 && getComputedStyle(p).overflowY !== 'visible') return p; return document.scrollingElement; })();
+  let last = -1, idleSince = Date.now();
+  while (Date.now() - idleSince < 15000) { grab(); if (rel.size !== last) { idleSince = Date.now(); last = rel.size; }
+    box.scrollTop = box.scrollTop + Math.max(200, box.clientHeight * 0.7); await wait(400); }
   grab();
   const name = ((document.querySelector('main a[href^="/artist/"]') || {}).textContent || '').trim();
   out({found: true, name, releases: [...rel.values()]});
