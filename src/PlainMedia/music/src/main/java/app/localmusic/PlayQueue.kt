@@ -27,6 +27,8 @@ class PlayQueue(private val rnd: Random = Random()) {
     fun current(): Long? = if (pos in order.indices) items[order[pos]] else null
     fun idAt(playPos: Int): Long = items[order[playPos]]
     fun playOrder(): List<Long> = order.map { items[it] }
+    /** This queue is exactly the list [ids] (in its natural order, shuffled or not) and one of them is current. */
+    fun isList(ids: List<Long>): Boolean = current()?.let { it in ids } == true && items == ids
 
     /** Replace the queue; [start] is an index into [ids]. With shuffle, [start] plays first and the rest is shuffled. */
     fun set(ids: List<Long>, start: Int, shuffle: Boolean) {

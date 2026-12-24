@@ -34,7 +34,8 @@ import kotlin.math.min
  *  - Top bar: ⌄ · Video | Audio (eye / headphones, videos only) · PiP · ✕ (stop).
  *  - The picture (or the art); double-tap its sides = ∓10 s, hold = 2× while held, tap = full screen (or its
  *    overlay), fling down = close; in full screen, slide up/down on the left = brightness, on the right = volume.
- *  - Title with status icons (shuffle, repeat, sleep timer, ★), the artist line, one row with a big time slider and a
+ *  - Title with shuffle and repeat buttons (always there: grey = off, accent = on; tap = switch) and the sleep timer's
+ *    icon while it runs (tap = its menu), ★, the artist line, one row with a big time slider and a
  *    small volume slider, and one row of buttons: Add to playlist · Share · ⏮ ▶ ⏭ · ⋮ · Full screen.
  *  - ⋮ is a sheet: queue, shuffle, repeat, speed, sleep timer, the song's own menu.
  */
@@ -98,8 +99,12 @@ class NowPlayingView(private val act: MainActivity) : FrameLayout(act) {
         setOnClickListener(onClick)
     }
 
-    private fun badge(res: Int, desc: String) = ImageView(act).apply {
-        setImageResource(res); imageTintList = ColorStateList.valueOf(C.ACCENT); contentDescription = desc; visibility = View.GONE
+    /** A small icon next to the title that is also its switch (18 dp drawn, 44 dp to touch). */
+    private fun badge(res: Int, desc: String, onClick: () -> Unit) = ImageView(act).apply {
+        setImageResource(res); imageTintList = ColorStateList.valueOf(C.ACCENT); contentDescription = desc
+        setPadding(act.dp(13), act.dp(13), act.dp(13), act.dp(13))
+        background = ripple(null)
+        setOnClickListener { onClick() }
     }
 
     init {
@@ -236,10 +241,10 @@ class NowPlayingView(private val act: MainActivity) : FrameLayout(act) {
         title.setOnClickListener { Player.current?.let { act.goToAlbum(it) } }
         title.setOnLongClickListener { Player.current?.let { act.toggleFavourite(it) }; true }
         titleRow.addView(title, lpL(0, WRAP, 1f))
-        shuffleIc = badge(R.drawable.mus_ic_shuffle, tr("Shuffle on", "Karıştırma açık"))
-        repeatIc = badge(R.drawable.mus_ic_repeat, tr("Repeat on", "Tekrar açık"))
-        sleepIc = badge(R.drawable.mus_ic_timer, tr("Sleep timer on", "Uyku zamanlayıcısı açık"))
-        for (b in listOf(shuffleIc, repeatIc, sleepIc)) titleRow.addView(b, lpL(act.dp(18), act.dp(18)).apply { marginStart = act.dp(8) })
+        shuffleIc = badge(R.drawable.mus_ic_shuffle, "") { Player.toggleShuffle() }
+        repeatIc = badge(R.drawable.mus_ic_repeat, "") { Player.cycleRepeat() } // off → all → this song
+        sleepIc = badge(R.drawable.mus_ic_timer, tr("Sleep timer on", "Uyku zamanlayıcısı açık")) { act.sleepMenu() }.apply { visibility = View.GONE }
+        for (b in listOf(sleepIc, shuffleIc, repeatIc)) titleRow.addView(b, lpL(act.dp(44), act.dp(44)))
         controls.addView(titleRow, lpL(MATCH, WRAP))
         artist.setPadding(0, act.dp(2), 0, act.dp(4))
         artist.setOnClickListener { Player.current?.let { act.goToArtist(it) } }
@@ -336,8 +341,12 @@ class NowPlayingView(private val act: MainActivity) : FrameLayout(act) {
         playBtn.setImageResource(if (Player.playing) R.drawable.mus_ic_pause else R.drawable.mus_ic_play)
         fsPlay.setImageResource(if (Player.playing) R.drawable.mus_ic_fs_pause else R.drawable.mus_ic_fs_play)
         if (fsBar.visibility == View.VISIBLE) kickFs() // paused: the overlay stays; playing again: hides in 3 s
-        shuffleIc.visibility = if (q.shuffle) View.VISIBLE else View.GONE
-        repeatIc.visibility = if (q.repeat != Repeat.OFF) View.VISIBLE else View.GONE
+        shuffleIc.tint(if (q.shuffle) C.ACCENT else C.LABEL)
+        shuffleIc.contentDescription = if (q.shuffle) tr("Shuffle on", "Karıştırma açık") else tr("Shuffle off", "Karıştırma kapalı")
+        repeatIc.tint(if (q.repeat != Repeat.OFF) C.ACCENT else C.LABEL)
+        repeatIc.contentDescription = when (q.repeat) {
+            Repeat.OFF -> tr("Repeat off", "Tekrar kapalı"); Repeat.ALL -> tr("Repeat all", "Tümünü tekrarla"); Repeat.ONE -> tr("Repeat this song", "Bu şarkıyı tekrarla")
+        }
         repeatIc.setImageResource(if (q.repeat == Repeat.ONE) R.drawable.mus_ic_repeat_one else R.drawable.mus_ic_repeat)
         title.text = s.title + if (Favourites.contains(Store.playlists, s)) "  ★" else ""
         updateSleep()

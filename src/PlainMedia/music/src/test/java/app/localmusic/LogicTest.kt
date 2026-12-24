@@ -388,6 +388,16 @@ class DedupeTest {
 }
 
 class QueueTest {
+    @Test fun knowsTheListItCameFrom() {
+        val q = PlayQueue()
+        assertFalse(q.isList(emptyList())); assertFalse(q.isList(listOf(1L)))
+        q.set(listOf(1L, 2L, 3L), 1, true)
+        assertTrue(q.isList(listOf(1L, 2L, 3L))) // shuffled or not, it is the same list
+        assertFalse(q.isList(listOf(1L, 2L))); assertFalse(q.isList(listOf(3L, 2L, 1L)))
+        q.addToEnd(listOf(4L))
+        assertFalse(q.isList(listOf(1L, 2L, 3L)))
+    }
+
     private val ids = (1L..10L).toList()
 
     @Test fun shuffleKeepsCurrentFirstAndIsAPermutation() {

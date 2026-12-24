@@ -295,6 +295,7 @@ object Player {
 
     fun setUiVisible(visible: Boolean) {
         uiVisible = visible
+        if (!visible) { if (nextPending) lateNext.run(); if (syncPending) lateSync.run() } // nothing waits in the background
         if (!visible) releaseIfIdle()
     }
 
@@ -504,7 +505,7 @@ object Player {
         speed = Speeds.valid(s)
         Store.prefs.edit().putFloat("speed", speed).apply()
         if (playing) mp?.let { applySpeed(it) } // a paused player gets it in play()
-        prepareNext(); changed()
+        prepareNextSoon(); changed()
     }
 
     private fun applySpeed(p: MediaPlayer) {
@@ -524,13 +525,24 @@ object Player {
         if (ids.isEmpty()) return
         errorRun = 0
         queue.set(ids, index, queue.shuffle)
+        source = ids
         prepareCurrent(startAt, play = true)
     }
+
+    /** The list last started with Play or Shuffle: still "that list" after songs were added to or taken from the queue. */
+    private var source: List<Long>? = null
+
+    /** The queue came from [ids] and one of them is the current song: that list's play button is then play / pause. */
+    fun isFrom(ids: List<Long>): Boolean = queue.isList(ids) || (source == ids && queue.current()?.let { it in ids } == true)
+
+    /** A list's own play button: starts the list, or pauses / resumes it when it is what's playing. */
+    fun toggleList(ids: List<Long>) = if (isFrom(ids)) toggle() else playList(ids, 0)
 
     fun shufflePlay(ids: List<Long>) {
         if (ids.isEmpty()) return
         errorRun = 0
         queue.setShuffled(ids)
+        source = ids
         prepareCurrent(0, play = true)
     }
 
@@ -544,12 +556,12 @@ object Player {
 
     fun toggleShuffle() {
         queue.setShuffle(!queue.shuffle)
-        prepareNext(); changed(saveQueue = true)
+        prepareNextSoon(); changed(saveQueue = true)
     }
 
     fun cycleRepeat() {
         queue.repeat = queue.repeat.next()
-        prepareNext(); changed(saveQueue = true)
+        prepareNextSoon(); changed(saveQueue = true)
     }
 
     fun playNext(songs: List<Song>) {
@@ -701,7 +713,7 @@ object Player {
             changed(saveQueue = true)
             return false
         }
-        prepareNext()
+        prepareNextSoon()
         savePosition(at)
         when {
             playNow -> { play(); saveQueue() }
@@ -711,8 +723,30 @@ object Player {
         return true
     }
 
+    // Opening the following song's file takes long enough to feel in a tap. While a screen of ours shows, the tap
+    // (loop, shuffle, next, play…) answers first and the following song is opened once the taps have settled.
+    private const val NEXT_DELAY = 250L
+    private var nextPending = false
+    private var retired: MediaPlayer? = null // no longer the next one, released with [lateNext]
+    private val lateNext: Runnable = Runnable { prepareNext() }
+
+    private fun prepareNextSoon() {
+        if (!uiVisible) { prepareNext(); return }
+        // The old "next" is unlinked at once: a song that ends in the meantime goes on by the queue as it is now.
+        val p = mp
+        if (nextMp != null && p != null) runCatching { p.setNextMediaPlayer(null) }
+        if (nextMp != null) { retired?.release(); retired = nextMp; nextMp = null }
+        nextPos = -1
+        if (p != null) runCatching { p.isLooping = false }
+        nextPending = true
+        main.removeCallbacks(lateNext); main.postDelayed(lateNext, NEXT_DELAY)
+    }
+
     /** Gapless: hand the following song to MediaPlayer.setNextMediaPlayer. */
     private fun prepareNext() {
+        nextPending = false
+        main.removeCallbacks(lateNext)
+        retired?.release(); retired = null
         // Unlink before releasing: a released player left as "next" of the current one was started at its end.
         if (nextMp != null) mp?.let { runCatching { it.setNextMediaPlayer(null) } }
         nextMp?.release(); nextMp = null; nextPos = -1
@@ -915,12 +949,24 @@ object Player {
 
     // --- session / notification --------------------------------------------------------------
 
-    private fun changed(saveQueue: Boolean = false) {
-        lastSong = current
-        if (saveQueue) saveQueue()
+    private var syncPending = false
+    private var queueDirty = false
+    private val lateSync: Runnable = Runnable {
+        syncPending = false
+        main.removeCallbacks(lateSync)
+        if (queueDirty) { queueDirty = false; saveQueue() }
         updateSession()
         PlaybackService.sync(app)
+    }
+
+    /** On screen the buttons change first; the saved queue, session and notification follow right after that frame. */
+    private fun changed(saveQueue: Boolean = false) {
+        lastSong = current
+        if (saveQueue) queueDirty = true
+        if (!uiVisible) { lateSync.run(); for (l in listeners.toList()) l(); return }
         for (l in listeners.toList()) l()
+        syncPending = true
+        main.removeCallbacks(lateSync); main.post(lateSync)
     }
 
     private fun updateSession() {

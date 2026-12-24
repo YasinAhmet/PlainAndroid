@@ -40,6 +40,11 @@ sealed class Row
 /** [link]: a part of [sub] that opens another page (an album's artist name → the artist page). */
 class HeaderRow(val title: String, val sub: String?, val actions: List<Pair<String, () -> Unit>>, val accent: Int = 0,
                 val link: Pair<String, () -> Unit>? = null) : Row()
+/** A list's play button ([HeaderRow.actions], [ShelfHeaderRow.onPlay]): drawn as pause, and pausing, while that list plays. */
+class PlayFn(val ids: List<Long>, private val started: () -> Unit = {}) : () -> Unit {
+    val playing get() = Player.playing && Player.isFrom(ids)
+    override fun invoke() { val fresh = !Player.isFrom(ids); Player.toggleList(ids); if (fresh) started() }
+}
 class SectionRow(val text: String) : Row()
 class GroupRow(val title: String, val sub: String, val artId: Long, val onClick: () -> Unit, val onLong: (() -> Unit)? = null, val round: Boolean = false, val artSongs: List<Song>? = null, val mosaic: Boolean = false) : Row()
 /** Up to three album cards side by side (compact album grid). */
@@ -704,7 +709,7 @@ class MainActivity : Activity() {
 
     private fun shelf(rows: MutableList<Row>, title: String, sub: String?, songs: List<Song>, cards: List<Card>, seeAll: (() -> Unit)?) {
         if (cards.isEmpty()) return // empty sections are hidden
-        rows += ShelfHeaderRow(title, sub, if (songs.isEmpty()) null else ({ Player.playList(songs.map { it.id }, 0) }), seeAll)
+        rows += ShelfHeaderRow(title, sub, if (songs.isEmpty()) null else PlayFn(songs.map { it.id }), seeAll)
         rows += ShelfRow(title, cards.take(SHELF_MAX))
     }
 
@@ -784,7 +789,7 @@ class MainActivity : Activity() {
             val songs = lib.songsBy(sortOf(Sorting.Kind.SONGS).id)
             listOf<Row>(HeaderRow(tr("Songs", "Şarkılar"), tr("${songs.size} songs", "${songs.size} şarkı") + " · ${Text.time(songs.sumOf { it.durationMs })}", listOf(
                 tr("Shuffle all", "Tümünü karıştır") to { Player.shufflePlay(songs.map { it.id }); openNowPlaying() },
-                tr("Play", "Oynat") to { Player.playList(songs.map { it.id }, 0) },
+                tr("Play", "Oynat") to PlayFn(songs.map { it.id }),
                 sortButton(Sorting.Kind.SONGS),
             ))) + songs.mapIndexed { i, s -> SongRow(s, songs, i) }
         }
@@ -809,10 +814,15 @@ class MainActivity : Activity() {
         }
         2 -> {
             val packed = lib.packedAlbums(sortOf(Sorting.Kind.ALBUMS).id)
-            listOf<Row>(HeaderRow(tr("Albums", "Albümler"), "${Text.count(packed.groups.size, "album")} · ${Text.count(lib.songs.size, "song")}" +
+            // albums by cover (opt-in) stand among the tagged ones, in the same order: under them nobody found them
+            val covers = if (AlbumSync.artOn()) AlbumSync.byArt else emptyList()
+            val albums = if (covers.isEmpty()) packed.groups else Sorting.groups(packed.groups + covers, sortOf(Sorting.Kind.ALBUMS).id)
+            listOf<Row>(HeaderRow(tr("Albums", "Albümler"), Text.count(albums.size, "album") +
+                (if (covers.isEmpty()) "" else tr(" (${covers.size} by cover)", " (${covers.size} kapağa göre)")) + " · ${Text.count(lib.songs.size, "song")}" +
+                (AlbumSync.progress?.takeIf { AlbumSync.artOn() }?.let { tr(" · matching covers ${it.first}/${it.second}…", " · kapaklar eşleşiyor ${it.first}/${it.second}…") } ?: "") +
                 (packed.packed?.let { tr("\nSingle tracks are packed into “${Packing.singlesTitle}”", "\nTek parçalar “${Packing.singlesTitle}” içinde toplanır") } ?: ""), listOf(
                 sortButton(Sorting.Kind.ALBUMS),
-            ))) + albumGrid(listOfNotNull(packed.packed) + packed.groups) + syncedAlbumRows()
+            ))) + albumGrid(listOfNotNull(packed.packed) + albums) + namedAlbumRows()
         }
         3 -> {
             val packed = lib.packedGenres
@@ -826,20 +836,13 @@ class MainActivity : Activity() {
             lib.folderTree.map { folderRow(it) }
     }
 
-    /** Synced albums under the tag albums (Music ⋮ → Library): same words in the title, same cover. */
-    private fun syncedAlbumRows(): List<Row> {
+    /** Albums by name (Music ⋮ → Library) under the grid: any two titles sharing words make one, so there can be very many. */
+    private fun namedAlbumRows(): List<Row> {
         val rows = ArrayList<Row>()
         val sort = sortOf(Sorting.Kind.ALBUMS).id
         if (AlbumSync.namesOn() && AlbumSync.byName.isNotEmpty()) {
             rows += SectionRow(tr("Same words in the title (${AlbumSync.byName.size})", "Adında aynı sözler (${AlbumSync.byName.size})"))
             rows += albumGrid(Sorting.groups(AlbumSync.byName, sort))
-        }
-        if (AlbumSync.artOn()) {
-            val p = AlbumSync.progress
-            if (p != null || AlbumSync.byArt.isNotEmpty())
-                rows += SectionRow(tr("Same cover (${AlbumSync.byArt.size})", "Aynı kapak (${AlbumSync.byArt.size})") +
-                    (p?.let { tr(" · matching covers ${it.first}/${it.second}…", " · kapaklar eşleşiyor ${it.first}/${it.second}…") } ?: ""))
-            rows += albumGrid(Sorting.groups(AlbumSync.byArt, sort))
         }
         return rows
     }
@@ -881,7 +884,7 @@ class MainActivity : Activity() {
         val on = videoOn()
         val rows = ArrayList<Row>()
         rows += HeaderRow(tr("Videos", "Videolar"), "${Text.count(v.size, "video")} · ${Text.count(lib.videoChannels.size, "channel")} · " + tr("newest first", "önce en yeniler"), listOf(
-            tr("Play all", "Tümünü oynat") to { Player.playList(v.map { it.id }, 0); if (on) openNowPlaying() },
+            tr("Play all", "Tümünü oynat") to PlayFn(v.map { it.id }) { if (on) openNowPlaying() },
             tr("Shuffle", "Karıştır") to { Player.shufflePlay(v.map { it.id }); if (on) openNowPlaying() },
             (if (on) tr("Picture: on", "Görüntü: açık") else tr("Picture: off", "Görüntü: kapalı")) to { Store.prefs.edit().putBoolean("video", !on).apply(); render() },
         ), accent = if (on) 2 else -1)
@@ -929,7 +932,7 @@ class MainActivity : Activity() {
     }
 
     private fun playButtons(songs: List<Song>): List<Pair<String, () -> Unit>> = listOf(
-        tr("Play", "Oynat") to { Player.playList(songs.map { it.id }, 0) },
+        tr("Play", "Oynat") to PlayFn(songs.map { it.id }),
         tr("Shuffle", "Karıştır") to { Player.shufflePlay(songs.map { it.id }) },
         tr("Add to queue", "Sıraya ekle") to { Player.addToQueue(songs); toast(tr("Added ${songs.size} to queue", "${songs.size} şarkı sıraya eklendi")) },
         tr("Add to playlist", "Çalma listesine ekle") to { addToPlaylist(songs) },
@@ -1045,7 +1048,7 @@ class MainActivity : Activity() {
             val albums = lib.albumsOf(fresh)
             val rows = ArrayList<Row>()
             rows += HeaderRow(fresh.title, fresh.stats, listOf(
-                tr("Play all", "Tümünü oynat") to { Player.playList(fresh.songs.map { it.id }, 0) },
+                tr("Play all", "Tümünü oynat") to PlayFn(fresh.songs.map { it.id }),
                 tr("Shuffle all", "Tümünü karıştır") to { Player.shufflePlay(fresh.songs.map { it.id }) },
                 tr("Add to queue", "Sıraya ekle") to { Player.addToQueue(fresh.songs); toast(tr("Added ${fresh.songs.size} to queue", "${fresh.songs.size} şarkı sıraya eklendi")) },
                 tr("Add to playlist", "Çalma listesine ekle") to { addToPlaylist(fresh.songs) },
@@ -1701,7 +1704,10 @@ class MainActivity : Activity() {
         t.addView(text(r.title, 18f, C.TEXT, bold = true))
         r.sub?.let { t.addView(text(it, 12f, C.DIM)) }
         addView(t, lpL(0, WRAP, 1f))
-        r.onPlay?.let { fn -> addView(icon(R.drawable.mus_ic_play, 40, 10, C.TEXT, tr("Play all", "Tümünü oynat")) { fn() }) }
+        r.onPlay?.let { fn ->
+            val on = (fn as? PlayFn)?.playing == true
+            addView(icon(if (on) R.drawable.mus_ic_pause else R.drawable.mus_ic_play, 40, 10, if (on) C.ACCENT else C.TEXT, if (on) tr("Pause", "Duraklat") else tr("Play all", "Tümünü oynat")) { fn() })
+        }
         r.onSeeAll?.let { fn -> addView(text(tr("See all", "Tümünü gör"), 13f, C.ACCENT, bold = true).apply { setPadding(dp(10), dp(8), dp(8), dp(8)); setOnClickListener { fn() } }) }
     }
 
@@ -1760,7 +1766,7 @@ class MainActivity : Activity() {
             val row = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(12), 0, 0) }
             r.actions.forEachIndexed { i, (label, fn) ->
                 val on = i == r.accent
-                row.addView(pill(label, C.BG, if (on) C.ACCENT else C.TEXT, if (on) C.ACCENT else C.OUTLINE_BTN) { fn() }, lpL(WRAP, WRAP).apply { rightMargin = dp(8) })
+                row.addView(pill(if ((fn as? PlayFn)?.playing == true) tr("Pause", "Duraklat") else label, C.BG, if (on) C.ACCENT else C.TEXT, if (on) C.ACCENT else C.OUTLINE_BTN) { fn() }, lpL(WRAP, WRAP).apply { rightMargin = dp(8) })
             }
             addView(HorizontalScrollView(this@MainActivity).apply { isHorizontalScrollBarEnabled = false; addView(row) })
         }
@@ -1880,7 +1886,7 @@ class MainActivity : Activity() {
 
     class AlbumCard(ctx: MainActivity) : LinearLayout(ctx) {
         val art = SquareArtView(ctx, ctx.dpf(8))
-        val play = ctx.icon(R.drawable.mus_ic_play, 30, 7, C.ACCENT, tr("Play album", "Albümü oynat"))
+        val play = ctx.icon(R.drawable.mus_ic_play, 42, 13, C.ACCENT, tr("Play album", "Albümü oynat"))
         val title = ctx.text("", 13f, C.TEXT, bold = true)
         val sub = ctx.text("", 11.5f, C.DIM, lines = 2)
 
@@ -1890,10 +1896,11 @@ class MainActivity : Activity() {
             val box = FrameLayout(ctx)
             box.addView(art, lpF(MATCH, WRAP))
             // black disc with an accent ring over the art (OLED: no accent fill)
-            play.background = ripple(android.graphics.drawable.GradientDrawable().apply {
+            // the disc is 30 dp, the button around it 42: a near miss used to open the album instead
+            play.background = ripple(android.graphics.drawable.InsetDrawable(android.graphics.drawable.GradientDrawable().apply {
                 shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(C.BG); setStroke(ctx.dp(1.5f), C.ACCENT)
-            })
-            box.addView(play, lpF(ctx.dp(30), ctx.dp(30), Gravity.END or Gravity.BOTTOM).apply { setMargins(0, 0, ctx.dp(5), ctx.dp(5)) })
+            }, ctx.dp(6)))
+            box.addView(play, lpF(ctx.dp(42), ctx.dp(42), Gravity.END or Gravity.BOTTOM))
             addView(box, LinearLayout.LayoutParams(MATCH, WRAP))
             addView(title, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = ctx.dp(4) })
             addView(sub)
@@ -1914,12 +1921,16 @@ class MainActivity : Activity() {
         if (g == null) { c.visibility = View.INVISIBLE; return }
         c.visibility = View.VISIBLE
         c.title.text = g.title
-        c.sub.text = g.artist + "\n" + Text.count(g.count, "song")
+        c.sub.text = g.artist + "\n" + if (g.key.startsWith(AlbumSync.ART_KEY)) tr("Same cover · ${g.count}", "Aynı kapak · ${g.count}") else Text.count(g.count, "song")
         if (Packing.isPacked(g)) c.art.bindMosaic(g.songs, dp(120)) else c.art.bindAny(ArtPick.album(g.songs), dp(120))
         c.background = ripple(null)
         c.setOnClickListener { if (Packing.isPacked(g)) openPacked(g) else openAlbum(g) }
         c.setOnLongClickListener { if (Packing.isPacked(g)) groupMenu(g, K_SINGLES, strong = true) else groupMenu(g, K_ALBUM); true }
-        c.play.setOnClickListener { Player.playList(g.songs.map { it.id }, 0) }
+        val play = PlayFn(g.songs.map { it.id })
+        val on = play.playing
+        c.play.setImageResource(if (on) R.drawable.mus_ic_pause else R.drawable.mus_ic_play)
+        c.play.contentDescription = if (on) tr("Pause", "Duraklat") else tr("Play album", "Albümü oynat")
+        c.play.setOnClickListener { play() }
     }
 
     private fun albumPairView(r: AlbumPairRow, h: AlbumPairHolder): View {
