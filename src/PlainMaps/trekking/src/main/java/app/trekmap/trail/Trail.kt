@@ -207,6 +207,7 @@ object Trail {
     fun setPaused(ctx: Context, on: Boolean) {
         if (!active || !time.setPaused(on)) return
         if (!on) { resting = false; filter.reset(); still.reset() }
+        if (on) HeatRoute.end(ctx)
         newSeg = true
         try { writeMeta(ctx) } catch (_: Exception) {}
         devEvent(if (on) "pause" else "resume", alsoApp = true)
@@ -386,6 +387,7 @@ object Trail {
     fun detach() {
         if (svc == null) return
         devEvent("detach")
+        appCtx?.let { HeatRoute.end(it) }
         saverReceiver?.let { r -> try { svc?.unregisterReceiver(r) } catch (_: Exception) {} }
         saverReceiver = null
         envWatcher?.stop()
@@ -656,7 +658,11 @@ object Trail {
         gps = if (acc <= 30f) Gps.OK else Gps.SEARCHING
         val p = filter.push(l.latitude, l.longitude, acc, l.time, if (l.hasSpeed()) l.speed else -1f)
         rawFix(l, batch, if (p != null) 'S' else filter.lastReason)
-        if (p != null) storePoint(p[0], p[1], l.time, elevation(p[0], p[1], l))
+        if (p != null) {
+            val ele = elevation(p[0], p[1], l)
+            storePoint(p[0], p[1], l.time, ele)
+            HeatRoute.point(l.time, p[0], p[1], acc, ele, lastSpeed)
+        }
         if (!uiVisible && acc <= 30f &&
             still.push(l.latitude, l.longitude, acc.toDouble(), l.time, if (l.hasSpeed()) l.speed else 0f)
         ) enterRest(l)
@@ -720,6 +726,7 @@ object Trail {
 
     private fun afterBatch() {
         try { writer?.flush() } catch (e: Exception) { writeProblem(e) }
+        appCtx?.let { HeatRoute.flush(it, gps == Gps.OK) }
         // battery snapshot every 5 min, piggy-backing on a wake-up that is happening anyway
         if (System.currentTimeMillis() - lastBattRow > 5 * 60_000L) battRow()
         try { raw?.flush() } catch (_: Exception) {}

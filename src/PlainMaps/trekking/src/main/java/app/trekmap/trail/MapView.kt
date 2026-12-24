@@ -60,6 +60,12 @@ class MapView(ctx: Context) : View(ctx) {
             field = v
             v?.onLoaded = { postInvalidate() }
         }
+    /** The heatmap's fog, drawn right over the tiles. */
+    var fog: Fog? = null
+        set(v) { field = v; invalidate() }
+    /** Recolours the tiles (the heatmap's dark streets). */
+    var tileFilter: android.graphics.ColorFilter? = null
+        set(v) { field = v; tilePaint.colorFilter = v; invalidate() }
     var maxTileZ: () -> Int = { layer.maxZ }
     var bg = 0xFF202020.toInt()
     var overlays: List<Overlay> = emptyList()
@@ -364,6 +370,7 @@ class MapView(ctx: Context) : View(ctx) {
             else drawTiles(c, it, ov, world, ox, oy, ox, oy, w, h)
         }
         provider?.endFrame()
+        fog?.draw(c, width, height, world, ox, oy)
 
         for (r in rects) {
             c.drawRect(

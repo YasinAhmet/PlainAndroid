@@ -31,8 +31,8 @@
         ":app:assembleRelease"
       ],
       "apk": "app/build/outputs/apk/release/app-release.apk",
-      "summary": "Offline maps in three tabs: Istanbul and Ankara bus, metro and ferry lines with stops and timetables, and Trekking (plan hikes, offline maps, GPS trail recording). Each city's first sync needs Wi-Fi.",
-      "summary_tr": "Üç sekmede çevrimdışı haritalar: İstanbul ve Ankara otobüs, metro ve vapur hatları duraklar ve saatlerle, ve Trekking (yürüyüş planı, çevrimdışı harita, GPS ile rota kaydı). Her şehrin ilk eşitlemesi Wi-Fi ister."
+      "summary": "Offline maps in tabs: city bus, metro and ferry lines with stops and timetables, and Trekking (plan hikes, offline maps, GPS trail recording), and Heatmap (a foggy map that clears where you've been, off until you switch it on). Each city's first sync needs Wi-Fi.",
+      "summary_tr": "Sekmelerde çevrimdışı haritalar: şehirlerin otobüs, metro ve vapur hatları duraklar ve saatlerle, Trekking (yürüyüş planı, çevrimdışı harita, GPS ile rota kaydı) ve Isı haritası (gittiğiniz yerlerde açılan sisli harita, siz açana kadar kapalı). Her şehrin ilk eşitlemesi Wi-Fi ister."
     },
     {
       "key": "camera",

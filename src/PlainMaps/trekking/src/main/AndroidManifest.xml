@@ -12,6 +12,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- the Heatmap tracker goes on after the phone restarts (only while its switch is on) -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
@@ -44,6 +46,31 @@
             android:name=".DownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- The Heatmap tab and its slow tracker: their own small process, so tracking keeps no map in memory -->
+        <activity
+            android:process=":heat"
+            android:theme="@style/trail_AppTheme"
+            android:name=".HeatActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
+            android:exported="false"
+            android:launchMode="singleTop" />
+
+        <service
+            android:process=":heat"
+            android:name=".HeatService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
+
+        <receiver
+            android:process=":heat"
+            android:name=".HeatBoot"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <provider
             android:process=":trail"

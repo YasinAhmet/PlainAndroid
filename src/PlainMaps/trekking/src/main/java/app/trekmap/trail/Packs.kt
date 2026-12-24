@@ -35,6 +35,11 @@ enum class Layer(
     LAND(
         "Private land", "Özel arazi", "", "", 16, 0, 1,
         "Land: © OpenStreetMap · ESA WorldCover 2021", minOverlayZ = 10,
+    ),
+    /** The Heatmap tab's street map (kept in files/heat/streets, never part of a pack). */
+    STREETS(
+        "Streets", "Sokaklar", "https://tile.openstreetmap.org/{z}/{x}/{y}.png", "", 18, 20, 2,
+        "© OpenStreetMap contributors",
     );
 
     /** Name shown in the UI, in the app language. */
