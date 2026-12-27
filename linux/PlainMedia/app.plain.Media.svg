@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- the Android icon (drawable/ic_fg.xml) on its black background -->
+  <rect x="8" y="8" width="112" height="112" rx="26" fill="#000" stroke="#333" stroke-width="2"/>
+  <g transform="translate(-26 -26) scale(1.667)" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#E6B422" stroke-width="4">
+    <path d="M54 31V58M43 48L54 59L65 48M36 62V70H72V62"/>
+    <path d="M34 79L43 75L51 78L62 74L74 79" stroke="#fff" stroke-width="3"/>
+  </g>
+</svg>

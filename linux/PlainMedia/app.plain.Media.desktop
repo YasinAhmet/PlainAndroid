@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Plain Media
+GenericName=Music and Video Player
+GenericName[tr]=Müzik ve Video Oynatıcı
+Comment=Listen to, watch and download music and videos, without ads
+Comment[tr]=Reklamsız müzik ve video: dinle, izle, indir
+Exec=@BIN@ %U
+Icon=app.plain.Media
+Categories=AudioVideo;Audio;Video;Player;
+MimeType=audio/mpeg;audio/mp4;audio/x-m4a;audio/flac;audio/ogg;audio/x-vorbis+ogg;audio/x-opus+ogg;audio/x-wav;audio/aac;
+Keywords=music;müzik;youtube;spotify;
+StartupNotify=true
+StartupWMClass=app.plain.Media
