@@ -4,6 +4,8 @@
     <!-- Offline home screen: no internet. Needs to see launchable apps; EXPAND_STATUS_BAR (normal, no prompt)
          lets a swipe down open the notification shade. -->
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
+    <!-- "Uninstall" in an app's menu: Android itself asks before anything is removed. -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
