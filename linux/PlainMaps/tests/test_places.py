@@ -8,7 +8,7 @@ import time
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from plainmaps import cities, codec, db, depth, fishing, geo, lang, native, places, router, store, style, tiles  # noqa: E402
+from plainmaps import cities, codec, db, depth, fishing, geo, journeys, lang, native, places, store, style, tiles  # noqa: E402
 from plainmaps.db import Mode, Times  # noqa: E402
 
 lang.init("en")
@@ -48,11 +48,12 @@ class Journeys(unittest.TestCase):
                                         (2, "2", 0, 2, (2, 3), 600, [h * H + m * 60 for h in range(7, 22) for m in (15, 45)])))
         self.store = db.Store(cities.BY_ID["istanbul"], f, Path(self.dir.name) / "none.db")
         self.addCleanup(self.store.close)
-        self.net = router.Network([self.store])
+        self.net = journeys.Network([self.store])
 
-    def at(self, hour, minute=0, day=6, **kw):
-        """Tuesday, 6 January 2026, unless another [day]."""
-        return router.options(self.net, A, B, clock=time.localtime(time.mktime((2026, 1, day, hour, minute, 0, 0, 0, -1))), **kw)[0]
+    def at(self, hour, minute=0, day=1, net=None, **kw):
+        """The first journey found, on a Tuesday unless another [day]."""
+        a = journeys.plan(net or self.net, A, B, hour * H + minute * 60, day, **kw)
+        return a and a.journeys and a.journeys[0]
 
     def test_around(self):
         trips = self.store.trips(1)
@@ -63,17 +64,34 @@ class Journeys(unittest.TestCase):
 
     def test_leave(self):
         o = self.at(8, 5)
-        self.assertEqual([(l.v.ref, dep, arr) for l, _, dep, arr, _ in o.plan], [("1", 8 * H + 1800, 8 * H + 2400), ("2", 8 * H + 2700, 8 * H + 3300)])
+        self.assertEqual([(l.ref, l.dep, l.arr) for l in o.legs], [("1", 8 * H + 1800, 8 * H + 2400), ("2", 8 * H + 2700, 8 * H + 3300)])
         self.assertTrue(o.sure)
         self.assertEqual((o.leave, o.arrive), (8 * H + 1800, 8 * H + 3300))
 
     def test_arrive(self):
-        o = self.at(9, 0, arrive=True)
-        self.assertEqual((o.leave, o.arrive), (8 * H + 1800, 8 * H + 3300))
-        o = self.at(8, 54, arrive=True)  # a minute too early for that one
-        self.assertEqual((o.leave, o.arrive), (8 * H, 8 * H + 1500))
-        self.assertIsNone(self.at(7, 5, day=5, arrive=True).plan)  # Monday morning: nothing before, also not on Sunday
-        self.assertLess(self.at(7, 5, arrive=True).arrive, 0)  # else the evening before
+        def ways(hour, minute):
+            return [(j.leave, j.arrive, j.tags) for j in journeys.plan(self.net, A, B, hour * H + minute * 60, 1, True).journeys]
+        # the one with time for a missed change first, then the last one that is there in time
+        self.assertEqual(ways(9, 0), [(8 * H, 8 * H + 1500, []), (8 * H + 1800, 8 * H + 3300, ["latest"])])
+        self.assertEqual(ways(8, 54), [(7 * H + 1800, 7 * H + 3300, []), (8 * H, 8 * H + 1500, ["latest"])])  # a minute too early for that one
+        self.assertFalse(self.at(7, 5, day=0, arrive=True, modes=1 << Mode.BUS))  # Monday morning: nothing before, also not on Sunday
+
+    def test_forks(self):
+        """Every ride has its plan B; taking it is a journey with its own."""
+        o = self.at(8, 5)
+        self.assertEqual([[(w.dep, w.arrive, w.same) for w in l.missed] for l in o.legs], [[(9 * H, 9 * H + 1500, True)], [(9 * H + 900, 9 * H + 1500, True)]])
+        self.assertEqual((o.late, o.risk), (9 * H + 1500, 2))
+        x = journeys.switch(self.net, o, 1, o.legs[1].missed[0], B, 1)
+        self.assertEqual((x.leave, x.arrive, [l.dep for l in x.legs], x.legs[1].at), (o.leave, 9 * H + 1500, [8 * H + 1800, 9 * H + 900], 8 * H + 2400))
+        self.assertEqual(x.legs[1].missed[0].dep, 9 * H + 2700)
+        x = journeys.switch(self.net, o, 0, o.legs[0].missed[0], B, 1)
+        self.assertEqual((x.leave, [l.dep for l in x.legs]), (9 * H, [9 * H, 9 * H + 900]))
+
+    def test_last(self):
+        o = self.at(21, 20)  # the last two of the day; after them only tomorrow
+        self.assertEqual([l.dep for l in o.legs], [21 * H + 1800, 21 * H + 2700])
+        self.assertTrue(all(l.last for l in o.legs))
+        self.assertTrue(all(w.dep >= 31 * H for l in o.legs for w in l.missed))
 
     def test_dolmus(self):
         """Attached to the city: found, routed when wanted, without a timetable."""
@@ -91,13 +109,12 @@ class Journeys(unittest.TestCase):
         self.assertEqual({x.id for _, x in s.stops_near(41.0, 29.05, 50)}, {2})
         self.assertEqual({x.id for _, x in s.stops_near(41.0, 29.05, 50, hail=True)}, {2, 20_000_001})
         self.assertEqual(s.where(s.stop(20_000_001)), "near Change")
-        clock = time.localtime(time.mktime((2026, 1, 6, 8, 5, 0, 0, 0, -1)))
-        o = router.options(router.Network([s]), A, B, clock=clock)[0]
+        net, dolmus = journeys.Network([s]), 1 << Mode.DOLMUS
+        o = self.at(8, 5, net=net, modes=dolmus)
         self.assertEqual((o.key, o.sure), ("D1", False))
-        self.assertGreater(o.arrive, o.leave + router.WAIT[Mode.DOLMUS])
-        o = router.options(router.Network([s]), A, B, clock=clock, arrive=True)[0]
-        self.assertLessEqual(o.arrive, 8 * H + 300)
-        self.assertEqual(router.options(router.Network([s], False), A, B, clock=clock)[0].key, "1>2")
+        self.assertGreater(o.arrive, o.leave)
+        self.assertLessEqual(self.at(8, 5, net=net, modes=dolmus, arrive=True).arrive, 8 * H + 300)
+        self.assertEqual(self.at(8, 5, net=net, modes=journeys.ALL_MODES & ~dolmus).key, "1>2")
 
     def test_shipped_dolmus(self):
         for id in ("istanbul", "izmir", "antalya"):

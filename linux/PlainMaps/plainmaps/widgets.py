@@ -46,6 +46,9 @@ CSS = """
 .noteedit textview, .noteedit text { background: none; }
 .depths { background: var(--popover-bg-color); border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.35); padding: 4px 8px; }
 .past { opacity: .45; }
+.tag { font-size: .82em; font-weight: 700; padding: 1px 8px; border-radius: 99px; background: color-mix(in srgb, var(--accent-bg-color) 24%, transparent); }
+.fork { border-top: 1px solid alpha(currentColor, .15); padding-top: 5px; margin-top: 2px; }
+.card-row .item { padding: 3px 4px; }
 """
 
 _pool = ThreadPoolExecutor(4, "work")

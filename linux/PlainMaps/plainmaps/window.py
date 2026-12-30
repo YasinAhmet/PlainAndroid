@@ -503,7 +503,7 @@ class Window(Adw.ApplicationWindow):
         g.add(slider(tr("Chosen line, journey or trail: width", "Seçili hat, yolculuk ya da rota: kalınlık"), "line_width", 0.5, 2.5))
         page.add(g)
         g = Adw.PreferencesGroup(title=tr("Journeys", "Yolculuklar"))
-        dol = Adw.SwitchRow(title=tr("Take dolmuş lines too", "Dolmuşları da kullan"), subtitle=tr("They have no timetable; their times are estimates", "Tarifeleri yoktur; süreleri tahmindir"), active=s["dolmus"])
+        dol = Adw.SwitchRow(title=tr("Take dolmuş lines too", "Dolmuşları da kullan"), subtitle=tr("They go every few minutes, without a timetable; their times are estimates", "Tarifesiz, birkaç dakikada bir kalkarlar; saatleri tahmindir"), active=s["dolmus"])
         dol.connect("notify::active", lambda *_: (s.__setitem__("dolmus", dol.get_active()), self.panel.again() if self.panel.pages[-1][0] == self.city.route else None))
         g.add(dol)
         page.add(g)

@@ -26,7 +26,7 @@ DEFAULTS = {"lang": "system", "theme": "system", "mode": "map", "layer": "TOPO",
             "view": [28.98, 41.03, 11.0], "width": 1180, "height": 760, "maximized": False,
             "web_width": 1.0, "web_alpha": 1.0, "rail_width": 1.0, "line_width": 1.0, "cache_mb": 500, "snap": True,
             "favs": [], "searches": None, "plugins": ["cameras"], "cameras": True, "details": True, "hidden": [],
-            "dolmus": True, "fishing": False, "places": True}
+            "dolmus": True, "skip": [], "margin": "normal", "rides": 4, "fishing": False, "places": True}
 
 
 def read(path, default):
