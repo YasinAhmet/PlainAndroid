@@ -80,6 +80,16 @@ object Cameras {
         } catch (_: Exception) { saved() }
     }
 
+    /** How often all streams of a camera are tried: İBB's servers often answer only the second time. */
+    const val TRIES = 3
+
+    /** What to try after stream [n] of [count] failed in this [round] (from 1): stream and round, or null when all tries are used up. */
+    fun following(n: Int, round: Int, count: Int): Pair<Int, Int>? = when {
+        n + 1 < count -> n + 1 to round
+        count > 0 && round < TRIES -> 0 to round + 1
+        else -> null
+    }
+
     /** The camera's last pictures, oldest first; none when the service answers with its "no picture" sign, the same for all of them. */
     fun stills(c: Cam): List<ByteArray> {
         val l = c.images.reversed().mapNotNull { try { request(it, 10_000) } catch (_: Exception) { null } }

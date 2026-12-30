@@ -5,6 +5,7 @@ import android.app.Activity
 import android.graphics.BitmapFactory
 import android.graphics.SurfaceTexture
 import android.media.MediaPlayer
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.Surface
 import android.view.TextureView
@@ -25,6 +26,8 @@ class CamPlayer(private val a: Activity, private val cam: Cameras.Cam) : FrameLa
     private var player: MediaPlayer? = null
     private var surface: Surface? = null
     private var at = 0
+    private var round = 1
+    private var since = 0L
     private var gone = false
     private var playing = false
 
@@ -43,31 +46,59 @@ class CamPlayer(private val a: Activity, private val cam: Cameras.Cam) : FrameLa
         super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(width * 9 / 16, MeasureSpec.EXACTLY))
     }
 
-    private val late = Runnable { if (!playing && !gone) { at++; connect() } }
+    private val late = Runnable { if (!playing) broke() }
+    private val again = Runnable { connect() }
 
     private fun connect() {
-        removeCallbacks(late)
-        drop()
-        if (gone) return
+        halt()
+        if (gone || image.visibility == View.VISIBLE) return
         val s = surface ?: return
-        if (at >= cam.streams.size) { stills(); return }
+        waiting()
+        if (cam.streams.isEmpty()) { stills(); return }
         try {
             player = MediaPlayer().apply {
                 setSurface(s)
                 setVolume(0f, 0f)
                 setOnPreparedListener { it.setVolume(0f, 0f); it.start() }
                 setOnInfoListener { p, what, _ ->
-                    if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START && p === player) { playing = true; words.visibility = View.GONE; mark(tr("LIVE", "CANLI"), 0xFFD3302F.toInt()) }
+                    if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START && p === player) { playing = true; since = SystemClock.elapsedRealtime(); words.visibility = View.GONE; mark(tr("LIVE", "CANLI"), 0xFFD3302F.toInt()) }
                     false
                 }
-                setOnErrorListener { p, _, _ -> if (p === player) { playing = false; at++; post { connect() } }; true }
-                setOnCompletionListener { p -> if (p === player) { playing = false; at++; post { connect() } } }
+                setOnErrorListener { p, _, _ -> post { if (p === player) broke() }; true }
+                setOnCompletionListener { p -> post { if (p === player) broke() } }
                 setDataSource(cam.streams[at])
                 prepareAsync()
             }
             postDelayed(late, 14_000)
-        } catch (_: Exception) { at++; post { connect() } }
+        } catch (_: Exception) { broke() }
     }
+
+    /** This stream failed: the next one, all of them again after a moment, and at last the stills. */
+    private fun broke() {
+        val steady = playing && SystemClock.elapsedRealtime() - since >= 10_000
+        halt()
+        if (gone) return
+        val next = if (steady) 0 to 1 else Cameras.following(at, round, cam.streams.size)
+        if (next == null) { stills(); return }
+        at = next.first; round = next.second
+        if (at > 0) connect() else { waiting(); postDelayed(again, 2000) }
+    }
+
+    private fun waiting() {
+        tag.visibility = View.GONE
+        words.text = if (round == 1) tr("Connecting…", "Bağlanıyor…") else tr("Trying again…", "Tekrar deneniyor…") + " ($round/${Cameras.TRIES})"
+        words.visibility = View.VISIBLE
+        words.setOnClickListener(null); words.isClickable = false
+    }
+
+    private fun failed() {
+        tag.visibility = View.GONE
+        words.text = tr("The camera is not working. Try again later.\n\nTap to try now", "Kamera çalışmıyor. Sonra tekrar deneyin.\n\nŞimdi denemek için dokunun")
+        words.visibility = View.VISIBLE
+        words.setOnClickListener { at = 0; round = 1; connect() }
+    }
+
+    private fun halt() { removeCallbacks(late); removeCallbacks(again); playing = false; drop() }
 
     private fun mark(s: String, color: Int) { tag.text = s; tag.background = roundRect(color, a.dpf(5)); tag.visibility = View.VISIBLE }
 
@@ -76,7 +107,7 @@ class CamPlayer(private val a: Activity, private val cam: Cameras.Cam) : FrameLa
             val l = Cameras.stills(cam).mapNotNull { BitmapFactory.decodeByteArray(it, 0, it.size) }
             a.runOnUiThread {
                 if (gone) return@runOnUiThread
-                if (l.isEmpty()) { words.text = tr("İBB is not sending a picture from this camera right now.", "İBB şu anda bu kameradan görüntü vermiyor."); words.visibility = View.VISIBLE; return@runOnUiThread }
+                if (l.isEmpty()) { failed(); return@runOnUiThread }
                 words.visibility = View.GONE; image.visibility = View.VISIBLE
                 mark(tr("PICTURES", "FOTOĞRAF"), 0xCC000000.toInt())
                 var i = 0
@@ -93,11 +124,11 @@ class CamPlayer(private val a: Activity, private val cam: Cameras.Cam) : FrameLa
         thread(isDaemon = true) { try { p.release() } catch (_: Exception) {} }
     }
 
-    fun stop() { gone = true; removeCallbacks(late); drop(); surface?.release(); surface = null }
+    fun stop() { gone = true; halt(); surface?.release(); surface = null }
 
     override fun onDetachedFromWindow() { stop(); super.onDetachedFromWindow() }
     override fun onSurfaceTextureAvailable(t: SurfaceTexture, w: Int, h: Int) { surface = Surface(t); connect() }
     override fun onSurfaceTextureSizeChanged(t: SurfaceTexture, w: Int, h: Int) {}
-    override fun onSurfaceTextureDestroyed(t: SurfaceTexture): Boolean { drop(); return true }
+    override fun onSurfaceTextureDestroyed(t: SurfaceTexture): Boolean { halt(); surface = null; return true }
     override fun onSurfaceTextureUpdated(t: SurfaceTexture) {}
 }
