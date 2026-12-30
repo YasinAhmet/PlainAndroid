@@ -14,8 +14,8 @@
         ":app:assembleRelease"
       ],
       "apk": "app/build/outputs/apk/release/app-release.apk",
-      "summary": "Installs and updates the Plain apps, plus Battery (battery log) and Uninstaller (bulk removal, also of preinstalled apps with Shizuku) tabs. Formerly Plain Setup.",
-      "summary_tr": "Plain uygulamalarını yükler ve günceller; ayrıca Pil (pil günlüğü) ve Kaldırıcı (toplu kaldırma, Shizuku ile hazır yüklü uygulamalar da) sekmeleri. Eski adı Plain Setup.",
+      "summary": "Installs and updates the Plain apps, plus Battery (battery log), Uninstaller (bulk removal, also of preinstalled apps with Shizuku) and Computer (keeps wireless debugging on at home) tabs. Formerly Plain Setup.",
+      "summary_tr": "Plain uygulamalarını yükler ve günceller; ayrıca Pil (pil günlüğü), Kaldırıcı (toplu kaldırma, Shizuku ile hazır yüklü uygulamalar da) ve Bilgisayar (evde kablosuz hata ayıklamayı açık tutar) sekmeleri. Eski adı Plain Setup.",
       "assets": "setup/src/main/assets"
     },
     {
@@ -63,8 +63,8 @@
         ":app:assembleRelease"
       ],
       "apk": "app/build/outputs/apk/release/app-release.apk",
-      "summary": "Music, Youtube and (later) Spotify in tabs: an offline player for the songs on your phone, and YouTube search, watch and download (unofficial: may need an update when YouTube changes).",
-      "summary_tr": "Sekmelerde Müzik, Youtube ve (ileride) Spotify: telefonunuzdaki şarkılar için internetsiz çalar ve YouTube'da arama, izleme, indirme (resmî değil: YouTube değişince güncelleme gerekebilir)."
+      "summary": "Music, Youtube and (later) Spotify in tabs: an offline player for the songs on your phone with two-way sync to a Linux computer, and YouTube search, watch and download (unofficial: may need an update when YouTube changes).",
+      "summary_tr": "Sekmelerde Müzik, Youtube ve (ileride) Spotify: telefonunuzdaki şarkılar için Linux bilgisayarla iki yönlü eşitlenen internetsiz çalar ve YouTube'da arama, izleme, indirme (resmî değil: YouTube değişince güncelleme gerekebilir)."
     },
     {
       "key": "home",
