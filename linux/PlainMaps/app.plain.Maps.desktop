@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Plain Maps
+GenericName=Offline Map
+GenericName[tr]=Çevrimdışı Harita
+Comment=City transit and trekking on one map that works offline
+Comment[tr]=Şehir içi ulaşım ve trekking tek haritada, bağlantısız da çalışır
+Exec=@BIN@ %F
+Icon=app.plain.Maps
+Categories=Education;Geography;Maps;
+MimeType=application/gpx+xml;application/vnd.google-earth.kml+xml;application/vnd.google-earth.kmz;
+Keywords=map;harita;metro;bus;otobüs;trekking;hiking;gpx;
+StartupNotify=true
+StartupWMClass=app.plain.Maps

@@ -12,10 +12,9 @@ import app.trekmap.trail.HeatService
 import app.trekmap.trail.TrailInit
 
 /**
- * Plain Maps (formerly Plain Istanbul Map): a tab per city (Istanbul default, Ankara, İzmir, Kocaeli, Antalya; see
- * [City.all]) and Trekking.
+ * Plain Maps (formerly Plain Istanbul Map): the map with a card per city ([City.all]), Trekking and Heatmap.
  *
- * Processes: Istanbul in the main one, every other city in ":<id>" (the same map code with [City.id] = that city),
+ * Processes: the map in the main one, every city's sync in ":<id>" (with [City.id] = that city),
  * Trekking in ":trail" (a recording never shares memory with a big city map), Heatmap and its tracker in ":heat". This runs once in each of them.
  */
 class MapsApp : Application() {
@@ -27,15 +26,11 @@ class MapsApp : Application() {
                 "planlarını, yürünen rotalarını, rota fotoğraflarını, çevrimdışı haritalarını ve ayarlarını",
                 prefs = mapOf("app" to TrailInit.PREFS)))
         val heat = Tab("heat", "Heatmap", "Isı haritası", "app.trekmap.trail.HeatActivity", ownProcess = true)
-        // one tab per city; only downloaded cities sit in the tab sheet, the rest wait under "Others"
-        val cities = City.all.map { c ->
-            Tab(c.id, c.en, c.trName, c.activity.name, ownProcess = c.id != "istanbul", shown = { ctx -> City.downloaded(ctx, c.id) })
-        }
-        Hub.setup(this, "Plain Maps", cities + trekking + heat, accent = 0xFF26C6DA.toInt())
-        Hub.othersNote = { app.plain.lang.tr("Not downloaded yet. Nothing downloads until you say so.",
-            "Henüz indirilmedi. Siz istemeden hiçbir şey indirilmez.") }
+        // one map with a card for every city (it keeps the former Istanbul tab's key, so the launcher still opens it)
+        val map = Tab("istanbul", "Map", "Harita", "app.plain.maps.MainActivity")
+        Hub.setup(this, "Plain Maps", listOf(map, trekking, heat), accent = 0xFF26C6DA.toInt())
         val proc = Hub.processName()
-        val cityProc = City.all.firstOrNull { it.id != "istanbul" && proc.endsWith(":" + it.id) }
+        val cityProc = City.all.firstOrNull { proc.endsWith(":" + it.id) }
         when {
             cityProc != null -> City.id = cityProc.id
             proc.endsWith(":trail") -> {

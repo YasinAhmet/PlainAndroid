@@ -15,8 +15,8 @@ android {
         applicationId = "app.plain.maps"
         minSdk = 26
         targetSdk = 35
-        versionCode = 17
-        versionName = "3.9"
+        versionCode = 18
+        versionName = "4.0"
     }
 
     // Release key shared by all Plain apps: A:/Projects/PlainSigning (keep a backup of that folder).
@@ -43,6 +43,8 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    // shared/maps also has its scripts and readme (the first pattern is Android's own default)
+    androidResources { ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~:!tools:!README.md:!*.py:!__pycache__" }
     lint {
         abortOnError = false
         checkReleaseBuilds = false

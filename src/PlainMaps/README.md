@@ -1,4 +1,4 @@
-# Plain Maps (city tabs + Trekking)
+# Plain Maps (city map + Trekking + Heatmap)
 
 Formerly Plain Istanbul Map. Since 3.0 one app with three tabs. It keeps Plain Istanbul Map's package
 (`app.plain.maps`) and paths (files/data.db, prefs "app"), so the synced Istanbul data carries on after the update.
@@ -6,19 +6,34 @@ Formerly Plain Istanbul Map. Since 3.0 one app with three tabs. It keeps Plain I
 | Module | What | Was |
 |---|---|---|
 | `app` | Application (tab list, per-process setup), launcher icon | — |
-| `citymap` | City tabs: Istanbul (`MainActivity`, main process); Ankara, İzmir, Kocaeli, Antalya (`AnkaraActivity` … in `:ankara`, `:izmir`, `:kocaeli`, `:antalya`) | the istanbul/ankara product flavors |
+| `citymap` | Map tab (`MainActivity`, main process): one map with a card per city. Every city's sync service has a process of its own (`:istanbul`, `:ankara` …, `CityServices.kt`) | the istanbul/ankara product flavors |
 | `trekking` | Trekking tab, `:trail` process ([trekking/README.md](trekking/README.md)) | Plain Trekking (`app.trekmap.trail`) |
 | `trekking` (Heat*.kt, Fog.kt) | Heatmap tab and its tracker, `:heat` process | — |
 | `:shared` | `../PlainShared` | — |
 
-- **Processes.** `City.id` is set once per process by `MapsApp`; every city but Istanbul keeps its data in files/<id>/,
+- **City cards (since 4.0).** `Board.layout` puts the cities' boxes in rows with a gap; `MapView` keeps `cx, cy` in the active
+  card's real coordinates and draws the others shifted. `City.id` in the main process is the active card, in a sync's process
+  its city. A sync tells the map how far it is through `files/syncstate-<id>` (`SyncState`). Every city but Istanbul keeps its data in files/<id>/,
   cache/<id>/, prefs "app_<id>", log sync-<id>.log. The cities are one table, `City.all` (since 3.6).
-- **Tab sheet.** Only downloaded cities (files/…/data.db exists) and Trekking are listed; the others sit behind an
-  "Others ›" row (`Tab.shown` in PlainShared's Hub). Trekking runs apart so a big city map can never take a recording down.
-- **First visit.** A city tab without data asks once whether to sync now (nothing downloads unless the user says so).
+- **First visit.** A city without data is an empty card, "Tap to download"; nothing downloads unless the user says so.
 - **Trekking data.** The former Plain Trekking hands over plans, tracks, photos, offline map packs and settings once;
   its prefs "app" become "trail" (Istanbul owns "app"). Ankara has nothing to import (it was never released).
 - Plain Trekking's photos still go to Plain Camera (IMAGE_CAPTURE named at `app.plain.camera`).
+
+## Since 4.0, also in the desktop app (`linux/PlainMaps`)
+
+- **Names.** Place and station names are no longer baked into the tiles; `Label.choose` lays them out at one constant size.
+- **Leave at / arrive by.** `Planner` puts clock times on the route finder's options, forward or backward. Lines without a
+  timetable are estimated from their length and marked `~`.
+- **My places.** `files/places.json` (`Places.kt`): name, note, icon, colour; a point, a stop or a place of the map. Export and
+  import use the same file format as the desktop app.
+- **Fishing mode.** Sea depth (`depth.bin`, EMODnet) and a guide of fish, seas, lakes and spots (`fishing.json`). The guide is
+  general knowledge plus the amateur fishing communiqué's limits; it is not a legal reference.
+- **Dolmuş.** `dolmus_<city>.db`, opened next to the city's own database (`Store`): İstanbul from İBB Open Data, a few lines in
+  İzmir and Antalya from OpenStreetMap. No open data was found for Ankara and Kocaeli. No timetables exist.
+- **Cameras.** İBB's scenic and traffic cameras (`Cameras.kt`, `CamPlayer.kt`), always muted; only with the layer on.
+
+The bundled data, its sources and its build scripts are in [`shared/maps`](../../shared/maps/README.md).
 
 ## Heatmap
 
@@ -34,7 +49,7 @@ Formerly Plain Istanbul Map. Since 3.0 one app with three tabs. It keeps Plain I
 
 ## How the tabs work
 
-- The launcher icon opens `HubActivity` (from `../PlainShared`), which forwards to the last used tab (Istanbul first).
+- The launcher icon opens `HubActivity` (from `../PlainShared`), which forwards to the last used tab (Map first).
 - Each tab is its own Activity in its own task; the dropdown header on top switches tabs.
 - Resources carry a prefix per module (`map_`, `trail_`) so they don't collide in one APK.
 

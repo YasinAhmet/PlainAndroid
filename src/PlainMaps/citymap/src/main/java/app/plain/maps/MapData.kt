@@ -22,6 +22,8 @@ object K {
     const val BUS = 30
     const val FERRY = 31
     const val RAIL = 32
+    /** Dolmuş and minibus routes (the bundled dolmus_<city>.db). */
+    const val DOLMUS = 33
     const val STOP = 40
     const val STATION = 41
     const val POI = 42

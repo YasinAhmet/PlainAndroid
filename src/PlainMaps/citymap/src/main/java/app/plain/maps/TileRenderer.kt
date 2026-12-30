@@ -20,27 +20,29 @@ import kotlin.math.pow
  * parks are outlines only (lit pixels cost battery), with streets the bus "web" (every İETT route, faint, so busy corridors glow brighter), rail and
  * ferry lines in their colours, then stops, places and labels.
  */
-class TileRenderer(private val store: Store, private val density: Float, val size: Int) {
+class TileRenderer(private val card: Int, private val store: Store, private val density: Float, val size: Int) {
     companion object {
         /** The ground, inside and outside the synced area: black (unlit OLED pixels). */
         const val NODATA = 0xFF000000.toInt()
         /** Coastlines and lake shores. */
         const val WATER_EDGE = 0xFF3A7CA5.toInt()
-        /** The synced area's border, so the end of the data shows. */
-        const val AREA_EDGE = 0xFF2A2A2A.toInt()
         const val WEB = 0xFF26C6DA.toInt()
-        private val EMPTY = emptyList<Feature>()
+
+        /** Decoded cells of all cities, by the memory they take. */
+        private val cells = object : LruCache<Long, List<Feature>>((Runtime.getRuntime().maxMemory() / 5).toInt().coerceIn(24 shl 20, 90 shl 20)) {
+            override fun sizeOf(key: Long, value: List<Feature>) = 64 + value.sumOf { it.xy.size * 4 + 90 }
+        }
     }
 
-    private val cells = object : LruCache<Long, List<Feature>>(48) {}
-
-    fun clear() = cells.evictAll()
+    /** Forgets this city's cells. */
+    fun clear() { for (k in cells.snapshot().keys) if ((k ushr 58).toInt() == card) cells.remove(k) }
 
     private fun cell(lvl: Int, x: Int, y: Int): List<Feature> {
-        val k = (lvl.toLong() shl 56) or (x.toLong() shl 28) or y.toLong()
+        val k = (card.toLong() shl 58) or (lvl.toLong() shl 56) or (x.toLong() shl 28) or y.toLong()
         cells.get(k)?.let { return it }
-        val b = store.cell(lvl, x, y)
-        val f = if (b == null) EMPTY else try { Cells.decode(b) } catch (_: Exception) { EMPTY }
+        val f = ArrayList<Feature>()
+        for (b in store.cells(lvl, x, y)) try { f.addAll(Cells.decode(b)) } catch (_: Exception) {}
+        f.sortBy { it.kind } // the dolmuş lines come from a second file
         cells.put(k, f)
         return f
     }
@@ -58,7 +60,7 @@ class TileRenderer(private val store: Store, private val density: Float, val siz
         val rail = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0xFF4A4F56.toInt(); pathEffect = DashPathEffect(floatArrayOf(density * 3, density * 3), 0f) }
         val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFB4B8BE.toInt(); textSize = density * 10.5f }
         val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF000000.toInt(); textSize = density * 10.5f; style = Paint.Style.STROKE; strokeWidth = density * 3f; strokeJoin = Paint.Join.ROUND
+            color = 0xFF000000.toInt(); textSize = density * 10.5f; style = Paint.Style.STROKE; strokeWidth = density * 2.4f; strokeJoin = Paint.Join.ROUND
         }
         val path = Path()
         val pts = FloatArray(4096)
@@ -101,15 +103,11 @@ class TileRenderer(private val store: Store, private val density: Float, val siz
     private fun visible(f: Feature, tz: Int): Boolean = when (f.kind) {
         K.PATH, K.SERVICE -> tz >= 15
         K.RAILWAY -> tz >= 12
-        K.STOP -> tz >= 15
+        K.STOP -> tz >= 15 && (f.color == 0 || Style.dolmus)
         K.STATION -> tz >= 12
         K.POI -> tz >= 17
-        K.PLACE -> when (f.ref.toInt()) {
-            1, 2 -> tz in 8..12
-            3 -> tz in 11..14
-            4 -> tz in 12..16
-            else -> tz in 14..17
-        }
+        K.PLACE -> false // names are drawn by the view (Label)
+        K.DOLMUS -> Style.dolmus && tz >= 10
         else -> true
     }
 
@@ -123,12 +121,10 @@ class TileRenderer(private val store: Store, private val density: Float, val siz
         cv.drawColor(NODATA)
         val area = store.area ?: return bmp
         val n = (1 shl tz).toDouble()
-        // the synced area: only its border is drawn (land and sea are both black; the coastline is a line)
+        // land and sea are both black, the coastline is a line; the area's border is the card's (MapView)
         val ax0 = ((Geo.mx(area.w) * n - tx) * size).toFloat(); val ax1 = ((Geo.mx(area.e) * n - tx) * size).toFloat()
         val ay0 = ((Geo.my(area.n) * n - ty) * size).toFloat(); val ay1 = ((Geo.my(area.s) * n - ty) * size).toFloat()
         if (ax1 < 0 || ay1 < 0 || ax0 > size || ay0 > size) return bmp
-        c.edge.color = AREA_EDGE; c.edge.strokeWidth = density
-        cv.drawRect(ax0, ay0, ax1, ay1, c.edge)
         // the coastline polygons are cut at this box: those cut edges are not coast
         val la = store.landArea
         val landBox = if (store.hasLand && la != null) RectF(((Geo.mx(la.w) * n - tx) * size).toFloat(), ((Geo.my(la.n) * n - ty) * size).toFloat(),
@@ -154,6 +150,27 @@ class TileRenderer(private val store: Store, private val density: Float, val siz
             }
             list.sortBy { it.f.kind } // stable: keeps each cell's order
         }
+
+        // dots just over the edge, kept in the neighbouring cells: their other half belongs on this tile
+        if (tz >= 12) {
+            val d = tz - zl
+            val s = if (d >= 0) size.toDouble() * (1 shl d) else size.toDouble() / (1 shl -d)
+            val x0 = if (d >= 0) tx shr d else tx shl -d; val x1 = if (d >= 0) x0 else x0 + (1 shl -d) - 1
+            val y0 = if (d >= 0) ty shr d else ty shl -d; val y1 = if (d >= 0) y0 else y0 + (1 shl -d) - 1
+            val near = density * 8
+            for (cy in y0 - 1..y1 + 1) for (cx in x0 - 1..x1 + 1) {
+                if (cx in x0..x1 && cy in y0..y1 || cx < 0 || cy < 0 || cx >= (1 shl zl) || cy >= (1 shl zl)) continue
+                val ox = cx * s - tx.toDouble() * size; val oy = cy * s - ty.toDouble() * size
+                if (ox > size + near || oy > size + near || ox + s < -near || oy + s < -near) continue
+                for (f in cell(lvl, cx, cy)) if (f.point && (f.kind == K.STATION || f.name == null)) {
+                    val x = ox + f.xy[0] * s; val y = oy + f.xy[1] * s
+                    if (x > -near && y > -near && x < size + near && y < size + near) list.add(Placed(f, ox, s, oy))
+                }
+            }
+        }
+
+        c.placed.clear(); c.names.clear()
+        if (Style.fishing) Style.depth?.let { drawDepth(cv, c, it, list, tz, tx, ty, landBox) }
 
         val m = density * 24
         val labels = ArrayList<Placed>()
@@ -186,6 +203,12 @@ class TileRenderer(private val store: Store, private val density: Float, val siz
                             c.web.strokeWidth = Style.webWidth * density * (if (tz <= 10) 0.9f else if (tz <= 13) 1.3f else if (tz <= 15) 1.9f else 2.6f)
                             cv.drawPath(c.path, c.web)
                         }
+                        K.DOLMUS -> {
+                            c.web.color = f.color or 0xFF000000.toInt()
+                            c.web.alpha = ((if (tz <= 12) 0x48 else 0x60) * Style.webAlpha).toInt().coerceIn(4, 255)
+                            c.web.strokeWidth = Style.webWidth * density * (if (tz <= 11) 0.8f else if (tz <= 13) 1.1f else if (tz <= 15) 1.6f else 2.2f)
+                            cv.drawPath(c.path, c.web)
+                        }
                         K.RAIL -> {
                             c.line.color = f.color or 0xFF000000.toInt()
                             c.line.strokeWidth = Style.railWidth * density * (if (tz <= 11) 2.2f else if (tz <= 14) 3.0f else 4.0f)
@@ -207,16 +230,115 @@ class TileRenderer(private val store: Store, private val density: Float, val siz
             }
         }
         // labels last, so nothing draws over them; the most important first
-        c.placed.clear(); c.names.clear()
         labels.sortWith(compareBy({ labelRank(it.f) }, { -(it.f.x1 - it.f.x0 + it.f.y1 - it.f.y0) }))
         for (p in labels) drawLabel(cv, c, p, tz)
         cv.restore()
         return bmp
     }
 
+    // --------------------------------------------------------------- the sea floor
+    /** Water by depth, its contour lines and some depths in numbers; the land is painted black over it. */
+    private fun drawDepth(cv: Canvas, c: Ctx, grid: DepthGrid, list: List<Placed>, tz: Int, tx: Int, ty: Int, landBox: RectF?) {
+        val n = (1 shl tz).toDouble()
+        val q = 4 // pixels per sample
+        val m = size / q + 1
+        val v = FloatArray(m * m)
+        val lons = DoubleArray(m) { Geo.lon((tx + it * q.toDouble() / size) / n) }
+        var any = false
+        for (y in 0 until m) {
+            val lat = Geo.lat((ty + y * q.toDouble() / size) / n)
+            for (x in 0 until m) { val d = grid.at(lat, lons[x]); v[y * m + x] = d; if (d > 0f) any = true }
+        }
+        cv.save()
+        if (landBox != null) cv.clipRect(landBox)
+        if (any) {
+            val px = IntArray((m - 1) * (m - 1)) { i -> val d = v[i / (m - 1) * m + i % (m - 1)]; if (d <= 0f) 0 else DepthGrid.COLORS[DepthGrid.band(d)] }
+            val small = Bitmap.createBitmap(px, m - 1, m - 1, Bitmap.Config.ARGB_8888)
+            cv.drawBitmap(small, null, RectF(0f, 0f, size.toFloat(), size.toFloat()), null)
+            small.recycle()
+            // contours: where a depth step runs through a square of samples
+            c.path.rewind()
+            val e = FloatArray(8)
+            for (y in 0 until m - 1) for (x in 0 until m - 1) {
+                val a = v[y * m + x]; val b = v[y * m + x + 1]; val d = v[(y + 1) * m + x + 1]; val f = v[(y + 1) * m + x]
+                if (a <= 0f || b <= 0f || d <= 0f || f <= 0f) continue
+                val lo = min(min(a, b), min(d, f)); val hi = max(max(a, b), max(d, f))
+                for (k in 1 until DepthGrid.STEPS.size) {
+                    val s = DepthGrid.STEPS[k]
+                    if (s <= lo) continue
+                    if (s > hi) break
+                    if (tz < 10 && s < 100f) continue
+                    var p = 0
+                    fun cross(u: Float, w: Float, x0: Int, y0: Int, x1: Int, y1: Int) {
+                        if ((u < s) == (w < s) || p >= 8) return
+                        val t = (s - u) / (w - u)
+                        e[p++] = (x0 + (x1 - x0) * t) * q; e[p++] = (y0 + (y1 - y0) * t) * q
+                    }
+                    cross(a, b, x, y, x + 1, y); cross(b, d, x + 1, y, x + 1, y + 1); cross(d, f, x + 1, y + 1, x, y + 1); cross(f, a, x, y + 1, x, y)
+                    if (p >= 4) { c.path.moveTo(e[0], e[1]); c.path.lineTo(e[2], e[3]) }
+                    if (p == 8) { c.path.moveTo(e[4], e[5]); c.path.lineTo(e[6], e[7]) }
+                }
+            }
+            c.edge.color = 0x55BFE9F5; c.edge.strokeWidth = density * 0.8f
+            cv.drawPath(c.path, c.edge)
+        }
+        for (p in list) if (p.f.rings != null && p.f.kind == K.LAND && store.hasLand) { fillArea(c.path, p.f, p); c.fill.color = NODATA; cv.drawPath(c.path, c.fill) }
+        cv.restore()
+        for (p in list) if (p.f.rings != null && p.f.kind == K.WATER) { fillArea(c.path, p.f, p); c.fill.color = 0xFF10405A.toInt(); cv.drawPath(c.path, c.fill) }
+        if (!any || tz < 10) return
+        // numbers in the open water, four to a tile
+        c.text.textSize = density * 9.5f; c.halo.textSize = c.text.textSize; c.text.typeface = Typeface.DEFAULT; c.halo.typeface = Typeface.DEFAULT
+        c.text.color = 0xFF9ED3E6.toInt()
+        val r = m / 14
+        for (k in 0..3) {
+            val x = m * (1 + 2 * (k and 1)) / 4; val y = m * (1 + 2 * (k shr 1)) / 4
+            val d = v[y * m + x]
+            if (d < 1f || listOf(-r to 0, r to 0, 0 to -r, 0 to r).any { (i, j) -> v[(y + j) * m + x + i] <= 0f }) continue
+            if (store.hasLand && land(Geo.mx(lons[x]), (ty + y * q.toDouble() / size) / n)) continue
+            text(cv, c, DepthGrid.text(d), (x * q).toFloat(), (y * q).toFloat(), center = true)
+        }
+    }
+
+    private fun fillArea(path: Path, f: Feature, p: Placed) {
+        path.rewind()
+        path.fillType = Path.FillType.EVEN_ODD
+        val rings = f.rings!!
+        for (r in rings.indices) {
+            val b = if (r + 1 < rings.size) rings[r + 1] else f.xy.size
+            var i = rings[r]
+            while (i < b) {
+                val x = (p.ox + f.xy[i] * p.s).toFloat(); val y = (p.oy + f.xy[i + 1] * p.s).toFloat()
+                if (i == rings[r]) path.moveTo(x, y) else path.lineTo(x, y)
+                i += 2
+            }
+            path.close()
+        }
+    }
+
+    /** Is this place (normalised) on land? False too where the coastline isn't known. */
+    fun land(x: Double, y: Double): Boolean {
+        val lvl = 1
+        val n = 1 shl Levels.Z[lvl]
+        val cx = (x * n).toInt(); val cy = (y * n).toInt()
+        val u = (x * n - cx).toFloat(); val v = (y * n - cy).toFloat()
+        for (f in cell(lvl, cx, cy)) {
+            if (f.kind != K.LAND || f.rings == null || u < f.x0 || u > f.x1 || v < f.y0 || v > f.y1) continue
+            var inside = false
+            for (r in f.rings.indices) {
+                val a = f.rings[r]; val b = if (r + 1 < f.rings.size) f.rings[r + 1] else f.xy.size
+                var j = b - 2
+                for (i in a until b step 2) {
+                    val yi = f.xy[i + 1]; val yj = f.xy[j + 1]
+                    if ((yi > v) != (yj > v) && u < (f.xy[j] - f.xy[i]) * (v - yi) / (yj - yi) + f.xy[i]) inside = !inside
+                    j = i
+                }
+            }
+            if (inside) return true
+        }
+        return false
+    }
+
     private fun labelRank(f: Feature) = when (f.kind) {
-        K.PLACE -> f.ref.toInt()
-        K.STATION -> 7
         K.MOTORWAY, K.TRUNK, K.PRIMARY -> 8
         K.SECONDARY, K.TERTIARY -> 9
         K.POI -> 11
@@ -273,7 +395,7 @@ class TileRenderer(private val store: Store, private val density: Float, val siz
         when (f.kind) {
             K.STOP -> {
                 val r = density * (if (tz >= 17) 3.4f else if (tz >= 16) 2.8f else 2.2f)
-                c.fill.color = WEB; cv.drawCircle(x, y, r + density * 1.1f, c.fill)
+                c.fill.color = if (f.color == 0) WEB else f.color or 0xFF000000.toInt(); cv.drawCircle(x, y, r + density * 1.1f, c.fill)
                 c.fill.color = 0xFFE8FBFD.toInt(); cv.drawCircle(x, y, r, c.fill)
             }
             K.STATION -> {
@@ -302,20 +424,6 @@ class TileRenderer(private val store: Store, private val density: Float, val siz
         if (f.point) {
             val x = (p.ox + f.xy[0] * p.s).toFloat(); val y = (p.oy + f.xy[1] * p.s).toFloat()
             when (f.kind) {
-                K.PLACE -> {
-                    val rank = f.ref.toInt()
-                    val sz = when (rank) { 1 -> 16f; 2 -> 14f; 3 -> 13f; 4 -> 12f; else -> 11f }
-                    c.text.textSize = density * sz; c.halo.textSize = density * sz
-                    c.text.color = if (rank <= 3) 0xFFE8E8E8.toInt() else 0xFFC4C7CC.toInt()
-                    c.text.typeface = if (rank <= 3) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-                    c.halo.typeface = c.text.typeface
-                    text(cv, c, name, x, y + c.text.textSize * 0.35f, center = true)
-                }
-                K.STATION -> if (tz >= 14) {
-                    c.text.textSize = density * 11f; c.halo.textSize = density * 11f
-                    c.text.color = 0xFFFFFFFF.toInt(); c.text.typeface = Typeface.DEFAULT_BOLD; c.halo.typeface = Typeface.DEFAULT_BOLD
-                    text(cv, c, name, x + density * 7, y + density * 4, center = false)
-                }
                 K.POI -> if (tz >= 18) {
                     c.text.textSize = density * 10f; c.halo.textSize = density * 10f
                     c.text.color = Poi.color(f.ref.toInt()); c.text.typeface = Typeface.DEFAULT; c.halo.typeface = Typeface.DEFAULT
@@ -326,7 +434,7 @@ class TileRenderer(private val store: Store, private val density: Float, val siz
         }
         // street name along the road
         if (!c.names.add(name)) return
-        c.text.textSize = density * 10.5f; c.halo.textSize = density * 10.5f
+        c.text.textSize = density * 10f; c.halo.textSize = density * 10f
         c.text.color = 0xFFAEB2B8.toInt(); c.text.typeface = Typeface.DEFAULT; c.halo.typeface = Typeface.DEFAULT
         val tw = c.text.measureText(name)
         val xy = f.xy
@@ -374,7 +482,7 @@ class TileRenderer(private val store: Store, private val density: Float, val siz
     private fun text(cv: Canvas, c: Ctx, s: String, x: Float, y: Float, center: Boolean) {
         val w = c.text.measureText(s)
         val left = if (center) x - w / 2 else x
-        val r = RectF(left - density * 2, y - c.text.textSize, left + w + density * 2, y + density * 3)
+        val r = RectF(left - density * 6, y - c.text.textSize - density * 3, left + w + density * 6, y + density * 6)
         if (!fits(c, r)) return
         c.placed.add(r)
         cv.drawText(s, left, y, c.halo)
@@ -386,9 +494,9 @@ class TileRenderer(private val store: Store, private val density: Float, val siz
  * Renders tiles on background threads into a bounded memory cache. Only tiles wanted by the
  * latest frame are rendered, so panning never builds a backlog.
  */
-class Tiles(threads: Int, cacheBytes: Int, private val render: (Int, Int, Int) -> Bitmap?) {
+class Tiles(threads: Int, cacheBytes: Int, private val render: (Int, Int, Int, Int) -> Bitmap?) {
     companion object {
-        fun key(z: Int, x: Int, y: Int): Long = (z.toLong() shl 52) or (x.toLong() shl 26) or y.toLong()
+        fun key(card: Int, z: Int, x: Int, y: Int): Long = (card.toLong() shl 58) or (z.toLong() shl 52) or (x.toLong() shl 26) or y.toLong()
     }
 
     @Volatile var onLoaded: (() -> Unit)? = null
@@ -410,10 +518,10 @@ class Tiles(threads: Int, cacheBytes: Int, private val render: (Int, Int, Int) -
     fun want(k: Long) = synchronized(lock) { if (k !in inflight) wanted.add(k) }
     fun endFrame() = synchronized(lock) { if (wanted.isNotEmpty()) lock.notifyAll() }
 
-    /** Drops every tile (new data). */
-    fun clear() {
+    /** Drops every tile (new data, another look), or those of one card. */
+    fun clear(card: Int = -1) {
         gen++
-        cache.evictAll()
+        if (card < 0) cache.evictAll() else for (k in cache.snapshot().keys) if ((k ushr 58).toInt() == card) cache.remove(k)
     }
 
     fun shutdown() {
@@ -438,7 +546,7 @@ class Tiles(threads: Int, cacheBytes: Int, private val render: (Int, Int, Int) -
             val z = ((k ushr 52) and 63L).toInt()
             val x = ((k ushr 26) and 0x3FFFFFFL).toInt()
             val y = (k and 0x3FFFFFFL).toInt()
-            val bmp = try { render(z, x, y) } catch (_: Throwable) { null }
+            val bmp = try { render((k ushr 58).toInt(), z, x, y) } catch (_: Throwable) { null }
             synchronized(lock) { inflight.remove(k) }
             if (stopped) return
             // nothing to show (no data yet, or the tile failed): no redraw, else the frame asks for the same tile again

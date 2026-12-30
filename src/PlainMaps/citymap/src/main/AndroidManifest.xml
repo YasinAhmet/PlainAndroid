@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Only the Sync button uses the network, and only over Wi-Fi (see Net.kt). -->
+    <!-- The Sync button (only over Wi-Fi, see Net.kt) and, while the user has the camera layer on, İBB's cameras. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Only while the location button is on and the app is on screen. -->
@@ -25,21 +25,12 @@
             android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Every city's sync runs in a process of its own (City.id is set per process, see MapsApp). -->
         <service
-            android:name=".SyncService"
+            android:name=".IstanbulSyncService"
             android:exported="false"
-            android:foregroundServiceType="dataSync" />
-
-        <!-- The Ankara tab: the same map code in its own process, so its City, data and caches never mix with
-             Istanbul's (City.id is set per process, see MapsApp). Data in files/ankara/, settings in "app_ankara". -->
-        <activity
-            android:name=".AnkaraActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
-            android:exported="false"
-            android:launchMode="singleTop"
-            android:process=":ankara"
-            android:theme="@style/map_AppTheme"
-            android:windowSoftInputMode="adjustResize" />
+            android:foregroundServiceType="dataSync"
+            android:process=":istanbul" />
 
         <service
             android:name=".AnkaraSyncService"
@@ -47,45 +38,17 @@
             android:foregroundServiceType="dataSync"
             android:process=":ankara" />
 
-        <!-- İzmir, Kocaeli and Antalya: the same, each in its own process (files/<id>/, settings "app_<id>"). -->
-        <activity
-            android:name=".IzmirActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
-            android:exported="false"
-            android:launchMode="singleTop"
-            android:process=":izmir"
-            android:theme="@style/map_AppTheme"
-            android:windowSoftInputMode="adjustResize" />
-
         <service
             android:name=".IzmirSyncService"
             android:exported="false"
             android:foregroundServiceType="dataSync"
             android:process=":izmir" />
 
-        <activity
-            android:name=".KocaeliActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
-            android:exported="false"
-            android:launchMode="singleTop"
-            android:process=":kocaeli"
-            android:theme="@style/map_AppTheme"
-            android:windowSoftInputMode="adjustResize" />
-
         <service
             android:name=".KocaeliSyncService"
             android:exported="false"
             android:foregroundServiceType="dataSync"
             android:process=":kocaeli" />
-
-        <activity
-            android:name=".AntalyaActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
-            android:exported="false"
-            android:launchMode="singleTop"
-            android:process=":antalya"
-            android:theme="@style/map_AppTheme"
-            android:windowSoftInputMode="adjustResize" />
 
         <service
             android:name=".AntalyaSyncService"

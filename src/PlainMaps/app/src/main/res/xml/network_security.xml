@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Everything is encrypted except İBB's traffic camera pictures: its media servers only speak http. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">ibb.gov.tr</domain>
+    </domain-config>
+</network-security-config>

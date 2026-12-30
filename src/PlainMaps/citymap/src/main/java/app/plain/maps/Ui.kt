@@ -115,6 +115,10 @@ class Icon(ctx: Context, val kind: Int) : View(ctx) {
         const val SEARCH = 4
         const val ROUTE = 5
         const val LIST = 6
+        const val STAR = 7
+        const val LAYERS = 8
+        const val FISH = 9
+        const val GRID = 10
     }
 
     var color = C.TEXT
@@ -170,6 +174,40 @@ class Icon(ctx: Context, val kind: Int) : View(ctx) {
                 p.style = Paint.Style.FILL
                 c.drawCircle(cx - 6 * d, cy + 6 * d, 2.8f * d, p)
                 c.drawCircle(cx + 6 * d, cy - 6 * d, 2.8f * d, p)
+            }
+            STAR -> {
+                path.rewind()
+                for (k in 0 until 10) {
+                    val r = (if (k % 2 == 0) 9.5f else 4.2f) * d
+                    val a = Math.toRadians(-90.0 + 36 * k)
+                    val x = cx + r * kotlin.math.cos(a).toFloat(); val y = cy + r * kotlin.math.sin(a).toFloat() + 0.7f * d
+                    if (k == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                path.close()
+                if (filled) p.style = Paint.Style.FILL_AND_STROKE
+                p.strokeWidth = 1.8f * d
+                c.drawPath(path, p)
+            }
+            LAYERS -> {
+                p.strokeWidth = 1.8f * d
+                path.rewind()
+                path.moveTo(cx, cy - 8 * d); path.lineTo(cx + 9 * d, cy - 3 * d); path.lineTo(cx, cy + 2 * d); path.lineTo(cx - 9 * d, cy - 3 * d); path.close()
+                path.moveTo(cx + 9 * d, cy + 1 * d); path.lineTo(cx, cy + 6 * d); path.lineTo(cx - 9 * d, cy + 1 * d)
+                path.moveTo(cx + 9 * d, cy + 5 * d); path.lineTo(cx, cy + 10 * d); path.lineTo(cx - 9 * d, cy + 5 * d)
+                c.drawPath(path, p)
+            }
+            FISH -> {
+                path.rewind()
+                path.moveTo(cx - 10 * d, cy)
+                path.quadTo(cx - 3 * d, cy - 8 * d, cx + 5 * d, cy); path.lineTo(cx + 10 * d, cy - 5 * d); path.lineTo(cx + 10 * d, cy + 5 * d); path.lineTo(cx + 5 * d, cy)
+                path.quadTo(cx - 3 * d, cy + 8 * d, cx - 10 * d, cy)
+                c.drawPath(path, p)
+                p.style = Paint.Style.FILL
+                c.drawCircle(cx - 5 * d, cy - 0.8f * d, 1.3f * d, p)
+            }
+            GRID -> {
+                p.strokeWidth = 1.8f * d
+                for ((x, y) in listOf(-9f to -7f, 1f to -7f, -9f to 2f, 1f to 2f)) c.drawRoundRect(cx + x * d, cy + y * d, cx + (x + 8) * d, cy + (y + 6) * d, 1.5f * d, 1.5f * d, p)
             }
             LIST -> {
                 for (k in -1..1) c.drawLine(cx - 3 * d, cy + k * 5.5f * d, cx + 8 * d, cy + k * 5.5f * d, p)

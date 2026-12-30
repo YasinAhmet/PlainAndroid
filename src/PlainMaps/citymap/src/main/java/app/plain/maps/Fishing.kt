@@ -1,0 +1,118 @@
+package app.plain.maps
+
+import android.content.Context
+import app.plain.lang.tr
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** The bundled fishing guide (shared/maps/fishing.json): which fish live where, how to catch them and what the rules say. */
+class Fishing(json: String) {
+    class Fish(
+        val id: String, val name: String, val latin: String, val sea: Boolean, val size: String, val most: String,
+        /** "15.4-15.6", "cyp" (the carp family's, by province), "X" (may not be caught) or "". */
+        val closed: String,
+        /** Best months, "9-12" or "10-4". */
+        val best: String, val deep: String, val bait: String, val gear: String, val how: String,
+    )
+
+    class Water(
+        val id: String, val kind: String, val name: String, val lat: Double, val lon: Double, val fish: List<Fish>, val about: String, val rules: String,
+        val deep: String, val box: DoubleArray?, val ring: DoubleArray?,
+    ) {
+        val sea get() = kind == "sea"; val lake get() = kind == "lake"; val spot get() = kind == "spot"
+
+        fun holds(la: Double, lo: Double): Boolean {
+            val r = ring ?: return box != null && lo >= box[0] && la >= box[1] && lo <= box[2] && la <= box[3]
+            var inside = false
+            var j = r.size - 2
+            for (i in r.indices step 2) {
+                if ((r[i + 1] > la) != (r[j + 1] > la) && lo < (r[j] - r[i]) * (la - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) inside = !inside
+                j = i
+            }
+            return inside
+        }
+
+        val area get() = box?.let { (it[2] - it[0]) * (it[3] - it[1]) } ?: 0.0
+    }
+
+    val fish: Map<String, Fish>
+    val waters: List<Water>
+
+    init {
+        val o = JSONObject(json)
+        fun two(a: JSONArray) = tr(a.getString(0), a.getString(1))
+        fun name(j: JSONObject) = tr(j.getString("en"), j.getString("tr"))
+        val m = LinkedHashMap<String, Fish>()
+        val f = o.getJSONObject("fish")
+        for (k in f.keys()) f.getJSONObject(k).let {
+            m[k] = Fish(k, name(it), it.getString("la"), it.getBoolean("sea"), it.getString("size"), it.getString("most"), it.getString("closed"),
+                it.getString("best"), it.getString("deep"), two(it.getJSONArray("bait")), two(it.getJSONArray("gear")), two(it.getJSONArray("how")))
+        }
+        fish = m
+        val w = o.getJSONArray("waters")
+        fun nums(a: JSONArray?) = a?.let { DoubleArray(it.length()) { i -> it.getDouble(i) } }
+        waters = List(w.length()) { i ->
+            w.getJSONObject(i).let {
+                Water(it.getString("id"), it.getString("kind"), name(it), it.getDouble("lat"), it.getDouble("lon"),
+                    it.getJSONArray("fish").let { a -> List(a.length()) { n -> m.getValue(a.getString(n)) } }, two(it.getJSONArray("about")), two(it.getJSONArray("rules")),
+                    it.optString("deep"), nums(it.optJSONArray("box")), nums(it.optJSONArray("ring")))
+            }
+        }
+    }
+
+    fun water(id: String) = waters.firstOrNull { it.id == id }
+
+    /** The lake with this point in it. */
+    fun lakeAt(lat: Double, lon: Double) = waters.firstOrNull { it.lake && it.holds(lat, lon) }
+
+    /** The smallest sea region around a point that is known to be sea. */
+    fun seaAt(lat: Double, lon: Double) = waters.filter { it.sea && it.holds(lat, lon) }.minByOrNull { it.area }
+
+    fun near(lat: Double, lon: Double) = waters.filter { !it.sea }.sortedBy { Geo.dist(lat, lon, it.lat, it.lon) }
+
+    fun watersOf(f: Fish) = waters.filter { f in it.fish }
+
+    companion object {
+        @Volatile private var it: Fishing? = null
+        private var lang = ""
+
+        fun get(ctx: Context): Fishing? = synchronized(this) {
+            val l = tr("en", "tr")
+            if (it == null || lang != l) try {
+                it = Fishing(ctx.assets.open("fishing.json").use { s -> s.readBytes().toString(Charsets.UTF_8) }); lang = l
+            } catch (_: Exception) { it = null }
+            it
+        }
+
+        /** Is [month] (1–12) within "9-12" or, over the new year, "10-4"? */
+        fun inMonths(range: String, month: Int): Boolean {
+            val p = range.split('-').mapNotNull { it.toIntOrNull() }
+            if (p.size != 2) return false
+            return if (p[0] <= p[1]) month in p[0]..p[1] else month >= p[0] || month <= p[1]
+        }
+
+        /** The closed season's dates at a place: the carp family's differ by province (table 6 of the communiqué). */
+        fun season(f: Fish, lat: Double, lon: Double): String =
+            if (f.closed != "cyp") f.closed else if (lat < 37.6 || lat < 39.3 && lon < 29.0) "1.3-31.5" else "15.3-15.6"
+
+        /** Is [day].[month] within "15.4-15.6" or "15.12-31.3" (both ends count)? */
+        fun closedOn(season: String, day: Int, month: Int): Boolean {
+            if (season == "X") return true
+            val p = season.split('-').map { it.split('.').mapNotNull { n -> n.toIntOrNull() } }
+            if (p.size != 2 || p.any { it.size != 2 }) return false
+            val a = p[0][1] * 100 + p[0][0]; val b = p[1][1] * 100 + p[1][0]; val x = month * 100 + day
+            return if (a <= b) x in a..b else x >= a || x <= b
+        }
+
+        private val MONTHS_EN = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+        private val MONTHS_TR = listOf("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")
+
+        fun month(m: Int) = tr(MONTHS_EN[m - 1], MONTHS_TR[m - 1])
+
+        /** "15 Nisan – 15 Haziran" from "15.4-15.6". */
+        fun dates(season: String) = season.split('-').joinToString(" – ") { it.split('.').let { p -> "${p[0]} ${month(p[1].toInt())}" } }
+
+        /** "Eylül – Aralık" from "9-12"; empty for the fish nobody may catch. */
+        fun months(range: String) = if (range.isEmpty()) "" else if (range == "1-12") tr("All year", "Yıl boyu") else range.split('-').joinToString(" – ") { month(it.toInt()) }
+    }
+}

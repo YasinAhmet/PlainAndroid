@@ -13,16 +13,17 @@ object Mode {
     const val CABLE = 3
     const val FERRY = 4
     const val TRAIN = 5
+    const val DOLMUS = 7
 
     fun name(m: Int) = when (m) {
         BUS -> tr("Bus", "Otobüs"); METRO -> "Metro"; TRAM -> tr("Tram", "Tramvay"); CABLE -> tr("Funicular / cable car", "Füniküler / teleferik")
-        FERRY -> tr("Ferry", "Vapur"); TRAIN -> tr("Train", "Tren")
+        FERRY -> tr("Ferry", "Vapur"); TRAIN -> tr("Train", "Tren"); DOLMUS -> "Dolmuş"
         else -> tr("Line", "Hat")
     }
 
     fun defaultColor(m: Int) = when (m) {
         BUS -> 0xFF26C6DA.toInt(); METRO -> 0xFFE53935.toInt(); TRAM -> 0xFFFB8C00.toInt(); CABLE -> 0xFF8D6E63.toInt()
-        FERRY -> 0xFF29B6F6.toInt(); TRAIN -> 0xFF5C6BC0.toInt(); else -> 0xFF9E9E9E.toInt()
+        FERRY -> 0xFF29B6F6.toInt(); TRAIN -> 0xFF5C6BC0.toInt(); DOLMUS -> 0xFF5B8DEF.toInt(); else -> 0xFF9E9E9E.toInt()
     }
 }
 
@@ -30,9 +31,10 @@ object Mode {
  * The offline database (files/data.db), written only by a sync and read by the app.
  * Bus data comes from İETT, rail/ferry lines, places and the map from OpenStreetMap.
  * Id ranges keep the two transit sources apart: rail/ferry stops ≥ 10 000 000,
- * lines ≥ 100 000, variants and their shapes ≥ 1 000 000.
+ * lines ≥ 100 000, variants and their shapes ≥ 1 000 000. Dolmuş lines are in a second, bundled file with the same tables
+ * ([dolmus], see shared/maps/tools/build_dolmus.py): stops ≥ 20 000 000, lines ≥ 200 000, variants and shapes ≥ 2 000 000.
  */
-class Store(val file: File) {
+class Store(val file: File, private val dolmus: () -> File? = { null }) {
     companion object {
         /** Most hits of one kind a search returns (a chain like A101 has a few thousand branches; the list fills in as it scrolls). */
         const val MAX_HITS = 10000
@@ -40,6 +42,11 @@ class Store(val file: File) {
         const val RAIL_STOP0 = 10_000_000
         const val RAIL_LINE0 = 100_000
         const val RAIL_VAR0 = 1_000_000
+        const val DOLMUS_STOP0 = 20_000_000
+        const val DOLMUS_LINE0 = 200_000
+        const val DOLMUS_VAR0 = 2_000_000
+        /** The route finder may use dolmuş lines. */
+        @Volatile var routeDolmus = true
 
         val SCHEMA = listOf(
             "CREATE TABLE meta(k TEXT PRIMARY KEY, v TEXT)",
@@ -63,6 +70,8 @@ class Store(val file: File) {
     }
 
     @Volatile private var db: SQLiteDatabase? = null
+    @Volatile private var db2: SQLiteDatabase? = null
+    val hasDolmus get() = db2 != null
     private val variants = LruCache<Int, Variant>(400)
     private val tripsCache = LruCache<Int, IntArray>(200)
     private val shapes = LruCache<Int, List<DoubleArray>>(120)
@@ -89,6 +98,8 @@ class Store(val file: File) {
             area = BBox.decode(meta("area"))
             hasLand = meta("land") == "1"
             landArea = BBox.decode(meta("land_area")) ?: area
+            // no dolmuş file (or a broken one): the city works without
+            db2 = try { dolmus()?.let { SQLiteDatabase.openDatabase(it.path, null, SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS) } } catch (_: Exception) { null }
             true
         } catch (_: Exception) {
             db = null
@@ -100,6 +111,8 @@ class Store(val file: File) {
     fun close() {
         db?.close()
         db = null
+        db2?.close()
+        db2 = null
         net = null
         noticeRefs = null
         variants.evictAll(); tripsCache.evictAll(); shapes.evictAll()
@@ -107,8 +120,18 @@ class Store(val file: File) {
 
     fun meta(k: String): String? = q("SELECT v FROM meta WHERE k=?", k) { it.getString(0) }.firstOrNull()
 
-    private fun <T> q(sql: String, vararg args: Any?, map: (android.database.Cursor) -> T): List<T> {
-        val d = db ?: return emptyList()
+    private fun <T> q(sql: String, vararg args: Any?, map: (android.database.Cursor) -> T): List<T> = q(db, sql, args, map)
+
+    /** From both files. */
+    private fun <T> both(sql: String, vararg args: Any?, map: (android.database.Cursor) -> T): List<T> =
+        q(db, sql, args, map).let { a -> if (db2 == null) a else a + q(db2, sql, args, map) }
+
+    /** From the file that has [id]. */
+    private fun <T> by(id: Int, dolmus0: Int, sql: String, vararg args: Any?, map: (android.database.Cursor) -> T): List<T> =
+        q(if (id >= dolmus0) db2 else db, sql, args, map)
+
+    private fun <T> q(from: SQLiteDatabase?, sql: String, args: Array<out Any?>, map: (android.database.Cursor) -> T): List<T> {
+        val d = from ?: return emptyList()
         val out = ArrayList<T>()
         try {
             d.rawQuery(sql, args.map { it?.toString() }.toTypedArray()).use { c -> while (c.moveToNext()) out.add(map(c)) }
@@ -117,8 +140,16 @@ class Store(val file: File) {
         return out
     }
 
-    fun cell(lvl: Int, x: Int, y: Int): ByteArray? =
-        q("SELECT data FROM cell WHERE lvl=? AND x=? AND y=?", lvl, x, y) { it.getBlob(0) }.firstOrNull()
+    fun cells(lvl: Int, x: Int, y: Int): List<ByteArray> =
+        both("SELECT data FROM cell WHERE lvl=? AND x=? AND y=?", lvl, x, y) { it.getBlob(0) }
+
+    /** The names on the map: towns, quarters, villages and the stations. */
+    fun labels(): List<Label> =
+        q("SELECT lon,lat,name,rank FROM poi WHERE cat=${Poi.PLACE} AND name<>'' ORDER BY rank,id") { Label(Geo.mx(it.getDouble(0)), Geo.my(it.getDouble(1)), it.getString(2), it.getInt(3)) } +
+            q("SELECT lon,lat,name FROM stop WHERE id>=$RAIL_STOP0 AND name<>''") { Label(Geo.mx(it.getDouble(0)), Geo.my(it.getDouble(1)), it.getString(2), Label.STATION) }
+
+    /** Frees what only the route finder needs. */
+    fun trim() { net = null }
 
     // ------------------------------------------------------------ stops & lines
     class StopR(val id: Int, val code: String, val name: String, val lat: Double, val lon: Double, val mode: Int)
@@ -126,12 +157,12 @@ class Store(val file: File) {
     private fun stopOf(c: android.database.Cursor) =
         StopR(c.getInt(0), c.getString(1) ?: "", c.getString(2) ?: "", c.getDouble(3), c.getDouble(4), c.getInt(5))
 
-    fun stop(id: Int) = q("SELECT id,code,name,lat,lon,mode FROM stop WHERE id=?", id) { stopOf(it) }.firstOrNull()
+    fun stop(id: Int) = by(id, DOLMUS_STOP0, "SELECT id,code,name,lat,lon,mode FROM stop WHERE id=?", id) { stopOf(it) }.firstOrNull()
 
     fun stops(ids: IntArray): Map<Int, StopR> {
         val out = HashMap<Int, StopR>()
         for (chunk in ids.distinct().chunked(400)) {
-            q("SELECT id,code,name,lat,lon,mode FROM stop WHERE id IN (${chunk.joinToString(",")})") { stopOf(it) }.forEach { out[it.id] = it }
+            both("SELECT id,code,name,lat,lon,mode FROM stop WHERE id IN (${chunk.joinToString(",")})") { stopOf(it) }.forEach { out[it.id] = it }
         }
         return out
     }
@@ -140,7 +171,7 @@ class Store(val file: File) {
     fun stopsNear(lat: Double, lon: Double, r: Double, limit: Int = 80): List<Pair<StopR, Double>> {
         val dLat = r / 111_320.0
         val dLon = r / (111_320.0 * kotlin.math.cos(Math.toRadians(lat)))
-        return q(
+        return both(
             "SELECT id,code,name,lat,lon,mode FROM stop WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?",
             lat - dLat, lat + dLat, lon - dLon, lon + dLon,
         ) { stopOf(it) }
@@ -162,18 +193,18 @@ class Store(val file: File) {
 
     fun variant(id: Int): Variant? {
         variants.get(id)?.let { return it }
-        return q("$VSQL WHERE v.id=?", id) { variantOf(it) }.firstOrNull()?.also { variants.put(id, it) }
+        return by(id, DOLMUS_VAR0, "$VSQL WHERE v.id=?", id) { variantOf(it) }.firstOrNull()?.also { variants.put(id, it) }
     }
 
     fun variantsOfLine(line: Int): List<Variant> =
-        q("$VSQL WHERE v.line=? ORDER BY v.ntrips DESC", line) { variantOf(it) }.onEach { variants.put(it.id, it) }
+        by(line, DOLMUS_LINE0, "$VSQL WHERE v.line=? ORDER BY v.ntrips DESC", line) { variantOf(it) }.onEach { variants.put(it.id, it) }
 
     /** (stop, variant, index of the stop in the variant) for these stops. */
     fun serving(stopIds: Collection<Int>): List<IntArray> {
         if (stopIds.isEmpty()) return emptyList()
         val out = ArrayList<IntArray>()
         for (chunk in stopIds.chunked(400)) {
-            out += q("SELECT stop,variant,idx FROM stop_variant WHERE stop IN (${chunk.joinToString(",")})") {
+            out += both("SELECT stop,variant,idx FROM stop_variant WHERE stop IN (${chunk.joinToString(",")})") {
                 intArrayOf(it.getInt(0), it.getInt(1), it.getInt(2))
             }
         }
@@ -182,6 +213,7 @@ class Store(val file: File) {
 
     /** Trips of a variant as triples: days mask, start second, duration seconds (sorted by start). */
     fun trips(variant: Int): IntArray {
+        if (variant >= DOLMUS_VAR0) return IntArray(0) // nobody publishes their times
         tripsCache.get(variant)?.let { return it }
         val l = q("SELECT days,start,dur FROM trip WHERE variant=? ORDER BY start", variant) {
             intArrayOf(it.getInt(0), it.getInt(1), it.getInt(2))
@@ -195,7 +227,7 @@ class Store(val file: File) {
     fun shape(id: Int): List<DoubleArray>? {
         if (id == 0) return null
         shapes.get(id)?.let { return it }
-        return q("SELECT data FROM shape WHERE id=?", id) { Codec.shape(it.getBlob(0)) }.firstOrNull()?.also { shapes.put(id, it) }
+        return by(id, DOLMUS_VAR0, "SELECT data FROM shape WHERE id=?", id) { Codec.shape(it.getBlob(0)) }.firstOrNull()?.also { shapes.put(id, it) }
     }
 
     /** The line drawn for a variant: its shape, or its stops joined when there is none. */
@@ -246,14 +278,14 @@ class Store(val file: File) {
         val out = ArrayList<Hit>()
         fun dist(lat: Double, lon: Double) = near?.let { Geo.dist(it.first, it.second, lat, lon) } ?: 0.0
         // lines: exact ref first, then prefix, then name matches
-        if (kinds and Kinds.LINES != 0) out += q(
+        if (kinds and Kinds.LINES != 0) out += both(
             "SELECT id,ref,name,mode,color FROM line WHERE norm LIKE ? ORDER BY (lower(ref)=?) DESC, (norm LIKE ?) DESC, length(ref), ref LIMIT $MAX_HITS",
             like, n, pre,
         ) { Hit(HitKind.LINE, it.getLong(0), it.getString(2) ?: "", Mode.name(it.getInt(3)), 0.0, 0.0, it.getInt(4), it.getString(1)) }
         // nearest first in SQL, as for places: "camii" matches thousands of stops, and an arbitrary 300 of them used to
         // miss the ones around the user
         val (ord, ordArgs) = nearest(near)
-        if (kinds and Kinds.STOPS != 0) out += q("SELECT id,code,name,lat,lon,mode FROM stop WHERE norm LIKE ?$ord LIMIT ${2 * MAX_HITS}", like, *ordArgs) { stopOf(it) }
+        if (kinds and Kinds.STOPS != 0) out += both("SELECT id,code,name,lat,lon,mode FROM stop WHERE norm LIKE ?$ord LIMIT ${2 * MAX_HITS}", like, *ordArgs) { stopOf(it) }
             .sortedBy { dist(it.lat, it.lon) }.distinctBy { it.name + "|" + (it.lat * 200).toInt() + "|" + (it.lon * 200).toInt() }.take(MAX_HITS)
             .map { Hit(HitKind.STOP, it.id.toLong(), it.name, tr(Mode.name(it.mode) + " stop", if (it.mode == Mode.FERRY) "İskele" else Mode.name(it.mode) + " durağı") + (if (it.code.isNotEmpty() && it.mode == Mode.BUS) " · ${it.code}" else ""), it.lat, it.lon, Mode.defaultColor(it.mode), null) }
         if (kinds and Kinds.PLACES != 0) out += placeHits(placesMatching(listOf(n), false, near, cats, MAX_HITS, light = true), near)
@@ -317,11 +349,12 @@ class Store(val file: File) {
             net?.let { return it }
             if (db == null) return null
             val ids = IntList(16000); val lat = DoubleList(32000)
-            q("SELECT id,lat,lon FROM stop") { c -> ids.add(c.getInt(0)); lat.add(c.getDouble(1), c.getDouble(2)) }
+            val read = if (routeDolmus) listOf(db, db2) else listOf(db)
+            for (f in read) q(f, "SELECT id,lat,lon FROM stop", emptyArray()) { c -> ids.add(c.getInt(0)); lat.add(c.getDouble(1), c.getDouble(2)) }
             val idx = HashMap<Int, Int>(ids.size * 2)
             for (i in 0 until ids.size) idx[ids[i]] = i
             val vId = IntList(); val vLine = IntList(); val vStops = ArrayList<IntArray>(); val vDists = ArrayList<IntArray>()
-            q("SELECT id,line,stops,dists FROM variant") { c ->
+            for (f in read) q(f, "SELECT id,line,stops,dists FROM variant", emptyArray()) { c ->
                 val st = Codec.ints(c.getBlob(2))
                 val ix = IntArray(st.size) { idx[st[it]] ?: -1 }
                 val d = Codec.ints(c.getBlob(3))
@@ -348,14 +381,15 @@ class Store(val file: File) {
     /** Line numbers that have a current announcement. */
     fun noticed(): Set<String> = noticeRefs ?: q("SELECT DISTINCT ref FROM notice") { it.getString(0) ?: "" }.toHashSet().also { noticeRefs = it }
 
-    fun lineRow(id: Int) = q("SELECT ref,name,mode,color FROM line WHERE id=?", id) { arrayOf<Any>(it.getString(0) ?: "", it.getString(1) ?: "", it.getInt(2), it.getInt(3)) }.firstOrNull()
+    fun lineRow(id: Int) = by(id, DOLMUS_LINE0, "SELECT ref,name,mode,color FROM line WHERE id=?", id) { arrayOf<Any>(it.getString(0) ?: "", it.getString(1) ?: "", it.getInt(2), it.getInt(3)) }.firstOrNull()
 
     fun counts(): String {
         fun n(sql: String) = q(sql) { it.getLong(0) }.firstOrNull() ?: 0L
         val bus = n("SELECT count(*) FROM line WHERE mode=0"); val rail = n("SELECT count(*) FROM line WHERE mode>0")
         val stops = n("SELECT count(*) FROM stop"); val places = n("SELECT count(*) FROM poi WHERE cat<>${Poi.PLACE}")
-        return tr("$bus bus lines · $rail rail/ferry lines · $stops stops · $places places",
-            "$bus otobüs hattı · $rail raylı/vapur hattı · $stops durak · $places yer")
+        val dol = q(db2, "SELECT count(*) FROM line", emptyArray()) { it.getLong(0) }.firstOrNull() ?: 0L
+        return tr("$bus bus lines · $rail rail/ferry lines · ", "$bus otobüs hattı · $rail raylı/vapur hattı · ") + (if (dol > 0) tr("$dol dolmuş lines · ", "$dol dolmuş hattı · ") else "") +
+            tr("$stops stops · $places places", "$stops durak · $places yer")
     }
 }
 
