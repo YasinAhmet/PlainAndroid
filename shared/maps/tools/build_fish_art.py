@@ -4,11 +4,13 @@
   build_fish_art.py [ID…]
 
 The pictures are drawn here from the species' proportions, colours and marks (fish_species.py, by fishdraw.py): no photo or other
-picture is used. All are to one standard: from the side, the same length, the same light, facing left. Only sole and flounder face
-right, because both their eyes lie on that side. Needs python3-cairo, python3-numpy, python3-scipy and python3-pil."""
+picture is used, and nothing is flat: artkit.py works out how light falls on scales, bones, fins and wet skin. All are to one standard: from the side, the same length, the same light, facing left. Only sole and flounder face
+right, because both their eyes lie on that side. Needs python3-cairo, python3-numpy and python3-pil. About half a minute each;
+ART_SS=1 draws quick drafts, ART_JOBS sets how many are drawn at once."""
 from multiprocessing import Pool
 from pathlib import Path
 import json
+import os
 import sys
 
 import fish_species as species
@@ -51,9 +53,9 @@ izmarit|10–18|25|.5,-.08,Gövde ortasında koyu leke,Dark blotch mid-body;.55,
 kupes|15–25|35|.6,-.1,Boyuna 3–5 altın sarısı çizgi,3–5 golden lines lengthwise;.09,-.12,İri göz,Large eye;.05,.2,Çok küçük ağız,Very small mouth|Melanurun kuyruk sapında siyah leke vardır.|Saddled bream has a black spot at the tail root.
 sinarit|35–60|100|.07,.35,Öne çıkan köpek dişleri,Protruding canine teeth;.5,-.6,Mavi benekli mavimsi–pembe sırt,Blue-pink back with blue dots;.12,-.7,Güçlü ve eğimli alın,Strong sloping forehead|Mercan küçüktür ve köpek dişi yoktur.|Pandora is small and has no canines.
 akya|40–90|200|.45,0,Dalgalı koyu yan çizgi,Wavy dark lateral line;.5,-1.12,Sivri uzayan sırt yüzgeci,Pointed dorsal fin lobe;.52,1.12,Aynı biçimde anüs yüzgeci,Matching anal fin lobe|Sarıkuyrukta gözden geçen koyu bant ve yanda sarı şerit vardır.|Amberjack has a dark band through the eye and a yellow stripe.
-sarikuyruk|40–100|190|.16,-.55,Gözden enseye çıkan koyu bant,Dark band from the eye to the nape;.6,-.15,Yanda amber sarısı şerit,Amber stripe on the flank;1.2,.6,Sarımsı çatal kuyruk,Yellowish forked tail|Akyanın yan çizgisi dalgalıdır, sarı şeridi yoktur.|Leerfish has a wavy lateral line and no yellow stripe.
+sarikuyruk|40–100|190|.16,-.55,Gözden enseye çıkan koyu bant,Dark band from the eye to the nape;.6,-.15,Yanda amber sarısı şerit,Amber stripe on the flank;1.12,.38,Sarımsı çatal kuyruk,Yellowish forked tail|Akyanın yan çizgisi dalgalıdır, sarı şeridi yoktur.|Leerfish has a wavy lateral line and no yellow stripe.
 lambuka|50–100|200|.3,-1.09,Baştan kuyruğa tek sırt yüzgeci,One dorsal fin from head to tail;.03,-.5,Dik alın (erkekte daha belirgin),Steep forehead (stronger in males);.55,.2,Yeşil–sarı gövdede mavi benekler,Blue dots on a green and gold body|Benzeri yoktur; öldükten sonra rengi hızla solar.|Unlike any other; its colours fade quickly after death.
-yaziliorkinos|45–80|120|.7,-.6,Sırtın arka yarısında dalgalı çizgiler,Wavy lines on the rear half of the back;.36,.5,Göğüs yüzgeci altında koyu benekler,Dark spots below the pectoral fin;.3,-1.1,Öne doğru yükselen ilk sırt yüzgeci,First dorsal fin tall in front|Palamutun çizgileri düz ve eğiktir, karnında benek yoktur.|Bonito has straight slanting lines and no belly spots.
+yaziliorkinos|45–80|120|.7,-.6,Sırtın arka yarısında dalgalı çizgiler,Wavy lines on the rear half of the back;.36,.5,Göğüs yüzgeci altında koyu benekler,Dark spots below the pectoral fin;.33,-1.06,Öne doğru yükselen ilk sırt yüzgeci,First dorsal fin tall in front|Palamutun çizgileri düz ve eğiktir, karnında benek yoktur.|Bonito has straight slanting lines and no belly spots.
 lagos|40–80|120|.22,.12,Yanakta üç açık renk çizgi,Three pale lines on the cheek;1.18,.0,Yuvarlak ve açık kenarlı kuyruk,Rounded tail with a pale edge;.56,-.3,Silik dik koyu bantlar,Faint dark upright bands|Orfoz koyu kahverengidir, açık lekelidir ve avı yasaktır.|Dusky grouper is dark brown with pale blotches, and protected.
 orfoz|50–90|150|.55,-.4,Koyu kahve gövdede açık lekeler,Pale blotches on a dark brown body;1.18,0,Beyaz kenarlı yuvarlak kuyruk,Rounded tail with a white edge;.45,-1.08,Turuncu kenarlı sırt yüzgeci,Dorsal fin edged in orange|Lagosun yanağında açık çizgiler vardır. Orfoz yakalanırsa hemen bırakın.|White grouper has pale cheek lines. Release a dusky grouper at once.
 iskarmoz|30–60|165|.06,.2,Sivri dişli uzun çeneler,Long jaws with fang-like teeth;.6,-.5,Sırttan inen koyu çizgiler,Dark bars from the back;.6,-1.05,Birbirinden çok uzak iki sırt yüzgeci,Two dorsal fins far apart|Zargananın çeneleri gaga gibi uzundur, tek sırt yüzgeci vardır.|Garfish has a true beak and one dorsal fin.
@@ -89,7 +91,7 @@ def make(line):
     im = f.draw(flat=True, shine=.12) if i in FLAT else f.draw()
     box = im.getchannel("A").getbbox()
     assert box[0] > 3 and box[1] > 3 and box[2] < W - 3 and box[3] < H - 3, (i, box)
-    im.resize((W * 3 // 4, H * 3 // 4)).save(OUT / f"{i}.webp", quality=84, alpha_quality=90, method=6)
+    im.save(OUT / f"{i}.webp", quality=80, alpha_quality=88, method=6)
     out = []
     for m in marks.split(";"):
         p = m.split(",")
@@ -102,8 +104,8 @@ def make(line):
 def main():
     OUT.mkdir(exist_ok=True)
     lines = NOTES.strip().splitlines()
-    with Pool() as p:
-        looks = dict(p.map(make, [l for l in lines if not sys.argv[1:] or l.split("|")[0] in sys.argv[1:]]))
+    with Pool(int(os.environ.get("ART_JOBS", 0)) or None) as p:
+        looks = dict(p.imap(make, [l for l in lines if not sys.argv[1:] or l.split("|")[0] in sys.argv[1:]]))
     f = OUT / "looks.json"
     if sys.argv[1:]:
         looks = json.loads(f.read_text(encoding="utf-8")) | looks
