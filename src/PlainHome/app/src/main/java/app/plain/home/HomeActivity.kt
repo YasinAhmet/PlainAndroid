@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.content.res.Configuration
 import android.graphics.Typeface
@@ -55,7 +56,7 @@ import java.util.concurrent.RejectedExecutionException
  * (the user's old HiOS folders). Stock apps outside those sections are hidden on the user's
  * phone; a fresh install (a friend's phone) shows them and puts its dialer + SMS app in Temel.
  * Dark by default; the ◐ button switches to light and the choice is remembered.
- * Long-press an icon: the app's own shortcuts, App info / Move to / Hide. Long-press the clock: show hidden apps again.
+ * Long-press an icon: the app's own shortcuts, App info / Uninstall / Hide / Move to. Long-press the clock: show hidden apps again.
  * Home while already home: closes an open menu and scrolls back to the top.
  */
 class HomeActivity : Activity() {
@@ -445,6 +446,11 @@ class HomeActivity : Activity() {
         catch (_: Exception) { Toast.makeText(this, tr("Can't open that", "Açılamadı"), Toast.LENGTH_SHORT).show() }
     }
 
+    /** Apps that came with the phone can't be removed, only their updates; and the home screen doesn't offer to remove itself. */
+    private fun canUninstall(pkg: String): Boolean = pkg != packageName && try {
+        packageManager.getApplicationInfo(pkg, 0).flags and ApplicationInfo.FLAG_SYSTEM == 0
+    } catch (_: PackageManager.NameNotFoundException) { false }
+
     private fun appMenu(@Suppress("UNUSED_PARAMETER") anchor: View, e: AppEntry) {
         val current = Layout.sectionOf(e, overrides(), phoneDefaults)
         val sheet = Sheet(this).header(e.label, tr("In “${sectionName(current)}”", "“${sectionName(current)}” bölümünde")) { iv ->
@@ -458,7 +464,9 @@ class HomeActivity : Activity() {
             sheet.section(null)
         }
         sheet.item(Ic.INFO, tr("App info", "Uygulama bilgisi"), more = true) { open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${e.pkg}"))) }
-            .item(Ic.EYE_OFF, tr("Hide", "Gizle"), sub = tr("Long-press the clock to bring it back", "Geri getirmek için saate uzun basın")) {
+        if (canUninstall(e.pkg)) sheet.item(Ic.DELETE, tr("Uninstall", "Kaldır"), sub = tr("Android asks first. The app's data goes with it.",
+            "Önce Android sorar. Uygulamanın verileri de silinir."), danger = true) { open(Intent(Intent.ACTION_DELETE, Uri.parse("package:${e.pkg}"))) }
+        sheet.item(Ic.EYE_OFF, tr("Hide", "Gizle"), sub = tr("Long-press the clock to bring it back", "Geri getirmek için saate uzun basın")) {
                 prefs.edit().putStringSet("hidden", hidden() + e.key).apply()
                 refreshGrid()
                 Toast.makeText(this@HomeActivity, tr("Hidden. Long-press the clock to bring it back.", "Gizlendi. Geri getirmek için saate uzun basın."), Toast.LENGTH_LONG).show()
