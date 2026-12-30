@@ -22,8 +22,9 @@ Everything that differs between the cities is in `City.kt`. Each app shows:
 | **Tap a place dot** (zoom 16+) | Address, opening hours, phone (tap to dial), website, plus the lines within 400 m. |
 | **Tap a line in a list** | Its route and stops on the map, with the stop list and the next time at each stop. Also: **Other direction**, **Variants**, **Timetable** (weekdays / Saturday / Sunday, at the chosen stop). |
 | **Search bar** | Lines (e.g. `500T`, `M2`), stops, places and streets. Turkish letters are optional (`kadikoy` finds Kadıköy). |
-| **Route button** (top bar, next to Settings) | The contact route finder. Set From and To on the map, from your last location, or with **Route from/to here** on a stop, place or tapped point. It returns the 3 best options. Options are ordered by fewest changes first, then shortest ride. Lines that don't run in the next two hours (night lines by day) go to the back. Tap an option for its legs and changes, and to save it. |
-| **My routes ▾** (or **hold the Route button**) | Saved routes. Tap one to open it (the route is found again and the saved line sequence is selected, even when it isn't among the 3 best right now) or delete it. If its lines no longer connect the two places after a sync, a note says so and today's options are shown. |
+| **Route button** (top bar, next to Settings) | Journeys by public transport, by the clock. Set From and To on the map, from your last location, or with **Route from/to here** on a stop, place or tapped point. Choose *Now*, *Leave at* or *Arrive by*. Each journey is a strip on a common time axis with how sure its changes are and when you are there if one fails. *Options*: kinds of line, number of rides, time to spare at a change. Tap a journey for its rides, and to save or share it. |
+| **If you miss it** (on a ride) | A strip of what to take, by the time you get to the stop: drag along it. Below: the next one, other lines and other ways, with what each costs. Tap one to take it. **I missed it** searches again from that stop. |
+| **My routes ▾** (or **hold the Route button**) | Saved routes. Tap one to open it (the route is found again and the saved line sequence is selected, even when it isn't the best one right now) or delete it. If its lines no longer connect the two places after a sync, a note says so and today's options are shown. |
 | **Location button** | Off at every start. The last fix is remembered across restarts and drawn grey once it is more than a minute old. One tap starts GPS and follows you. A second tap after panning centres on you again; a tap while following turns it off. **Hold** it to turn location off at once. Location also stops whenever the app leaves the screen. |
 | **Settings › Full sync** | Downloads everything again over Wi-Fi. |
 | **Settings › Situational sync** | Fetches the operator's current announcements (shown with ⚠ on lines, stops and in lists) and today's departure times for all bus lines, without downloading the map. Istanbul: İETT's web services, about 30 s. Ankara: EGO's announcement list and timetable pages, a few minutes. |
@@ -47,7 +48,7 @@ Everything that differs between the cities is in `City.kt`. Each app shows:
 | City map, places, rail/ferry lines | BBBike weekly extract `Istanbul.osm.pbf` (45 MB) | Covers 28.66–29.27 E, 40.90–41.27 N. Read by `Pbf.kt` in three streaming passes. |
 | Outer districts | Overpass API, squares of 0.25° | Best effort. If the server is busy a square is left out, Settings says how many, and the next sync tries again. |
 
-**How the route finder works (`Router.kt`).** It doesn't calculate walking or follow streets. It starts from the stops within 500 m of A. Each round rides every line reachable so far to all of its later stops. Lines "contact" where their stops are within 250 m of each other, which is where a change can happen. A journey ends at a stop within 500 m of B. At most 2 changes are allowed. On the full İETT network it takes about 0.1 s.
+**How the journey planner works (`TransitPlan.kt`).** Three sweeps over the timetables. Forward from A: the earliest one can be at every stop, by rides taken (RAPTOR). Backward from B: the latest one may be there and still arrive. What lies between the two is then valued from the end: for every vehicle at every stop, when one is *expected* at B by taking it, counting usual delays, so a change that often fails is worth what comes after it. Journeys and every "what if I miss it" are read out of these values. Walking is only to, from and between stops (250 m; 400 m at big stations), from straight lines. Arithmetic is in whole numbers so the desktop's `transit.c` gives the same answers; `TransitPlanTest` compares them. Checked on the whole of İstanbul with `TRANSIT_REAL` (a file of `linux/PlainMaps/tests/transit_cases.py real FILE CITY`) and `TRANSIT_TIMES`.
 
 **Situational sync.** It uses İETT's SOAP services `Duyurular.asmx/GetDuyurular_json` (announcements) and `PlanlananSeferSaati.asmx/GetPlanlananSeferSaati_json` (planned departures per line). The planned times are keyed by the same route codes as the published timetable. Trip lengths keep the published timetable's typical duration. The sync works on a copy of the database and swaps it in when done.
 
@@ -153,7 +154,10 @@ A log of every sync is in `Android/data/<package>/files/sync.log`. Read Istanbul
 | `TileRenderer.kt` | Draws 256-px tiles from cells, on background threads |
 | `MapView.kt` | Pan and zoom, with live overlays drawn on top |
 | `Store.kt` | Database schema, queries and timetable arithmetic |
-| `Router.kt` | Contact route finder (line network and rounds) |
+| `TransitPlan.kt` | The journey planner, the same as the desktop's `transit.c` |
+| `Journeys.kt` | Its network from the city's lines and `times_<city>.json`; journeys and their forks |
+| `JourneyPages.kt`, `JourneyViews.kt` | The route pages and their strips |
+| `LineShape.kt` | The part of a line's drawing between two stops |
 | `Situational.kt` | Situational sync (İETT or EGO announcements and times) |
 | `Style.kt` | The line-look multipliers from Settings |
 | `MainActivity.kt` | Search bar, bottom sheet screens, settings |

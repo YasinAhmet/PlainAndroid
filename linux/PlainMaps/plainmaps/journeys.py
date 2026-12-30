@@ -298,8 +298,8 @@ class Leg:
         return self.net.shape(self.p, self.i, self.j)
 
     def best(self, t):
-        """What to take when one is at the stop at [t]: the way that is there first."""
-        return min((w for w in self.ways if w.by >= t), key=lambda w: (w.arrive, -w.dep), default=None)
+        """What to take when one is at the stop at [t]: the way that is there first; of equal ones the planned one, else the next to come."""
+        return min((w for w in self.ways if w.by >= t), key=lambda w: (w.arrive, w.dep != self.dep, w.dep), default=None)
 
 
 class Journey:

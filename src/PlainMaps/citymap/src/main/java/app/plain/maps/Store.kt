@@ -34,7 +34,7 @@ object Mode {
  * lines ≥ 100 000, variants and their shapes ≥ 1 000 000. Dolmuş lines are in a second, bundled file with the same tables
  * ([dolmus], see shared/maps/tools/build_dolmus.py): stops ≥ 20 000 000, lines ≥ 200 000, variants and shapes ≥ 2 000 000.
  */
-class Store(val file: File, private val dolmus: () -> File? = { null }) {
+class Store(val file: File, private val metrobus: Boolean = false, private val times: () -> String? = { null }, private val dolmus: () -> File? = { null }) {
     companion object {
         /** Most hits of one kind a search returns (a chain like A101 has a few thousand branches; the list fills in as it scrolls). */
         const val MAX_HITS = 10000
@@ -45,9 +45,6 @@ class Store(val file: File, private val dolmus: () -> File? = { null }) {
         const val DOLMUS_STOP0 = 20_000_000
         const val DOLMUS_LINE0 = 200_000
         const val DOLMUS_VAR0 = 2_000_000
-        /** The route finder may use dolmuş lines. */
-        @Volatile var routeDolmus = true
-
         val SCHEMA = listOf(
             "CREATE TABLE meta(k TEXT PRIMARY KEY, v TEXT)",
             "CREATE TABLE stop(id INTEGER PRIMARY KEY, code TEXT, name TEXT, norm TEXT, lat REAL, lon REAL, mode INTEGER)",
@@ -341,35 +338,36 @@ class Store(val file: File, private val dolmus: () -> File? = { null }) {
             .map { Hit(HitKind.PLACE, it.id, it.name.ifEmpty { it.label }, it.label, it.lat, it.lon, Poi.color(it.cat), null) }
     }
 
-    // ------------------------------------------------------------ route finding
-    @Volatile private var net: Network? = null
+    // ------------------------------------------------------------ journeys
+    @Volatile private var net: Journeys.Net? = null
 
-    /** The line network for the route finder, built once per opened database (about a second). */
-    fun network(): Network? {
+    /** The network for [Journeys], built once per opened database (a second or two). */
+    fun network(): Journeys.Net? {
         net?.let { return it }
         synchronized(this) {
             net?.let { return it }
             if (db == null) return null
-            val ids = IntList(16000); val lat = DoubleList(32000)
-            val read = if (routeDolmus) listOf(db, db2) else listOf(db)
-            for (f in read) q(f, "SELECT id,lat,lon FROM stop", emptyArray()) { c -> ids.add(c.getInt(0)); lat.add(c.getDouble(1), c.getDouble(2)) }
-            val idx = HashMap<Int, Int>(ids.size * 2)
-            for (i in 0 until ids.size) idx[ids[i]] = i
-            val vId = IntList(); val vLine = IntList(); val vStops = ArrayList<IntArray>(); val vDists = ArrayList<IntArray>()
-            for (f in read) q(f, "SELECT id,line,stops,dists FROM variant", emptyArray()) { c ->
-                val st = Codec.ints(c.getBlob(2))
-                val ix = IntArray(st.size) { idx[st[it]] ?: -1 }
-                val d = Codec.ints(c.getBlob(3))
-                if (ix.size >= 2 && ix.none { it < 0 } && d.size == ix.size) {
-                    vId.add(c.getInt(0)); vLine.add(c.getInt(1)); vStops.add(ix); vDists.add(d)
+            val stops = ArrayList<Journeys.StopRow>(16000); val variants = ArrayList<Journeys.VariantRow>(4000); val trips = IntList(400_000)
+            val road = Regex("900\\d{3}") // the codes of metrobüs stations
+            for (f in listOf(db, db2)) {
+                q(f, "SELECT id,code,name,lat,lon,mode FROM stop ORDER BY id", emptyArray()) { c ->
+                    val m = c.getInt(5)
+                    stops.add(Journeys.StopRow(c.getInt(0), c.getString(2) ?: "", c.getDouble(3), c.getDouble(4), if (metrobus && m == Mode.BUS && road.matches(c.getString(1) ?: "")) Journeys.METROBUS else m))
+                }
+                q(f, "$VSQL ORDER BY v.id", emptyArray()) { c ->
+                    val v = variantOf(c)
+                    variants.add(Journeys.VariantRow(v.id, v.line, v.ref, v.lineName, if (metrobus && v.mode == Mode.BUS && v.ref in Journeys.METROBUS_REFS) Journeys.METROBUS else v.mode, v.color, v.stops, v.dists))
                 }
             }
-            val a = lat.toArray()
-            return Network(
-                ids.toArray(), DoubleArray(ids.size) { a[2 * it] }, DoubleArray(ids.size) { a[2 * it + 1] },
-                vId.toArray(), vLine.toArray(), vStops.toTypedArray(), vDists.toTypedArray(),
-            ).also { net = it }
+            q("SELECT variant,days,start,dur FROM trip ORDER BY variant,start,days,dur") { c -> for (k in 0..3) trips.add(c.getInt(k)) }
+            return Journeys.Net(Journeys.Source(stops, variants, trips.toArray(), times())).also { net = it }
         }
+    }
+
+    /** A line between its stops [i] and [j], in normalised mercator. */
+    fun shape(n: Journeys.Net, p: Journeys.Pattern, i: Int, j: Int): List<DoubleArray> {
+        val at = DoubleArray(2 * (j - i + 1)) { k -> val s = p.stops[i + k / 2]; if (k % 2 == 0) n.lon[s] else n.lat[s] }
+        return LineShape.cut(variant(p.variant)?.let { shape(it.shape) } ?: emptyList(), at).map { Pieces.merc(it) }
     }
 
     // ------------------------------------------------------------ situational notices (İETT announcements)

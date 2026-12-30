@@ -1,4 +1,5 @@
 """The journey pages: where from and to and when, the ways found on one time axis, and one of them step by step with its forks."""
+import threading
 import time
 
 from gi.repository import Adw, Gdk, GLib, Gtk
@@ -45,7 +46,7 @@ def about(l, t):
 
 class JourneyPages:
     """Mixed into the CityPanel, which has the panel [p], the map [view], the window [win] and the two ends [a] and [b]."""
-    timer, asked, nets = 0, 0, None
+    timer, asked, nets, building = 0, 0, None, threading.Lock()
 
     # ---------------------------------------------------------------- the network and what is asked
     def network(self):
@@ -54,10 +55,10 @@ class JourneyPages:
             w, so, e, n = s.area
             return any(w - .3 < q[1] < e + .3 and so - .3 < q[0] < n + .3 for q in (self.a, self.b) if q)
         k = tuple(s for s in self.stores if there(s)) or tuple(self.stores)
-        nets = self.nets
-        if not nets or nets[0] != k:
-            nets = self.nets = k, journeys.Network(k)
-        return nets[1]
+        with self.building:  # asked for by the page and by a search at once: built once
+            if not self.nets or self.nets[0] != k:
+                self.nets = k, journeys.Network(k)
+            return self.nets[1]
 
     def _want(self):
         """The search's options from the settings."""
@@ -273,6 +274,8 @@ class JourneyPages:
             add(note(tr("No line stops near ", "Yakınında durak yok: ") + tr(" and ", " ve ").join(n for n, f in ((tr("the start", "başlangıç"), r.far[0]), (tr("the end", "varış"), r.far[1])) if f)
                      + tr("; the rest is on foot.", "; kalanı yürüyerek.")))
         lo, hi = min(j.leave for j in js), max(j.arrive for j in js)
+        if self.when != "arrive" and lo > r.asked + 5400:
+            add(note(tr(f"Nothing gets there sooner by leaving earlier: the first way leaves at {Times.clock(lo)}.", f"Daha erken çıkmak daha erken varmayı sağlamıyor: ilk yol {Times.clock(lo)} çıkışlı."), "warn"))
         hi = max(hi, min(max(j.late for j in js), hi + (hi - lo) // 3))
         h = Gtk.Box(margin_top=6)
         h.append(button(tr("Earlier", "Önce"), lambda: self._shift(-1200), "go-previous-symbolic", tr("20 minutes earlier", "20 dakika önce"), ("flat",)))
@@ -325,7 +328,7 @@ class JourneyPages:
             more.insert(0, tr("leave now", "hemen çıkın") if m <= 0 else tr(f"leave in {m} min", f"{m} dk sonra çıkın"))
         v.append(label(" · ".join(more), "sub", wrap=True))
         if len(j.legs) > 1:
-            v.append(self._trust(j))
+            v.append(self._trust(r, j))
         if any(l.last for l in j.legs):
             l = next(l for l in j.legs if l.last)
             v.append(label(self._dont_miss(j, l), "sub", "warn", wrap=True))
@@ -360,14 +363,15 @@ class JourneyPages:
         cost = lasting(l.missed[0].arrive - j.arrive)
         return tr(f"Don't miss {l.ref} at {t}: the next way is there {cost} later", f"{t} {l.ref} kaçmasın: sonraki yol {cost} geç varır")
 
-    def _trust(self, j):
+    def _trust(self, r, j):
         """How sure the changes are, and what happens otherwise."""
         h = Gtk.Box(spacing=7)
-        h.append(dot((GREEN, AMBER, AMBER, RED)[j.risk], 9))
+        over = r.when == "arrive" and j.arrive <= r.asked < j.late
+        h.append(dot((AMBER if over else GREEN, AMBER, AMBER, RED)[j.risk], 9))
         t = (tr("Safe changes", "Rahat aktarma"), tr("Safe changes, but don't miss the last one", "Aktarmalar rahat, ama sonuncuyu kaçırmayın"),
              tr("Changes are a bit tight", "Aktarmalar biraz sıkışık"), tr("A change is likely missed", "Aktarma kaçabilir"))[j.risk]
         if j.late > j.arrive + 60:
-            t += tr(f"; if one fails: {at_day(j.late)}", f"; kaçarsa varış {at_day(j.late)}")
+            t += tr(f"; if one fails: {at_day(j.late)}", f"; kaçarsa varış {at_day(j.late)}") + (tr(", too late", ", geç kalırsınız") if over else "")
         h.append(label(t, "sub", wrap=True))
         return h
 
@@ -408,7 +412,7 @@ class JourneyPages:
         clock = label("", "note", wrap=True, margin_top=4)
         p.fill(Strip(j, colors, j.leave, max(j.arrive, min(j.late, j.arrive + (j.arrive - j.leave) // 2))),
                label(f"{lasting(j.arrive - j.leave)} · {self._changes(j)} · " + tr(f"{lasting(j.walk)} on foot", f"{lasting(j.walk)} yürüme"), "sub", wrap=True, margin_top=4),
-               self._trust(j) if len(j.legs) > 1 else None, clock)
+               self._trust(r, j) if len(j.legs) > 1 else None, clock)
         if r.when != "now":
             clock.set_label((tr("To be there by ", "En geç varış: ") if r.when == "arrive" else tr("Leaving from ", "En erken çıkış: ")) + f"{day_name(r.day0 + r.asked)} {Times.clock(r.asked)}")
         self.live.append(lambda now: self._say(clock, j, now) if 0 <= now - j.leave + 5400 and now < j.arrive + 600 else None)

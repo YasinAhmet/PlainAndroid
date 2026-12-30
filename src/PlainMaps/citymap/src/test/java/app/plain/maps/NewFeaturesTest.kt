@@ -4,52 +4,9 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
 
-/** Departure/arrival times, cards, names, sea depth, the fishing guide, saved places and cameras. */
+/** Cards, names, sea depth, the fishing guide, saved places and cameras. */
 class NewFeaturesTest {
     private val shared = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "shared/maps") }.first { File(it, "depth.bin").exists() }
-    private val day = Planner.Days(1) // a Monday
-
-    /** Every day, [every] minutes from [from] to [to] o'clock, [dur] minutes long. */
-    private fun trips(from: Int, to: Int, every: Int, dur: Int, days: Int = 127) =
-        (from * 60 until to * 60 step every).flatMap { listOf(days, it * 60, dur * 60) }.toIntArray()
-
-    private fun ride(t: IntArray, mode: Int = Mode.BUS) = Planner.Ride(t, intArrayOf(0, 5000, 10000), 0, 2, mode)
-    private fun hm(h: Int, m: Int) = h * 3600 + m * 60
-
-    @Test fun leaveAt() {
-        val r = Planner.forward(listOf(listOf(ride(trips(6, 23, 30, 40))), listOf(ride(trips(6, 23, 20, 10)))), intArrayOf(300, 120, 300), hm(9, 0), day)!!
-        // 5 min walk → the 9:30 (the 9:00 is gone) → 10:10, change 2 min → 10:20 → 10:30 → 5 min walk
-        assertEquals(hm(9, 30), r.steps[0].dep); assertEquals(hm(10, 20), r.steps[1].dep); assertEquals(hm(10, 35), r.arrive); assertEquals(hm(9, 25), r.leave)
-        assertFalse(r.est)
-    }
-
-    @Test fun arriveBy() {
-        val legs = listOf(listOf(ride(trips(6, 23, 30, 40))), listOf(ride(trips(6, 23, 20, 10))))
-        val r = Planner.backward(legs, intArrayOf(300, 120, 300), hm(10, 40), day)!!
-        assertEquals(hm(10, 20), r.steps[1].dep); assertEquals(hm(9, 30), r.steps[0].dep); assertEquals(hm(9, 24), r.leave)
-        assertTrue(r.arrive <= hm(10, 40))
-        // leaving when told to really gets there in time
-        assertTrue(Planner.forward(legs, intArrayOf(300, 120, 300), r.leave, day)!!.arrive <= hm(10, 40))
-        assertNull(Planner.backward(legs, intArrayOf(300, 120, 300), hm(-20, 0), Planner.Days(1).let { it }).takeIf { it != null && it.leave > hm(-20, 0) })
-    }
-
-    @Test fun midnightAndDays() {
-        val night = listOf(listOf(ride(trips(23, 25, 30, 40)))) // 23:00 … 00:30 of the evening's service
-        val r = Planner.backward(night, intArrayOf(0, 0), hm(1, 0), day)!!
-        assertEquals(hm(0, 0), r.steps[0].dep) // last evening's 24:00
-        assertEquals(hm(24, 40), Planner.forward(night, intArrayOf(0, 0), hm(23, 40), day)!!.arrive)
-        val sunday = listOf(listOf(ride(trips(8, 20, 60, 30, 1 shl 6))))
-        assertNull(Planner.forward(sunday, intArrayOf(0, 0), hm(9, 0), Planner.Days(1 shl 2))) // no trips on a Wednesday
-    }
-
-    @Test fun parallelAndEstimate() {
-        val r = Planner.forward(listOf(listOf(ride(trips(6, 23, 60, 40)), ride(trips(6, 23, 7, 40)))), intArrayOf(0, 0), hm(9, 5), day)!!
-        assertEquals(1, r.steps[0].ride)
-        val d = Planner.forward(listOf(listOf(ride(IntArray(0), Mode.DOLMUS))), intArrayOf(0, 0), hm(9, 0), day)!!
-        assertTrue(d.est); assertEquals(hm(9, 0), d.leave); assertTrue(d.arrive in hm(9, 25)..hm(9, 50))
-        val b = Planner.backward(listOf(listOf(ride(IntArray(0), Mode.DOLMUS))), intArrayOf(0, 0), hm(10, 0), day)!!
-        assertEquals(d.arrive - d.leave, b.arrive - b.leave)
-    }
 
     @Test fun cards() {
         fun card(id: String, w: Double, s: Double, e: Double, n: Double) = Card(id, id, doubleArrayOf(Geo.mx(w), Geo.my(n), Geo.mx(e), Geo.my(s)))

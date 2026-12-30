@@ -15,8 +15,8 @@ android {
         applicationId = "app.plain.maps"
         minSdk = 26
         targetSdk = 35
-        versionCode = 18
-        versionName = "4.0"
+        versionCode = 19
+        versionName = "4.1"
     }
 
     // Release key shared by all Plain apps: A:/Projects/PlainSigning (keep a backup of that folder).

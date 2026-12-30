@@ -150,6 +150,15 @@ class PbfRealTest {
     }
 }
 
+/** A feed's lines as a network for [Journeys], without their times (they are assumed). */
+private fun journeys(t: Transit): Journeys.Net {
+    val lineOf = HashMap<String, Int>()
+    return Journeys.Net(Journeys.Source(t.stops.mapIndexed { i, s -> Journeys.StopRow(i + 1, s.name, s.lat, s.lon, Mode.BUS) },
+        t.patterns.mapIndexed { i, p -> val r = t.routes[p.route]; Journeys.VariantRow(i + 1, lineOf.getOrPut(r.short) { lineOf.size }, r.short, r.short, Mode.BUS, 0, IntArray(p.stops.size) { p.stops[it] + 1 }, p.dists) }, IntArray(0), null))
+}
+
+private fun told(n: Journeys.Net, j: Journeys.Journey) = "${Times.clock(j.leave)} – ${Times.clock(j.arrive)}  " + j.legs.joinToString("  →  ") { "${it.p.title} (${n.name[it.board]} → ${n.name[it.alight]}, ${it.j - it.i} stops)" }
+
 class RouterRealTest {
     @Test
     fun contactRoutes() {
@@ -157,23 +166,14 @@ class RouterRealTest {
         assumeTrue(dir != null && dir.isDirectory)
         dir!!
         val t = Transit.read(File(dir, "stops.csv"), File(dir, "routes.csv"), File(dir, "trips.csv"), File(dir, "calendar.csv"), File(dir, "stop_times.zip"))
-        val lineOf = HashMap<String, Int>()
-        val pats = t.patterns
         val t0 = System.currentTimeMillis()
-        val net = Network(
-            IntArray(t.stops.size) { it }, DoubleArray(t.stops.size) { t.stops[it].lat }, DoubleArray(t.stops.size) { t.stops[it].lon },
-            IntArray(pats.size) { it }, IntArray(pats.size) { lineOf.getOrPut(t.routes[pats[it].route].short) { lineOf.size } },
-            Array(pats.size) { pats[it].stops }, Array(pats.size) { pats[it].dists },
-        )
+        val net = journeys(t)
         println("network built in ${System.currentTimeMillis() - t0} ms")
         fun show(name: String, a: DoubleArray, b: DoubleArray) {
             val t1 = System.currentTimeMillis()
-            val js = Router.find(net, a[0], a[1], b[0], b[1])
+            val js = Journeys.plan(net, a[0], a[1], b[0], b[1], 9 * 3600, 1)?.journeys.orEmpty()
             println("$name: ${js.size} routes in ${System.currentTimeMillis() - t1} ms")
-            for (j in js) println("   " + j.legs.joinToString("  →  ") { l ->
-                val p = pats[l.v]
-                "${t.routes[p.route].short} (${t.stops[p.stops[l.from]].name} → ${t.stops[p.stops[l.to]].name}, ${l.to - l.from} stops)"
-            } + "   | changes ${j.changes}, ride ${j.rideMeters / 1000} km, ends ${j.endDist} m away")
+            for (j in js) println("   " + told(net, j))
             assertTrue(js.isNotEmpty())
         }
         show("Kadıköy → Taksim", doubleArrayOf(40.9905, 29.0237), doubleArrayOf(41.0369, 28.9850))
@@ -294,17 +294,12 @@ class EgoNetworkTest {
         val placed = Ego.place(lines, osm)
         val t = Ego.toTransit(lines, placed.pos, shapes)
         println("transit: ${t.stops.size} stops, ${t.routes.size} routes, ${t.patterns.size} patterns, ${t.tripsRead} trips, ${t.shapes.size} shapes, skipped ${t.tripsSkipped}")
-        val lineOf = HashMap<String, Int>()
-        val p = t.patterns
-        val net = Network(IntArray(t.stops.size) { it }, DoubleArray(t.stops.size) { t.stops[it].lat }, DoubleArray(t.stops.size) { t.stops[it].lon },
-            IntArray(p.size) { it }, IntArray(p.size) { lineOf.getOrPut(t.routes[p[it].route].short) { lineOf.size } }, Array(p.size) { p[it].stops }, Array(p.size) { p[it].dists })
-        for ((nm, pt) in listOf("Kızılay" to doubleArrayOf(39.9208, 32.8541), "Batıkent" to doubleArrayOf(39.9680, 32.7310), "Etimesgut" to doubleArrayOf(39.9566, 32.6720))) {
-            var n = 0; var best = 1e9; net.within(pt[0], pt[1], 500.0) { _, d -> n++; if (d < best) best = d }
-            println("$nm: $n stops within 500 m, nearest ${best.toInt()} m")
-        }
-        var js = Router.find(net, 39.9208, 32.8541, 39.9566, 32.6720) // Kızılay → Etimesgut
-        if (js.isEmpty()) js = Router.find(net, 39.9208, 32.8541, 39.9680, 32.7310)
-        for (j in js) println("   " + j.legs.joinToString("  →  ") { l -> val q = p[l.v]; "${t.routes[q.route].code} (${t.stops[q.stops[l.from]].name} → ${t.stops[q.stops[l.to]].name})" } + " | changes ${j.changes}, ends ${j.endDist} m")
+        val net = journeys(t)
+        for ((nm, pt) in listOf("Kızılay" to doubleArrayOf(39.9208, 32.8541), "Batıkent" to doubleArrayOf(39.9680, 32.7310), "Etimesgut" to doubleArrayOf(39.9566, 32.6720)))
+            println("$nm: nearest stop ${net.engine.nearest(pt[0], pt[1], Journeys.ALL_MODES)} m")
+        fun ask(la: Double, lo: Double) = Journeys.plan(net, 39.9208, 32.8541, la, lo, 9 * 3600, 1)?.journeys.orEmpty() // from Kızılay
+        val js = ask(39.9566, 32.6720).ifEmpty { ask(39.9680, 32.7310) }
+        for (j in js) println("   " + told(net, j))
         assertTrue(t.patterns.size > 550)
         assertTrue(js.isNotEmpty())
     }

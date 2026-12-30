@@ -1,5 +1,5 @@
 /* The journey planner: public transport by the clock, with what to do when a ride is missed or one is early.
-   The Android app has the same in Transit.kt; both must give the same answers (tests/test_transit.py, TransitTest.kt).
+   The Android app has the same in TransitPlan.kt; both must give the same answers (tests/test_transit.py, TransitPlanTest.kt).
    Only whole numbers, so that they do. Times are seconds from midnight of the day asked for.
 
    1. Forward wave from A (RAPTOR: round i = rides taken so far): ready[i][s], the earliest one can stand at stop s.

@@ -149,6 +149,11 @@ class Random(unittest.TestCase):
         self.assertEqual([w.arrive for w in m], [38700, 39000])  # the other line first: it is there sooner
         self.assertEqual(j.legs[1].best(37201).dep, 37500)
         self.assertEqual(j.legs[1].best(37200).dep, 37200)
+        a = j.legs[0]  # 36000 and 36600 both catch the B at 37200: the planned one; without it the next to come, not the last that will do
+        self.assertEqual(a.best(35000).dep, a.dep)
+        same = [w for w in a.ways if w.arrive == j.arrive and w.dep != a.dep]
+        a.dep = -1
+        self.assertEqual(a.best(35000).dep, min(w.dep for w in same + [a.best(35000)]))
 
 
 class Choices(unittest.TestCase):

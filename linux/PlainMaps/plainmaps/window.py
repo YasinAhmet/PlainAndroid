@@ -565,7 +565,7 @@ class Window(Adw.ApplicationWindow):
         a = Adw.AboutDialog(application_name="Plain Maps", application_icon="app.plain.Maps", version="1.0", comments=tr(
             "One map with city transit and trekking that keeps working without a connection.", "Şehir içi ulaşımı ve trekkingi tek haritada toplayan, bağlantısız da çalışan harita."))
         a.add_legal_section(tr("Map data", "Harita verisi"), None, Gtk.License.CUSTOM,
-                            "© OpenStreetMap contributors (ODbL)\n© OpenTopoMap (CC-BY-SA)\nEsri, Maxar, Earthstar Geographics\nMapzen terrain tiles\nESA WorldCover 2021 (CC BY 4.0)\nEMODnet Bathymetry (CC BY 4.0)\nWeather: Open-Meteo.com (CC BY 4.0)\nİBB Açık Veri Portalı · İETT\nEGO · ESHOT · Kocaeli Büyükşehir Belediyesi\nBRouter · Nominatim\nOverture Maps Foundation, overturemaps.org: Meta, Microsoft and others (CDLA-Permissive-2.0), Foursquare OS Places © Foursquare Labs, Inc. (Apache-2.0, changed: filtered and merged)")
+                            "© OpenStreetMap contributors (ODbL)\n© OpenTopoMap (CC-BY-SA)\nEsri, Maxar, Earthstar Geographics\nMapzen terrain tiles\nESA WorldCover 2021 (CC BY 4.0)\nEMODnet Bathymetry (CC BY 4.0)\nWeather: Open-Meteo.com (CC BY 4.0)\nİBB Açık Veri Portalı · İETT\nEGO · ESHOT · Kocaeli Büyükşehir Belediyesi\nMetro İstanbul · Şehir Hatları · İzmir Metro · Tram İzmir · İZBAN · İZDENİZ\nBRouter · Nominatim\nOverture Maps Foundation, overturemaps.org: Meta, Microsoft and others (CDLA-Permissive-2.0), Foursquare OS Places © Foursquare Labs, Inc. (Apache-2.0, changed: filtered and merged)")
         a.present(self)
 
     def _close(self, *_):

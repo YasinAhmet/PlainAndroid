@@ -195,8 +195,8 @@ object Journeys {
             return (i..j).map { p.stops[it] to dep + ((arr - dep).toLong() * (p.far[it] - a) / all).toInt() }
         }
 
-        /** What to take when one is at the stop at [t]: the way that is there first. */
-        fun best(t: Int): Way? = ways.filter { it.by >= t }.minWithOrNull(compareBy({ it.arrive }, { -it.dep }))
+        /** What to take when one is at the stop at [t]: the way that is there first; of equal ones the planned one, else the next to come. */
+        fun best(t: Int): Way? = ways.filter { it.by >= t }.minWithOrNull(compareBy({ it.arrive }, { it.dep != dep }, { it.dep }))
     }
 
     class Journey(val leave: Int, val arrive: Int, val walk: Int, val end: Int, val chance: Int, val legs: List<Leg>) {
