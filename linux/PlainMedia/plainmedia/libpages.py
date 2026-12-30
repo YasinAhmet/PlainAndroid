@@ -8,7 +8,7 @@ from gi.repository import Gtk
 from . import tags, tidy
 from .lang import tr
 from .model import Card, fold, sort_key
-from .pagebase import Page, head, list_buttons, pill
+from .pagebase import Page, end, head, list_buttons, pill
 from .widgets import CardGrid, Cover, ItemList, Loader, RowList, bg, box, label, menu_button, tick, toggles
 
 
@@ -29,20 +29,20 @@ class LibraryPage(Page):
         self.sorts.set_tooltip_text(tr("Sort songs by", "Şarkıları sırala"))
         self.sorts.set_selected(next((i for i, s in enumerate(SORTS) if s[0] == win.app.settings["sort"]), 0))
         self.sorts.connect("notify::selected", self.sorted_)
-        self.filter = Gtk.SearchEntry(placeholder_text=tr("Filter", "Süz"), width_chars=16)
+        self.filter = Gtk.SearchEntry(placeholder_text=tr("Filter", "Süz"), width_chars=6, max_width_chars=16)
         self.filter.connect("search-changed", lambda *_: self.fill())
         self.tg = toggles([("songs", tr("Songs", "Şarkılar")), ("artists", tr("Artists", "Sanatçılar")), ("albums", tr("Albums", "Albümler")),
                            ("genres", tr("Genres", "Türler")), ("folders", tr("Folders", "Klasörler")), ("videos", tr("Videos", "Videolar"))], "songs", self.show)
         self.count = label("", "label-dim", hexpand=True)
-        self.body.append(head(Gtk.Box(), label(tr("Library", "Kitaplık"), "page-title"), self.count,
+        self.body.append(head(self, None, label(tr("Library", "Kitaplık"), "page-title"), self.count,
                               pill(tr("Play", "Çal"), "media-playback-start-symbolic", lambda: win.player.play_list(self.list.tracks, 0, False), "suggested-action"),
                               pill(tr("Shuffle", "Karıştır"), "media-playlist-shuffle-symbolic", lambda: win.player.play_list(self.list.tracks, -1, True)),
                               menu_button("view-more-symbolic", tr("Library tools", "Kitaplık araçları"), self.menu),
-                              Gtk.Box(hexpand=True), self.filter, self.sorts))
+                              end(self, self.filter, self.sorts)))
         self.body.append(self.tg)
         self.loader = Loader()
         self.list, self.videos, self.synced = self.songs(()), ItemList(win), []
-        self.lists.append(self.videos)
+        self.add_list(self.videos)
         self.body.append(self.loader)
         self.reload()
 
@@ -177,10 +177,11 @@ class GroupPage(Page):
 
     def __init__(self, win, card):
         super().__init__(win, card.title)
+        self.kind = card.kind
         lst = self.songs(card.tracks)
         cover = Cover(110, round_=card.kind == "artist")
         cover.set(card.thumb)
-        self.body.append(head(cover, label(card.title, "page-title"), label(card.subtitle, "dim"), *list_buttons(win, lambda: lst.tracks, card.title)))
+        self.body.append(head(self, cover, label(card.title, "page-title"), label(card.subtitle, "dim"), *list_buttons(win, lambda: lst.tracks, card.title)))
         self.body.append(lst)
 
 
@@ -231,7 +232,7 @@ class CheckPage(Page):
         self.go.connect("clicked", lambda *_: self.act(self.list.chosen))
         self.all = Gtk.Button(label=tr("All / none", "Tümü / hiçbiri"), css_classes=["pill"], valign=Gtk.Align.CENTER, visible=False)
         self.all.connect("clicked", lambda *_: self.list._all())
-        self.body.append(head(Gtk.Box(), label(title, "page-title"), self.sub, self.go, self.all, *extra))
+        self.body.append(head(self, None, label(title, "page-title"), self.sub, self.go, self.all, *extra))
         self.loader = Loader()
         self.body.append(self.loader)
         self.reload()

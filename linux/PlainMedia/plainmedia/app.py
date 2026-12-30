@@ -16,6 +16,7 @@ from .feeds import CustomFeeds, Feed, Follows, Resume  # noqa: E402
 from .library import VIDEO, Library  # noqa: E402
 from .model import Track  # noqa: E402
 from .mpris import Mpris  # noqa: E402
+from .outputs import Outputs  # noqa: E402
 from .player import Player  # noqa: E402
 from .spotify import Sync  # noqa: E402
 from .store import Downloads, History, Playlists, Settings  # noqa: E402
@@ -57,6 +58,9 @@ class App(Adw.Application):
         self.player.busy_downloads = lambda: [j.t["key"] for j in list(self.downloader.live.values())]
         self.player.resume = self.resume
         self.player.connect("state", self._watch_idle)
+        self.outputs = Outputs(self.settings)
+        self.outputs.listeners.append(self._output_changed)
+        self._output_changed()
         self.discord = Discord(self.player, self.settings)
         quit_ = Gio.SimpleAction(name="quit")
         quit_.connect("activate", lambda *_: self.quit())
@@ -66,6 +70,11 @@ class App(Adw.Application):
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), self.css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         for s in (signal.SIGTERM, signal.SIGINT):
             GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, s, self.quit)
+
+    def _output_changed(self):
+        self.player.set_output(self.outputs.target)
+        if self.win:
+            self.win.output_changed()
 
     def restyle(self):
         """Bring the window to the theme in the settings; open windows change at once."""
@@ -148,6 +157,7 @@ class App(Adw.Application):
             self.win.close_video()
         self.spotify.stop()
         self.discord.close()
+        self.outputs.close()
         self.player.shutdown()
         self.downloader.stop()
         self.streams.cancel_except(())

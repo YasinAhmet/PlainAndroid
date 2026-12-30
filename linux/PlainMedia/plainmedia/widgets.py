@@ -52,6 +52,8 @@ scale slider { min-width: 12px; min-height: 12px; margin: -5px; }
 progressbar.thin trough, progressbar.thin progress { min-height: 3px; }
 progressbar.thin progress { background: var(--plain-mark); }
 .drop-above { box-shadow: inset 0 2px var(--plain-mark); }
+.narrow button.pill { padding: 6px 14px; }
+.narrow toggle-group > toggle { padding-left: 6px; padding-right: 6px; }
 """
 
 
@@ -182,6 +184,15 @@ class Cover(Gtk.Image):
             self.add_css_class("round")
         self.set("")
 
+    def resize(self, size, height=None):
+        """The picture drawn now stays, stretched, until the one of the new size is there."""
+        height = height or size
+        if (size, height) != (self.size, self.height):
+            self.size, self.height = size, height
+            self.set_size_request(size, height)
+            self.set_pixel_size(height * 2 // 5)
+            self.wanted = bool(self.url)
+
     def set(self, url, icon=None):
         self.icon = icon or self.icon
         self.set_from_icon_name(self.icon)
@@ -220,7 +231,93 @@ def label(text="", *css, **kw):
     w = Gtk.Label(label=text, ellipsize=Pango.EllipsizeMode.NONE if whole else Pango.EllipsizeMode.END, **kw)
     for c in css:
         w.add_css_class(c)
+    _tip(w)
     return w
+
+
+def _tip(w):
+    """A text that is cut off shows itself whole in a tooltip."""
+    w.set_has_tooltip(True)
+    w.connect("query-tooltip", _whole)
+
+
+def _whole(w, _x, _y, _key, tip):
+    if not w.get_layout().is_ellipsized():
+        return False  # then the label's own tooltip, if it has one
+    tip.set_text(w.get_label())
+    return True
+
+
+class Link(Gtk.Label):
+    """A label whose text, or only the first part of it, can be clicked. The space around the text is not part of the link, so that a
+    click there still reaches the row. [on_click]() is called while [active]() is true."""
+
+    lit = None  # the one under the pointer
+
+    def __init__(self, on_click, *css, active=lambda: True, **kw):
+        super().__init__(xalign=0, ellipsize=Pango.EllipsizeMode.END, css_classes=list(css), **kw)
+        self.on_click, self.active, self.end, self.hot = on_click, active, 0, False
+        _tip(self)
+        m = Gtk.EventControllerMotion()
+        m.connect("enter", lambda _, x, y: self._hover(self._hits(x, y)))
+        m.connect("motion", lambda _, x, y: self._hover(self._hits(x, y)))
+        m.connect("leave", lambda _: self._hover(False))
+        self.add_controller(m)
+        g = Gtk.GestureClick()
+        g.connect("released", self._released)  # claimed only now: a press may still become the drag of a row
+        self.add_controller(g)
+
+    def put(self, text, part=None):
+        """[part]: the beginning of [text] that is the link; "" for none, None for all of it."""
+        self._hover(False)
+        self.set_label(text)
+        self.end = len((text if part is None else part).encode())
+
+    def _hits(self, x, y):
+        if not self.end or not self.active():
+            return False
+        lay, (left, top) = self.get_layout(), self.get_layout_offsets()
+        w, h = lay.get_pixel_size()
+        if self.end < len(self.get_label().encode()):
+            w = min(w, lay.index_to_pos(self.end).x / Pango.SCALE)
+        return left <= x <= left + w and top <= y <= top + h
+
+    def _hover(self, on):
+        if on == self.hot:
+            return
+        self.hot = on
+        Link.lit = self if on else None
+        self.set_cursor_from_name("pointer" if on else None)
+        attrs = None
+        if on:
+            attrs, line = Pango.AttrList(), Pango.attr_underline_new(Pango.Underline.SINGLE)
+            line.start_index, line.end_index = 0, self.end
+            attrs.insert(line)
+        self.set_attributes(attrs)
+
+    @classmethod
+    def watch(cls, win):
+        """After a menu was open over a link, GTK no longer tells the link that the pointer leaves: [win] sees every movement."""
+        def moved(_, x, y):
+            if cls.lit and win.pick(x, y, Gtk.PickFlags.DEFAULT) is not cls.lit:
+                cls.lit._hover(False)
+        m = Gtk.EventControllerMotion(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        m.connect("motion", moved)
+        win.add_controller(m)
+
+    def _released(self, g, _n, x, y):
+        if self._hits(x, y):
+            g.set_state(Gtk.EventSequenceState.CLAIMED)
+            self.on_click()
+
+
+def clickable(w, tip, on_click):
+    """Makes a picture work like a button."""
+    w.set_tooltip_text(tip)
+    w.set_cursor_from_name("pointer")
+    g = Gtk.GestureClick()
+    g.connect("released", lambda _g, _n, x, y: w.contains(x, y) and on_click())
+    w.add_controller(g)
 
 
 def button(icon, tip, on_click, *css):
@@ -232,18 +329,73 @@ def button(icon, tip, on_click, *css):
     return b
 
 
+class FitLayout(Gtk.LayoutManager):
+    """Shows the first child that fits the width whole, else the last one."""
+
+    def do_get_request_mode(self, _w):
+        return Gtk.SizeRequestMode.CONSTANT_SIZE
+
+    def do_measure(self, w, orientation, _for_size):
+        sizes = [c.measure(orientation, -1)[:2] for c in w]
+        if orientation == Gtk.Orientation.VERTICAL:
+            return max(s[0] for s in sizes), max(s[1] for s in sizes), -1, -1
+        return sizes[-1][0], max(s[1] for s in sizes), -1, -1
+
+    def do_allocate(self, w, width, height, baseline):
+        cs = list(w)
+        pick = next((c for c in cs if c.measure(Gtk.Orientation.HORIZONTAL, -1)[1] <= width), cs[-1])
+        for c in cs:
+            c.set_child_visible(c is pick)
+        pick.allocate(min(width, pick.measure(Gtk.Orientation.HORIZONTAL, -1)[1]), height, baseline, None)
+
+
+class Toggles(Gtk.Box):
+    """A segmented switch. Without the room for it, the same with the short names, and at last a drop-down."""
+
+    def __init__(self, names, active, on_change):
+        super().__init__(halign=Gtk.Align.START, layout_manager=FitLayout())
+        self.ids, self.active, self.on_change = [n[0] for n in names], active, on_change
+        self.groups = []
+        for i in (1, 2) if any(len(n) > 2 for n in names) else (1,):
+            g = Adw.ToggleGroup(valign=Gtk.Align.CENTER)
+            for n in names:
+                g.add(Adw.Toggle(name=n[0], label=n[min(i, len(n) - 1)]))
+            g.set_active_name(active)
+            g.connect("notify::active-name", lambda g_, _p: self._pick(g_.get_active_name()))
+            self.groups.append(g)
+            self.append(g)
+        self.drop = Gtk.DropDown(model=Gtk.StringList.new([n[1] for n in names]), selected=self.ids.index(active), valign=Gtk.Align.CENTER)
+        self.drop.connect("notify::selected", lambda *_: self._pick(self.ids[self.drop.get_selected()]))
+        self.append(self.drop)
+
+    def get_active_name(self):
+        return self.active
+
+    def _pick(self, name):
+        if name == self.active:  # also when the others follow below
+            return
+        self.active = name
+        for g in self.groups:
+            g.set_active_name(name)
+        self.drop.set_selected(self.ids.index(name))
+        self.on_change(name)
+
+
 def toggles(names, active, on_change):
-    """A segmented switch. [names]: [(id, text)]."""
-    g = Adw.ToggleGroup(halign=Gtk.Align.START)
-    for id_, text in names:
-        g.add(Adw.Toggle(name=id_, label=text))
-    g.set_active_name(active)
-    g.connect("notify::active-name", lambda *_: on_change(g.get_active_name()))
-    return g
+    """[names]: [(id, text)] or [(id, text, short text)]."""
+    return Toggles(names, active, on_change)
 
 
 def box(*children, vertical=False, spacing=0, **kw):
     b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL, spacing=spacing, **kw)
+    for c in children:
+        b.append(c)
+    return b
+
+
+def wrap(*children, spacing=8, **kw):
+    """Like box(), but what doesn't fit goes on in the next line."""
+    b = Adw.WrapBox(child_spacing=spacing, line_spacing=spacing, **kw)
     for c in children:
         b.append(c)
     return b
@@ -401,6 +553,8 @@ def mark_state(mark, s):
 class RowList(Gtk.Box):
     """A virtualised list: only the rows on screen exist, so thousands of entries cost next to nothing. Rows can be ticked for bulk actions."""
 
+    narrow = False  # little room: rows leave out or shrink what matters least
+
     def __init__(self, win, **kw):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, vexpand=True, **kw)
         self.win, self.rows, self.sel, self.bar, self.on_end = win, set(), None, None, None
@@ -445,6 +599,11 @@ class RowList(Gtk.Box):
         for r in self.rows:
             self._state(r)
 
+    def set_narrow(self, on):
+        if on != self.narrow:
+            self.narrow = on
+            self.refresh()
+
     def show_row(self, i):
         """Scroll so that row [i] is visible (only if it isn't)."""
         if 0 <= i < self.store.get_n_items():
@@ -458,7 +617,7 @@ class RowList(Gtk.Box):
         if not self.bar:
             self.count = label("", hexpand=True)
             self.acts = box(spacing=2)
-            self.bar = box(self.count, Gtk.Button(label=tr("All", "Tümü"), css_classes=["flat"]), self.acts,
+            self.bar = wrap(self.count, Gtk.Button(label=tr("All", "Tümü"), css_classes=["flat"]), self.acts,
                            button("window-close-symbolic", tr("Done", "Bitti"), self.select), spacing=8, css_classes=["bulk"])
             self.count.get_next_sibling().connect("clicked", lambda *_: self._all())
             for icon, tip, f in self.bulk():
@@ -469,6 +628,10 @@ class RowList(Gtk.Box):
         self.bar.set_visible(self.sel is not None)
         self._count()
         self.refresh()
+
+    def idle(self):
+        """Links in rows work; while rows are ticked a click anywhere ticks."""
+        return self.sel is None
 
     @property
     def chosen(self):
@@ -538,10 +701,10 @@ class TrackList(RowList):
         r.num = label("", "label-dim", xalign=1, width_chars=3)
         r.cover = Cover(36 if self.queue else 40)
         r.title = label("", "t-title")
-        r.artist = label("", "label-dim")
-        r.album = label("", "label-dim", width_chars=22, max_width_chars=22)
+        r.artist = Link(lambda: self.win.go_artist(r.t), "label-dim", active=self.idle)
+        r.album = Link(lambda: self.win.go_album(r.t), "label-dim", active=self.idle, width_chars=22, max_width_chars=22)
         r.mark = Gtk.Image(css_classes=["dim"], pixel_size=14)
-        r.dur = label("", "label-dim", "numeric", xalign=1, width_chars=6)
+        r.dur = Gtk.Label(css_classes=["label-dim", "numeric"], xalign=1, width_chars=6)  # never cut
         r.tick = tick()
         r.append(r.tick)
         if self.numbers:
@@ -569,8 +732,7 @@ class TrackList(RowList):
         r.num.set_label(str(item.get_position() + 1))
         r.cover.set(t.thumb)
         r.title.set_label(t.title)
-        r.artist.set_label(t.artist)
-        r.album.set_label(t.album)
+        r.album.put(t.album)
         r.dur.set_label(duration(t.dur))
         self.rows.add(r)
         self._state(r)
@@ -582,6 +744,14 @@ class TrackList(RowList):
         if not self.queue:
             s = "local" if r.t.local else self.win.app.downloader.state(r.t.key)
             mark_state(r.mark, s)
+            r.mark.set_visible(not self.narrow or s not in (None, "local"))
+        # the album's column goes first when room is short; its name moves behind the artist
+        below = self.narrow and self.album and not self.queue and r.t.album != r.t.title
+        text = " • ".join(x for x in (r.t.artist, r.t.album) if x) if below else r.t.artist
+        if text != r.artist.get_label() or not r.artist.end:  # else it may be under the pointer
+            r.artist.put(text, r.t.artist)
+        r.album.set_visible(bool(r.t.album) and not self.narrow)  # without one the title gets its room
+        r.num.set_visible(not self.narrow)
 
     def _menu(self, r, at):
         self.win.track_menu(r, r.t, at, self.playlist, r.item.get_position() if self.queue else None, None if self.queue else self, self.extra)
@@ -624,7 +794,7 @@ def item_info(i):
 
 class ItemList(RowList):
     """[extra]: extra(Menu, item) adds entries to a row's menu."""
-    W, H = 128, 72
+    SIZE, SMALL = (128, 72), (96, 54)
 
     def __init__(self, win, items=(), extra=None, channel_bulk=None):
         self.extra, self.channel_bulk = extra, channel_bulk
@@ -644,7 +814,7 @@ class ItemList(RowList):
     def _setup(self, _, item):
         r = Gtk.Box(spacing=12, css_classes=["track-row"])
         r.item, r.t, r.tick = item, None, tick()
-        r.cover = Cover(self.W, "video-x-generic-symbolic", height=self.H)
+        r.cover = Cover(self.SIZE[0], "video-x-generic-symbolic", height=self.SIZE[1])
         r.face = Cover(56, "avatar-default-symbolic", round_=True)
         r.time = Gtk.Label(css_classes=["thumb-time", "numeric"], halign=Gtk.Align.END, valign=Gtk.Align.END)
         r.bar = Gtk.ProgressBar(css_classes=["thin"], valign=Gtk.Align.END, visible=False)
@@ -652,7 +822,7 @@ class ItemList(RowList):
         r.pic.add_overlay(r.time)
         r.pic.add_overlay(r.bar)
         r.title = label("", "t-title", wrap=True, lines=2)
-        r.info = label("", "label-dim")
+        r.info = Link(lambda: self.win.open_channel(r.t.channel_id, r.t.channel), "label-dim", active=self.idle)
         r.badge = label("", "label-dim", "accent", visible=False)
         r.mark = Gtk.Image(css_classes=["dim"], pixel_size=14)
         r.follow = Gtk.Button(valign=Gtk.Align.CENTER, css_classes=["pill"])
@@ -675,7 +845,7 @@ class ItemList(RowList):
         r.time.set_label(duration(i.dur) or (tr("LIVE", "CANLI") if i.live else "Shorts" if i.kind == "short" else ""))
         r.time.set_visible(bool(r.time.get_label()))
         r.title.set_label(i.title)
-        r.info.set_label(item_info(i))
+        r.info.put(item_info(i), i.channel if i.channel_id else "")
         r.info.set_visible(bool(r.info.get_label()))
         r.badge.set_label(tr("Members only", "Üyelere özel") if i.members else "")
         r.badge.set_visible(i.members)
@@ -685,12 +855,21 @@ class ItemList(RowList):
     def _state(self, r):
         i, app = r.t, self.win.app
         self._tick(r)
+        r.cover.resize(*self.SMALL if self.narrow else self.SIZE)
+        r.face.resize(40 if self.narrow else 56)
         if i.kind == "channel":
             on = app.follows.has(i.id)
-            r.follow.set_label(tr("Following", "Takipte") if on else tr("Follow", "Takip et"))
+            text = tr("Following", "Takipte") if on else tr("Follow", "Takip et")
+            if self.narrow:  # the name needs the room more
+                r.follow.set_icon_name("object-select-symbolic" if on else "list-add-symbolic")
+            else:
+                r.follow.set_label(text)
+            r.follow.set_tooltip_text(text if self.narrow else None)
+            r.follow.set_css_classes(["circular" if self.narrow else "pill"])
             (r.follow.remove_css_class if on else r.follow.add_css_class)("suggested-action")
         if not i.is_video:
             r.mark.set_from_icon_name(None)
+            r.mark.set_visible(not self.narrow)
             return
         now = self.win.player.track and self.win.player.track.key == i.id
         (r.add_css_class if now else r.remove_css_class)("now")
@@ -699,7 +878,9 @@ class ItemList(RowList):
         r.bar.set_visible(bool(at and at[1]))
         if at and at[1]:
             r.bar.set_fraction(min(at[0] / at[1], 1))
-        mark_state(r.mark, app.downloader.state(i.id + ":V") or app.downloader.state(i.id))
+        s = app.downloader.state(i.id + ":V") or app.downloader.state(i.id)
+        mark_state(r.mark, s)
+        r.mark.set_visible(not self.narrow or s is not None)
 
     def _menu(self, r, at):
         self.win.item_menu(r, r.t, at, self, self.extra)
@@ -717,7 +898,8 @@ class Strip(Gtk.ScrolledWindow):
 
         def setup(_, item):
             b = box(vertical=True, spacing=3, width_request=w)
-            b.cover, b.title, b.sub = Cover(w, height=h), label("", "t-title", max_width_chars=1, hexpand=True), label("", "label-dim", max_width_chars=1, hexpand=True)
+            b.cover, b.title, b.sub = Cover(w, height=h), label("", "t-title", max_width_chars=1, hexpand=True), \
+                Link(lambda: win.go_artist(b.t) if song else win.open_channel(b.t.channel_id, b.t.channel), "label-dim", max_width_chars=1, hexpand=True)
             for x in (b.cover, b.title, b.sub):
                 b.append(x)
             b.t = None
@@ -731,8 +913,7 @@ class Strip(Gtk.ScrolledWindow):
             b.t = t
             b.cover.set(t.thumb if song else t.picture)
             b.title.set_label(t.title)
-            b.title.set_tooltip_text(t.title)
-            b.sub.set_label(t.artist if song else item_info(t))
+            b.sub.put(t.artist if song else item_info(t), t.artist if song else t.channel if t.channel_id else "")
         f = Gtk.SignalListItemFactory()
         f.connect("setup", setup)
         f.connect("bind", bind)
@@ -759,7 +940,7 @@ class CardGrid(Gtk.ScrolledWindow):
         f = Gtk.SignalListItemFactory()
         f.connect("setup", self._setup)
         f.connect("bind", self._bind)
-        v = Gtk.GridView(model=Gtk.NoSelection(model=store), factory=f, single_click_activate=True, min_columns=2, max_columns=12, css_classes=["cards"])
+        v = Gtk.GridView(model=Gtk.NoSelection(model=store), factory=f, single_click_activate=True, min_columns=1, max_columns=12, css_classes=["cards"])
         v.connect("activate", lambda _, i: on_open(store.get_item(i).c))
         self.set_child(v)
 
@@ -777,5 +958,4 @@ class CardGrid(Gtk.ScrolledWindow):
         (b.cover.add_css_class if c.kind == "artist" else b.cover.remove_css_class)("round")
         b.cover.set(c.thumb, self.ICONS[c.kind])
         b.title.set_label(c.title)
-        b.title.set_tooltip_text(c.title)
         b.sub.set_label(local_words(c.subtitle))

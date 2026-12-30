@@ -6,6 +6,7 @@ import gi
 gi.require_version("Gst", "1.0")
 from gi.repository import GLib, GObject, Gst  # noqa: E402
 
+from .lang import tr  # noqa: E402
 from .model import Track  # noqa: E402
 from .playqueue import PlayQueue  # noqa: E402
 from .store import DATA, read, write  # noqa: E402
@@ -49,6 +50,10 @@ class Player(GObject.Object):
         sink = os.environ.get("PLAINMEDIA_SINK")  # tests: "fakesink sync=true" plays without a sound
         if sink:
             self.bin.set_property("audio-sink", Gst.parse_bin_from_description(sink, True))
+        self.sink = None if sink else Gst.ElementFactory.make("pulsesink", None)  # by name: it can move to another device while it plays
+        if self.sink:
+            self.bin.set_property("audio-sink", self.sink)
+        self.mute = False             # no device to play on
         self.bin.connect("about-to-finish", self._about_to_finish)
         self.bin.connect("source-setup", self._source_setup)
         bus = self.bin.get_bus()
@@ -135,6 +140,7 @@ class Player(GObject.Object):
     def _load(self, play, at=0):
         """Put the queue's current song in the pipeline. Paused: only remembered, nothing is fetched until play."""
         self._listen_stop()
+        play = play and self._can_play()
         t = self.q.current()
         changed = t is not self.track
         if changed:
@@ -181,6 +187,8 @@ class Player(GObject.Object):
             return
         if not self.loaded:
             self._load(True, self.start_at)
+            return
+        if not self._can_play():
             return
         self.playing = True
         self.bin.set_state(Gst.State.PLAYING)
@@ -276,6 +284,20 @@ class Player(GObject.Object):
         if self.loaded and not self.start_at:
             self._seek(self.position())
         self.emit("seeked")
+
+    def set_output(self, name):
+        """[name]: a sink, None = nowhere: pause until the user plays again, "" = as it is."""
+        self.mute = name is None
+        if name and self.sink and self.sink.get_property("device") != name:
+            self.sink.set_property("device", name)
+        if self.mute and self.playing:
+            self.pause()
+            self._can_play()
+
+    def _can_play(self):
+        if self.mute:
+            self.emit("failed", tr("No headphones or monitor to play on (Settings → Sound output)", "Çalacak kulaklık ya da monitör yok (Ayarlar → Ses çıkışı)"))
+        return not self.mute
 
     def set_volume(self, v):
         """[v] 0..1 as heard; the cube makes the slider feel even."""

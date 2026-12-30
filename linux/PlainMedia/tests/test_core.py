@@ -7,6 +7,7 @@ import re
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 TMP = tempfile.TemporaryDirectory()
 os.environ.update(XDG_DATA_HOME=TMP.name + "/data", XDG_CACHE_HOME=TMP.name + "/cache")
@@ -244,6 +245,21 @@ class Remix(unittest.TestCase):
         side = {"sectionListRenderer": {"continuations": [{"nextContinuationData": {"continuation": "OTHER"}}]}}
         self.assertEqual(remix.next_token({"a": side, "b": {"musicPlaylistShelfRenderer": {"contents": [token]}}}), "MINE")
         self.assertIsNone(remix.next_token({"a": side, "b": {"musicPlaylistShelfRenderer": {"contents": []}}}))
+
+    def test_about(self):
+        def answer(*runs):
+            return {"x": [{"playlistPanelVideoRenderer": {"videoId": "a" * 11, "longBylineText": {"runs": list(runs)}}}]}
+        r = remix.parse_about(answer(run("Muse", "ARTIST", "UC1"), run(" & "), run("X", "ARTIST", "UC2"), run(" • "), run("Absolution", "ALBUM", "MPREb_1"), run(" • "), run("2003")), "a" * 11)
+        self.assertEqual(r, {"artist": Card("artist", "UC1", "Muse"), "album": Card("album", "MPREb_1", "Absolution")})
+        r = remix.parse_about(answer(run("OptimusPike", "USER_CHANNEL", "UC3"), run(" • "), run("232K views")), "a" * 11)
+        self.assertEqual(r, {"channel": Card("artist", "UC3", "OptimusPike")})
+        self.assertEqual(remix.parse_about(answer(), "b" * 11), {})
+
+    def test_find_album(self):
+        cards = [Card("album", "1", "Absolution", "Album • Cover Band • 2010"), Card("album", "2", "Absolution XX", "Album • Muse • 2023"), Card("album", "3", "Absolution", "Album • Muse • 2003")]
+        with mock.patch.object(remix, "search", lambda q, kind: cards):
+            self.assertEqual(remix.find_album("absolution", "Muse").id, "3")
+            self.assertIsNone(remix.find_album("Drones", "Muse"))
 
     def test_sized(self):
         self.assertEqual(remix.sized("https://lh3.googleusercontent.com/ab=w60-h60-l90-rj", 80), "https://lh3.googleusercontent.com/ab=w80-h80-p-l90-rj")

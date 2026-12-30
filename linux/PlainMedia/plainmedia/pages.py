@@ -5,7 +5,7 @@ from . import remix
 from .lang import tr
 from .model import Card, Track, local_words
 from .pagebase import Page, head, list_buttons
-from .widgets import CardGrid, Cover, Loader, Strip, bg, box, button, label, toggles
+from .widgets import CardGrid, Cover, Link, Loader, Strip, bg, box, button, label, toggles
 from .ytpages import YtSearch
 
 
@@ -31,7 +31,7 @@ class SearchPage(Page):
     def music(self):
         self.stack = Gtk.Stack(vexpand=True)
         kinds = [("songs", tr("Songs", "Şarkılar")), ("albums", tr("Albums", "Albümler")), ("artists", tr("Artists", "Sanatçılar")),
-                 ("playlists", tr("Playlists", "Listeler")), ("videos", tr("Music videos", "Klipler"))]
+                 ("playlists", tr("Playlists", "Listeler")), ("videos", tr("Music videos", "Klipler"), tr("Videos", "Klipler"))]
         self.show("songs")
         return box(toggles(kinds, "songs", self.show), self.stack, vertical=True, spacing=8)
 
@@ -72,9 +72,10 @@ class ListingPage(Page):
                          lambda: self.win.save_list(name, lst.tracks, "yt:" + self.card.id), "circular"))
         if p.artist_id:
             bs.append(button("avatar-default-symbolic", p.artist, lambda: self.win.open_card(Card("artist", p.artist_id, p.artist)), "circular"))
-        sub = label(" • ".join(x for x in (p.artist, local_words(p.subtitle)) if x), "dim")
+        sub = Link(lambda: self.win.open_card(Card("artist", p.artist_id, p.artist)), "dim")
+        sub.put(" • ".join(x for x in (p.artist, local_words(p.subtitle)) if x), p.artist if p.artist_id else "")
         self.more(p.token, lst)
-        return box(head(cover, label(name, "page-title"), sub, *bs), lst, vertical=True, spacing=10)
+        return box(head(self, cover, label(name, "page-title"), sub, *bs), lst, vertical=True, spacing=10)
 
     def more(self, token, lst):
         """Long playlists come 100 songs at a time; the rest follows on its own while the page is open."""
@@ -113,7 +114,7 @@ class ArtistPage(Page):
         self.stack = Gtk.Stack(vexpand=True)
         self.song_list = None
         self.show(parts[0][0])
-        return box(head(cover, label(a.name, "page-title"), label(local_words(self.card.subtitle), "dim"), *list_buttons(self.win, self.all_songs, a.name),
+        return box(head(self, cover, label(a.name, "page-title"), label(local_words(self.card.subtitle), "dim"), *list_buttons(self.win, self.all_songs, a.name),
                         button("video-x-generic-symbolic", tr("YouTube channel", "YouTube kanalı"), lambda: self.win.open_channel(self.card.id, a.name), "circular")),
                    toggles(parts, parts[0][0], self.show), self.stack, vertical=True, spacing=10)
 
@@ -147,8 +148,8 @@ class HomePage(Page):
         self.body.append(label(tr("Home", "Ana sayfa"), "page-title"))
         self.news = box(vertical=True, spacing=4, margin_end=10)
         self.body.append(self.news)
-        self.body.append(toggles([("recent", tr("Recently played", "Son çalınanlar")), ("most", tr("Most played", "En çok çalınanlar")),
-                                  ("added", tr("Recently downloaded", "Son indirilenler"))], "recent", self.show))
+        self.body.append(toggles([("recent", tr("Recently played", "Son çalınanlar"), tr("Recent", "Son")), ("most", tr("Most played", "En çok çalınanlar"), tr("Most played", "En çok")),
+                                  ("added", tr("Recently downloaded", "Son indirilenler"), tr("Downloaded", "İndirilen"))], "recent", self.show))
         self.loader = Loader()
         self.list = self.songs(())
         self.body.append(self.loader)
@@ -191,7 +192,7 @@ class PlaylistPage(Page):
         self.source = win.app.playlists.get(pid).get("source", "")
         self.list = self.songs((), playlist=pid, numbers=True, extra=self.wrong if self.source.startswith("spotify:") else None)
         self.loader = Loader()
-        self.body.append(head(self.cover, self.name, self.sub, *list_buttons(win, lambda: self.list.tracks, win.app.playlists.get(pid)["name"]),
+        self.body.append(head(self, self.cover, self.name, self.sub, *list_buttons(win, lambda: self.list.tracks, win.app.playlists.get(pid)["name"]),
                               *([button("view-refresh-symbolic", tr("Update from Spotify", "Spotify'dan güncelle") if self.source.startswith("spotify:") else tr("Update from YouTube", "YouTube'dan güncelle"),
                                         lambda: win.update_playlist(pid), "circular")] if self.source.startswith(("spotify:", "yt:")) else []),
                               button("document-edit-symbolic", tr("Rename", "Yeniden adlandır"), lambda: win.rename_playlist(pid), "circular"),

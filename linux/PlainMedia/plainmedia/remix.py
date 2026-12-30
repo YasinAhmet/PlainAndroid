@@ -2,9 +2,10 @@
 
 YouTube moves renderers around, so the JSON is walked for known keys instead of fixed paths; unknown shapes are skipped.
 """
+from functools import lru_cache
 import re
 
-from .model import Card, Track, parse_duration
+from .model import Card, Track, fold, parse_duration
 from .yt import post
 
 VERSION = "1.20260707.12.00"  # yt-dlp 'web_music'; Clients.REMIX_VERSION
@@ -208,7 +209,11 @@ def listing(browse_id):
     """An album (MPRE…), or a playlist by its id (PL…, OLAK…) or browse id (VL…)."""
     if not browse_id.startswith(("MPRE", "VL")):
         browse_id = "VL" + browse_id
-    return parse_listing(call("browse", browseId=browse_id))
+    page = parse_listing(call("browse", browseId=browse_id))
+    if browse_id.startswith("MPRE"):
+        for t in page.tracks:
+            t.album_id = t.album_id or browse_id
+    return page
 
 
 def more(token):
@@ -233,12 +238,35 @@ def whole(browse_id, limit=5000, progress=None):
     return page
 
 
+def parse_about(o, vid):
+    out = {}
+    for _, r in find(o, "playlistPanelVideoRenderer"):
+        if r.get("videoId") == vid:
+            for x in _runs(r.get("longBylineText")):
+                kind, bid = _page(x)
+                kind = {"ARTIST": "artist", "USER_CHANNEL": "channel", "ALBUM": "album"}.get(kind)
+                if kind and bid:
+                    out.setdefault(kind, Card("album" if kind == "album" else "artist", bid, x["text"]))
+            break
+    return out
+
+
+@lru_cache(256)
+def about(vid):
+    """Who made a video and where it belongs -> {"artist" / "channel" (an uploader without a music page) / "album": Card}, what is known of it."""
+    return parse_about(call("next", videoId=vid), vid)
+
+
 def album_of(vid):
     """The album YouTube Music itself names for a video, or "" (music videos often have none)."""
-    for _, r in find(call("next", videoId=vid), "playlistPanelVideoRenderer"):
-        if r.get("videoId") == vid:
-            return next((x["text"] for x in _runs(r.get("longBylineText")) if _page(x)[0] == "ALBUM"), "")
-    return ""
+    a = about(vid).get("album")
+    return a.title if a else ""
+
+
+def find_album(name, artist):
+    """The album called [name] by [artist] as a Card, or None."""
+    same = [c for c in search(f"{artist} {name}", "albums") if fold(artist) in fold(c.subtitle)]
+    return next((c for c in same if fold(c.title) == fold(name)), None)
 
 
 class Artist:

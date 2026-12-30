@@ -6,8 +6,8 @@ from gi.repository import Adw, GLib, Gtk
 from . import feeds, web
 from .lang import tr
 from .model import Card, fold
-from .pagebase import Page, head, pill
-from .widgets import Cover, ItemList, Loader, Strip, bg, box, button, filter_button, label, menu_button, toggles
+from .pagebase import Page, end, head, pill
+from .widgets import Cover, ItemList, Loader, Strip, bg, box, button, filter_button, label, menu_button, toggles, wrap
 
 NOTHING = ("Nothing found.", "Bir şey bulunamadı.")
 
@@ -26,7 +26,7 @@ class Paged(Loader):
         super().__init__()
         self.page, self.first, self.next, self.view, self.empty = page, first, more, view, empty
         self.list = ItemList(page.win, **kw)
-        page.lists.append(self.list)
+        page.add_list(self.list)
         self.reload()
 
     def reload(self):
@@ -164,14 +164,14 @@ class ChannelPage(Page):
         self.id, self.name = id_, title
         self.cover = Cover(84, "avatar-default-symbolic", round_=True)
         self.big, self.sub = label(title, "page-title"), label("", "dim")
-        self.body.append(head(self.cover, self.big, self.sub, follow_button(self, id_, lambda: self.name),
+        self.body.append(head(self, self.cover, self.big, self.sub, follow_button(self, id_, lambda: self.name),
                               button("folder-download-symbolic", tr("Download all videos…", "Tüm videoları indir…"), self.download_all, "circular"),
                               button("list-add-symbolic", tr("Add to a custom feed", "Özel akışa ekle"), lambda: win.add_to_feed([(id_, self.name)]), "circular"),
                               button("folder-music-symbolic", tr("Music page", "Müzik sayfası"), lambda: win.open_card(Card("artist", id_, self.name)), "circular")))
         self.chips = box(spacing=6)
         members = [("members", tr("Members only", "Üyelere özel"))] if win.app.account.usable else []
         self.body.append(box(toggles([("videos", tr("Videos", "Videolar")), ("shorts", "Shorts"), ("playlists", tr("Playlists", "Listeler"))] + members, "videos", self.show),
-                             Gtk.Box(hexpand=True), self.chips, margin_end=10))
+                             Gtk.Box(hexpand=True), self.chips, spacing=4, margin_end=10))
         self.stack = Gtk.Stack(vexpand=True)
         self.body.append(self.stack)
         self.sorts, self.tabs = {}, None
@@ -250,7 +250,7 @@ class YtPlaylistPage(Page):
         self.owner = pill("", "avatar-default-symbolic", lambda: win.open_channel(self.head.owner_id, self.head.owner))
         self.owner.set_visible(False)
         self.pages = Paged(self, self.first, self.more_)
-        self.body.append(head(Gtk.Box(), self.big, self.sub, pill(tr("Watch", "İzle"), "media-playback-start-symbolic", lambda: self.whole(lambda ts: win.watch(ts, 0)), "suggested-action"),
+        self.body.append(head(self, None, self.big, self.sub, pill(tr("Watch", "İzle"), "media-playback-start-symbolic", lambda: self.whole(lambda ts: win.watch(ts, 0)), "suggested-action"),
                               pill(tr("Listen", "Dinle"), "audio-headphones-symbolic", lambda: self.whole(lambda ts: win.listen(ts, 0))),
                               button("folder-download-symbolic", tr("Download all…", "Tümünü indir…"), lambda: self.whole(lambda ts: win.ask_download([i.track for i in ts], self.name)), "circular"),
                               button("list-add-symbolic", tr("Save as my playlist", "Listelerime kaydet"), lambda: self.whole(lambda ts: win.save_list(self.name, [i.track for i in ts], "yt:" + id_)), "circular"),
@@ -311,7 +311,7 @@ class FeedPage(Page):
         self.b_new = button("view-refresh-symbolic", tr("Refresh", "Yenile"), lambda: self.update(True), "circular")
         self.body.append(box(label(tr("Feed", "Akış"), "page-title"), self.state, filter_button(rows, self.f, feeds.FEED, self.changed), self.b_new, spacing=10, margin_end=10))
         self.list = ItemList(win)
-        self.lists.append(self.list)
+        self.add_list(self.list)
         self.loader = Loader()
         self.body.append(self.loader)
         self.fill()
@@ -374,7 +374,7 @@ class FollowingPage(Page):
 
     def __init__(self, win):
         super().__init__(win, tr("Channels", "Kanallar"))
-        self.filter = Gtk.SearchEntry(placeholder_text=tr("Filter", "Süz"), width_chars=16)
+        self.filter = Gtk.SearchEntry(placeholder_text=tr("Filter", "Süz"), width_chars=6, max_width_chars=16)
         self.filter.connect("search-changed", lambda *_: self.fill())
         self.count = label("", "label-dim", hexpand=True)
 
@@ -382,10 +382,11 @@ class FollowingPage(Page):
             m.add(tr("Follow by link…", "Bağlantıyla takip et…"), win.ask_follow)
             m.add(tr("Import from Google Takeout…", "Google Takeout'tan aktar…"), win.ask_takeout)
             m.add(tr("Sync with my YouTube account…", "YouTube hesabımla eşitle…"), win.sync_account)
-        self.body.append(box(label(tr("Channels", "Kanallar"), "page-title"), self.count, self.filter, menu_button("list-add-symbolic", tr("Add channels", "Kanal ekle"), menu), spacing=10, margin_end=10))
+        self.body.append(wrap(box(label(tr("Channels", "Kanallar"), "page-title"), self.count, spacing=10),
+                              end(self, self.filter, menu_button("list-add-symbolic", tr("Add channels", "Kanal ekle"), menu)), margin_end=10))
         self.list = ItemList(win, channel_bulk=[("list-add-symbolic", tr("Add to a custom feed", "Özel akışa ekle"), lambda cs, _b: win.add_to_feed([(c.id, c.title) for c in cs])),
                                                 ("list-remove-symbolic", tr("Unfollow", "Takibi bırak"), lambda cs, _b: win.unfollow([c.id for c in cs]))])
-        self.lists.append(self.list)
+        self.add_list(self.list)
         self.loader = Loader()
         self.body.append(self.loader)
         self.reload()
@@ -504,7 +505,7 @@ class CustomFeedPage(Page):
         app = win.app
         items = app.custom.strip(f, app.custom.feed.items + app.feed.items, app.resume.watched, 1500)
         lst = ItemList(win, items)
-        self.lists.append(lst)
+        self.add_list(lst)
         self.body.append(box(label(f["name"], "page-title", hexpand=True), pill(tr("Listen", "Dinle"), "audio-headphones-symbolic", lambda: win.listen(lst.tracks, 0)), margin_end=10))
         self.body.append(lst if items else label(tr("Nothing here yet.", "Henüz bir şey yok."), "dim"))
 

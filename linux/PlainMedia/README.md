@@ -23,10 +23,13 @@ The script copies the app to `~/.local/lib/plainmedia`, so run it again after ch
 - **Library** of the Music and Videos folders: songs, artists, albums, genres, folders, videos. Finds duplicates, sorts files into `LocalMusic/<Artist>/<Album>/` (shown first, can be undone), makes albums out of songs with the same cover or shared words, fixes missing covers and albums. Removed files go to the trash.
 - **Playlists**, favourites, and history (recently / most played), kept only on this computer.
 - **Discord status** (optional, off at first): shows the song, artist, cover and progress as *Listening to* on your Discord profile while music plays; nothing when paused, and not for videos. Needs the Discord app on this computer and an application ID (Settings → Discord says how to make one). A cover that is only on this computer is not sent.
+- **Sound output** (*Settings → Sound output*): automatic plays on a connected Bluetooth, USB or wired headphone or speaker, else on the monitor; with neither, music pauses and videos are silent. It moves at once when a device comes or goes. Or choose one device, or the system's own output. A USB microphone with a headphone jack is left out until you switch it on there.
 - **Themes** (*Settings → Appearance*): dark grey, slate, night blue, coffee, black, sepia, light, or your own background colour, and any accent colour. They change at once; text is kept readable on whatever you pick. The video window stays black around the picture.
 - Media keys and the desktop's player controls (MPRIS); opens audio and video files and pasted links. Closing the window while music plays or something downloads keeps it going; Ctrl+Q quits.
 
 Keys: Space play/pause, Ctrl+←/→ previous/next, Ctrl+↑/↓ volume, Ctrl+F search, Alt+← back, Ctrl+N new playlist, Ctrl+W close, Ctrl+Q quit.
+
+Names are links: the artist or channel opens its page, the album (or the title and cover in the player bar) the album. A video that is on no album leads to its uploader. Names that are cut off show in full in a tooltip.
 
 In the video window: Space, ←/→ 10 s, ↑/↓ volume, F full screen, N/P next and previous, Esc.
 
@@ -47,7 +50,7 @@ Not ported, because they only make sense on a phone or are done differently here
 - `spotify.py`, `spotify_js.py`: public Spotify pages, matching and sync. `helper.py`: a short-lived process with a hidden web page that reads what Spotify shows only to browsers.
 - `account.py`, `ejs/`: the optional YouTube account. `signin.py`: Google's sign-in page in a window (stock WebKitGTK, never disguised as another browser). `ytsync.py`: the automatic sync. `botcheck.py`: YouTube's "not a bot" page.
 - `stream.py`: song cache and the local server that plays a song while it is still arriving. `downloads.py`: the download queue.
-- `playqueue.py` (port of `PlayQueue.kt`), `player.py` (GStreamer), `video.py` (the video window, a process of its own), `mpris.py`, `discord.py` (the Discord status).
+- `playqueue.py` (port of `PlayQueue.kt`), `player.py` (GStreamer), `video.py` (the video window, a process of its own), `outputs.py` (which device plays, needs `pactl`), `mpris.py`, `discord.py` (the Discord status).
 - `library.py`, `tags.py`, `tidy.py` (duplicates, folders, albums, trash), `store.py` (settings, playlists, history).
 - `window.py`, `actions.py`, `pages.py`, `ytpages.py`, `libpages.py`, `syncpages.py`, `pagebase.py`, `widgets.py`: the interface. `theme.py`: its colours. Every text is `tr("English", "Türkçe")`.
 

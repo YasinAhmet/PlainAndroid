@@ -1,7 +1,7 @@
 """The video window, a process of its own: `python -m plainmedia.video`. The player stays small, and closing the window frees everything.
 
-The app writes JSON lines to stdin: {"items": [{id, title, channel, dur, at, path}], "i", "p", "volume", "speed", "region", "lang", "accent"} opens a list,
-{"pause": true} pauses. This process answers on stdout: {"open": id}, {"pos": [id, seconds, duration]}, {"listen": [i, seconds]},
+The app writes JSON lines to stdin: {"items": [{id, title, channel, dur, at, path}], "i", "p", "volume", "speed", "region", "lang", "accent", "output"} opens a list,
+{"pause": true} pauses, {"output": sink} moves the sound (null: silence, "": the system decides). This process answers on stdout: {"open": id}, {"pos": [id, seconds, duration]}, {"listen": [i, seconds]},
 {"p": lines}, {"volume": v}, {"bot": id}; it ends when its window is closed.
 """
 import json
@@ -49,6 +49,7 @@ class Video:
         self.aim, self.lock = None, threading.Lock()  # aim: where a jump that is still running goes
         self.dragging = self.hide_id = 0
         self.p, self.speed, self.volume, self.region, self.dub = job["p"], job["speed"], job["volume"], job["region"], ""
+        self.output = job.get("output", "")
         self.mpd = tempfile.NamedTemporaryFile(prefix="plainmedia-", suffix=".mpd")
         self.av1 = any(Gst.ElementFactory.find(e) for e in ("dav1ddec", "av1dec", "avdec_av1", "vaav1dec", "nvav1dec"))
         self._pipeline()
@@ -189,13 +190,16 @@ class Video:
         sink = os.environ.get("PLAINMEDIA_SINK")
         if sink:
             self.bin.set_property("audio-sink", Gst.parse_bin_from_description(sink, True))
+        self.audio = None if sink else Gst.ElementFactory.make("pulsesink", None)
+        if self.audio:
+            self.bin.set_property("audio-sink", self.audio)
         bus = self.bin.get_bus()
         bus.add_signal_watch()
         bus.connect("message::eos", lambda *_: self._ended())
         bus.connect("message::error", lambda _b, m: self._failed(m.parse_error()[0].message))
         bus.connect("message::async-done", self._loaded)
         bus.connect("message::buffering", self._buffering)
-        self.bin.set_property("volume", self.volume ** 3)
+        self.set_output(self.output)
         self.colors = {}
 
     def _frame(self, sample):
@@ -422,9 +426,19 @@ class Video:
             self.total.set_label(duration(int(n)) or "0:00")
         return GLib.SOURCE_CONTINUE
 
+    def set_output(self, name):
+        self.output = name
+        if name and self.audio and self.audio.get_property("device") != name:
+            self.audio.set_property("device", name)
+        self._loudness()
+
+    def _loudness(self):
+        """With no device to play on the picture goes on in silence."""
+        self.bin.set_property("volume", 0.0 if self.output is None else self.volume ** 3)
+
     def set_volume(self, v):
         self.volume = max(0.0, min(v, 1.0))
-        self.bin.set_property("volume", self.volume ** 3)
+        self._loudness()
         tell(volume=round(self.volume, 3))
 
     def set_speed(self, v):
@@ -488,6 +502,8 @@ class App(Adw.Application):
     def _got(self, m):
         if "items" in m:
             self.v.open(m)
+        elif "output" in m:
+            self.v.set_output(m["output"])
         elif m.get("pause") and self.v.playing:
             self.v.toggle()
         return GLib.SOURCE_REMOVE

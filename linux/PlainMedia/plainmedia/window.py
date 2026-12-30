@@ -9,10 +9,11 @@ from .lang import tr
 from .actions import Actions
 from .libpages import LibraryPage
 from .model import duration
+from .outputs import AUTO, EXTERNAL, SYSTEM, allowed
 from .pages import ArtistPage, HomePage, ListingPage, PlaylistPage, SearchPage
 from .playqueue import ALL, OFF, ONE
 from .syncpages import DownloadsPage, SpotifyPage
-from .widgets import Cover, Menu, TrackList, bg, box, button, free_memory, label
+from .widgets import Cover, Link, Menu, TrackList, bg, box, button, clickable, free_memory, label
 from .ytpages import CustomFeedsPage, FeedPage, FollowingPage
 
 SPEEDS = (0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0)
@@ -45,6 +46,10 @@ class Window(Actions, Adw.ApplicationWindow):
         view = Adw.ToolbarView(content=box(self.toasts, self._player_bar(), vertical=True))
         view.add_top_bar(bar)
         self.set_content(view)
+        tight = Adw.Breakpoint.new(Adw.BreakpointCondition.parse("max-width: 940sp"))  # the queue leaves more room to the page
+        tight.connect("apply", lambda *_: self._sizes(230, 230))
+        tight.connect("unapply", lambda *_: self._sizes(290, 320))
+        self.add_breakpoint(tight)
         self._actions()
 
         self.home = HomePage(self)
@@ -65,6 +70,7 @@ class Window(Actions, Adw.ApplicationWindow):
         mouse = Gtk.GestureClick(button=8)  # the mouse's back button
         mouse.connect("pressed", lambda *_: self.nav.pop())
         self.add_controller(mouse)
+        Link.watch(self)
         self._playlists()
         self._track()
         self._queue()
@@ -101,7 +107,8 @@ class Window(Actions, Adw.ApplicationWindow):
         return r
 
     def _queue_panel(self):
-        self.big = Cover(256)
+        self.big = Cover(256)  # with the panel's 290: see _sizes
+        clickable(self.big, tr("Go to album", "Albüme git"), self._to_album)
         self.queue = TrackList(self, queue=True)
         self.panel = box(box(self.big, margin_top=16, margin_bottom=10, halign=Gtk.Align.CENTER),
                          box(label(tr("Queue", "Sıra"), "heading", hexpand=True),
@@ -110,12 +117,27 @@ class Window(Actions, Adw.ApplicationWindow):
                          self.queue, vertical=True, width_request=290, hexpand=False, css_classes=["queue-box"], visible=self.app.settings["panel"])
         return self.panel
 
+    def _sizes(self, queue, ends):
+        """Widths of the queue panel and of both ends of the player bar (equal, so that the buttons stay in the middle)."""
+        self.panel.set_size_request(queue, -1)
+        self.big.resize(queue - 34)
+        self.left.set_size_request(ends, -1)
+        self.right.set_size_request(ends, -1)
+
+    def _to_album(self):
+        if self.player.track:
+            self.go_album(self.player.track)
+
     def _player_bar(self):
         p = self.player
         self.cover = Cover(52)
-        self.title, self.artist = label("", "heading", max_width_chars=1), label("", "label-dim", max_width_chars=1)
-        left = box(self.cover, box(self.title, self.artist, vertical=True, valign=Gtk.Align.CENTER, hexpand=True), spacing=12, width_request=230, hexpand=False)
+        clickable(self.cover, tr("Go to album", "Albüme git"), self._to_album)
+        self.title, self.artist = Link(self._to_album, "heading", max_width_chars=1), Link(lambda: self.go_artist(p.track), "label-dim", max_width_chars=1)
+        left = box(self.cover, box(self.title, self.artist, vertical=True, valign=Gtk.Align.CENTER, hexpand=True), spacing=12, width_request=320, hexpand=False)
         self.left = left
+        g = Gtk.GestureClick(button=3)
+        g.connect("pressed", lambda _g, _n, x, y: p.track and self.track_menu(left, p.track, (x, y)))
+        left.add_controller(g)
         self.b_shuffle = button("media-playlist-shuffle-symbolic", tr("Shuffle", "Karıştır"), lambda: p.set_shuffle(not p.q.shuffle))
         self.b_play = button("media-playback-start-symbolic", tr("Play / pause (Space)", "Çal / duraklat (Boşluk)"), p.toggle, "circular", "play-main")
         self.b_repeat = button("media-playlist-repeat-symbolic", tr("Repeat", "Yinele"), self._repeat)
@@ -128,6 +150,8 @@ class Window(Actions, Adw.ApplicationWindow):
         self.seek = Gtk.Scale(hexpand=True, draw_value=False, css_classes=["seek"], adjustment=Gtk.Adjustment(upper=1, step_increment=5, page_increment=10))
         self.seek.update_property([Gtk.AccessibleProperty.LABEL], [tr("Position", "Konum")])
         self.seek.connect("change-value", self._seek_change)
+        self.seek.set_has_tooltip(True)
+        self.seek.connect("query-tooltip", self._seek_tip)
         center = box(controls, box(self.elapsed, self.seek, self.total, spacing=8), vertical=True, spacing=2, hexpand=True)
         self.b_menu = Gtk.MenuButton(icon_name="view-more-symbolic", css_classes=["flat", "circular"], valign=Gtk.Align.CENTER,
                                      tooltip_text=tr("Speed, sleep timer", "Hız, uyku zamanlayıcısı"), direction=Gtk.ArrowType.UP)
@@ -138,7 +162,9 @@ class Window(Actions, Adw.ApplicationWindow):
         self.vol.set_value(p.volume)
         self.vol.connect("value-changed", lambda s: self.set_volume(s.get_value()))
         self.b_panel = button("sidebar-show-right-symbolic", tr("Show queue", "Sırayı göster"), self._toggle_panel)
-        right = box(self.b_menu, self.b_mute, self.vol, self.b_panel, spacing=4, width_request=230, hexpand=False, halign=Gtk.Align.END)
+        self.vol.set_has_tooltip(True)
+        self.vol.connect("query-tooltip", lambda _w, _x, _y, _k, tip: tip.set_text(tr(f"Volume: {p.volume:.0%}", f"Ses: %{p.volume * 100:.0f}")) or True)
+        self.right = right = box(Gtk.Box(hexpand=True), self.b_menu, self.b_mute, self.vol, self.b_panel, spacing=4, width_request=320, hexpand=False)
         left.append(self.b_heart)
         self._icons()
         return box(left, center, right, spacing=18, css_classes=["player-bar"])
@@ -236,6 +262,9 @@ class Window(Actions, Adw.ApplicationWindow):
             r = r.get_next_sibling()
 
     def open_card(self, c):
+        now = getattr(self.nav.get_visible_page(), "card", None)
+        if now and (now.kind, now.id) == (c.kind, c.id):
+            return  # already there
         self.nav.push(ArtistPage(self, c) if c.kind == "artist" else ListingPage(self, c))
 
     def do_search(self, q):
@@ -269,8 +298,10 @@ class Window(Actions, Adw.ApplicationWindow):
 
     def _track(self, *_):
         t = self.player.track
-        self.title.set_label(t.title if t else tr("Nothing playing", "Bir şey çalmıyor"))
-        self.artist.set_label(t.artist if t else "")
+        self.title.put(t.title if t else tr("Nothing playing", "Bir şey çalmıyor"), None if t else "")
+        self.artist.put(t.artist if t else "")
+        for c in (self.cover, self.big):
+            c.set_can_target(bool(t))
         self.cover.set(t.thumb if t else "")
         self.big.set(t.thumb if t else "")
         self.set_title(f"{t.title} · {t.artist}" if t else "Plain Media")
@@ -318,6 +349,14 @@ class Window(Actions, Adw.ApplicationWindow):
             self.elapsed.set_label(duration(int(at)) or "0:00")
         self.total.set_label(duration(int(n)) or "0:00")
         return GLib.SOURCE_CONTINUE
+
+    def _seek_tip(self, s, x, _y, key, tip):
+        """The time under the pointer."""
+        r, n = s.get_range_rect(), self.player.length()
+        if key or n <= 0 or r.width <= 0:
+            return False
+        tip.set_text(duration(int(n * max(0, min((x - r.x) / r.width, 1)))) or "0:00")
+        return True
 
     def _seek_change(self, _s, _how, v):
         """Dragging moves the slider at once and seeks when it rests for a moment."""
@@ -541,7 +580,7 @@ class Window(Actions, Adw.ApplicationWindow):
         hist.add_suffix(forget)
         for r in (limit, used, hist):
             g2.add(r)
-        for g in (self.look_group(), g1, g3, g2, self.discord_group(d), self.account_group()):
+        for g in (self.look_group(), g1, self.output_group(d), g3, g2, self.discord_group(d), self.account_group()):
             page.add(g)
         d.add(page)
         d.present(self)
@@ -597,6 +636,49 @@ class Window(Actions, Adw.ApplicationWindow):
         accent.add_suffix(reset)
         for r in (pick, back, accent):
             g.add(r)
+        return g
+
+    def output_group(self, dialog):
+        """Which device plays; the rows follow what is connected while the settings are open."""
+        s, out = self.app.settings, self.app.outputs
+        g = Adw.PreferencesGroup(title=tr("Sound output", "Ses çıkışı"), description=tr("For music and videos. Automatic: a connected headphone or other external device, else the monitor. With neither, nothing plays.",
+                                                                                        "Müzik ve videolar için. Otomatik: bağlı kulaklık ya da başka harici aygıt, yoksa monitör. İkisi de yoksa çalmaz."))
+        pick = Adw.ComboRow(title=tr("Play on", "Çalınacak yer"))
+        g.add(pick)
+        keys, rows, busy = [], [], [False]
+
+        def fill():
+            mode, was = s["output"], list(keys)
+            vals = [(AUTO, tr("Automatic", "Otomatik")), (SYSTEM, tr("The system's output", "Sistemin çıkışı")), *((o.name, o.title) for o in out.outs)]
+            if mode not in [k for k, _ in vals]:
+                vals.append((mode, (s["output_title"] or mode) + tr(" (not connected)", " (bağlı değil)")))
+            busy[0] = True
+            keys[:] = vals
+            if keys != was:
+                pick.set_model(Gtk.StringList.new([t for _, t in vals]))
+            pick.set_selected([k for k, _ in vals].index(mode))
+            now = out.title(out.target) if out.target else ""
+            pick.set_subtitle(GLib.markup_escape_text(tr("Now: ", "Şu an: ") + now) if now else tr("Nothing to play on", "Çalacak aygıt yok") if out.target is None else "")
+            ext = [o for o in out.outs if o.kind == EXTERNAL] if mode != SYSTEM else []
+            if [o.name for o in ext] != [r.name for r in rows]:
+                for r in rows:
+                    g.remove(r)
+                rows.clear()
+                for o in ext:
+                    r = Adw.SwitchRow(title=GLib.markup_escape_text(o.title), subtitle=tr("Automatic may use it", "Otomatik seçim bunu kullanabilir")
+                                      + (tr("; it has a microphone, so it may only be a headphone jack", "; mikrofonu var, yalnızca kulaklık girişi olabilir") if o.mic else ""))
+                    r.name = o.name
+                    r.connect("notify::active", lambda r, _: busy[0] or out.use(r.name, r.get_active()))
+                    g.add(r)
+                    rows.append(r)
+            for r, o in zip(rows, ext):
+                r.set_active(allowed(o, s["output_use"]))
+            busy[0] = False
+
+        pick.connect("notify::selected", lambda *_: busy[0] or out.pick(keys[pick.get_selected()][0]))
+        fill()
+        out.listeners.append(fill)
+        dialog.connect("closed", lambda *_: fill in out.listeners and out.listeners.remove(fill))
         return g
 
     def discord_group(self, dialog):

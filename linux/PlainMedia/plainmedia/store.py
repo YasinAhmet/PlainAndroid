@@ -21,7 +21,8 @@ DEFAULTS = {"lang": "system", "theme": "dark", "accent": "", "background_color":
             "discord": False, "discord_id": "", "region": "US", "width": 1120, "height": 720, "panel": True, "sort": "title", "search_source": "music",
             "dl_kind": "audio", "dl_fmt": "m4a", "dl_low": False, "dl_p": 720, "parallel": 3, "cover": "high", "find_album": True,
             "video_p": 720, "video_volume": 0.8, "yt_click": "watch", "search_filters": {}, "feed_filters": {},
-            "sp_download": True, "sync_covers": False, "sync_names": False, "yt_auto": True}
+            "sp_download": True, "sync_covers": False, "sync_names": False, "yt_auto": True,
+            "output": "auto", "output_title": "", "output_use": {}}
 
 
 def read(path, default):

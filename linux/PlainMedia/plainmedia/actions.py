@@ -10,7 +10,8 @@ from gi.repository import Adw, Gio, GLib, Gtk
 from . import feeds, helper, remix, spotify, theme, tidy, web, yt
 from .account import SignedOut
 from .lang import tr
-from .model import Card, Track
+from .libpages import GroupPage
+from .model import Card, Track, fold, sort_key
 from .syncpages import check_dialog
 from .widgets import Menu, bg, box, toggles
 from .ytpages import ChannelPage, FeedChannels, YtPlaylistPage
@@ -20,6 +21,7 @@ class Actions:
     proc = None         # the video window
     gathering = None    # Event: stops a long list from being read
     bot_shown = 0
+    looking = 0         # counts look-ups: only the last one opens its page
     signing = False     # the sign-in window is open
 
     # ---- opening ----
@@ -39,7 +41,85 @@ class Actions:
             self.watch(items, i)
 
     def open_channel(self, id_, title=""):
-        self.nav.push(ChannelPage(self, id_, title))
+        page = self.nav.get_visible_page()
+        if not (isinstance(page, ChannelPage) and page.id == id_):
+            self.nav.push(ChannelPage(self, id_, title))
+
+    def go_artist(self, t):
+        """The page of who made [t]: the artist, the YouTube channel that uploaded it, or the artist in the library for a file."""
+        name = tidy.lead(t.artist)
+        if t.local:
+            self._from_library("artist", name)
+        elif t.artist_id and t.album_id:  # surely from YouTube Music
+            self.open_card(Card("artist", t.artist_id, name))
+        else:
+            def done(r, err):
+                r = r or {}
+                if "artist" in r:
+                    self.open_card(r["artist"])
+                elif "channel" in r or t.artist_id:
+                    c = r.get("channel")
+                    self.open_channel(c.id if c else t.artist_id, c.title if c else t.artist)
+                elif err:
+                    self._from_library("artist", name, err)
+                else:
+                    self.do_search(t.artist)
+            self._look(lambda: remix.about(t.key), done)
+
+    def go_album(self, t):
+        """The album of [t]. An upload that belongs to none leads to its uploader instead."""
+        if t.local:
+            self._from_library("album", t.album)
+        elif t.album_id:
+            self.open_card(Card("album", t.album_id, t.album, "", t.thumb))
+        else:
+            def work():
+                return remix.about(t.key).get("album") or (remix.find_album(t.album, tidy.lead(t.artist)) if t.album else None)
+
+            def done(card, err):
+                if card:
+                    self.open_card(card)
+                elif t.album:
+                    self._from_library("album", t.album, err)
+                elif err:
+                    self.toast(err)
+                else:
+                    self.toast(tr("This one is on no album; here is who uploaded it", "Bu parçanın albümü yok, paylaşanın sayfası açıldı"))
+                    self.go_artist(t)
+            self._look(work, done)
+
+    def _look(self, work, done):
+        """[work] in the background, then [done], unless the user went somewhere else in the meantime."""
+        self.looking += 1
+        n, page = self.looking, self.nav.get_visible_page()
+        self.say("look", tr("Opening…", "Açılıyor…"))
+
+        def got(r, err):
+            if n == self.looking:
+                self.say("look", "")
+                if self.nav.get_visible_page() is page:
+                    done(r, err)
+        bg(work, got)
+
+    def _from_library(self, kind, name, err=None):
+        """The songs of an artist or album on this computer. [err]: what to say when there are none."""
+        key = tidy.album_key if kind == "album" else lambda s: fold(tidy.lead(s))
+        page = self.nav.get_visible_page()
+        if isinstance(page, GroupPage) and (page.kind, page.get_title()) == (kind, name):
+            return
+
+        def work():
+            ts = [t for t, _ in self.app.library.scan() if name and key(getattr(t, kind)) == key(name)]
+            return sorted(ts, key=lambda t: (t.no or 1 << 20, sort_key(t.title)) if kind == "album" else (sort_key(t.album), t.no, sort_key(t.title)))
+
+        def done(ts, e):
+            if ts:
+                c = Card(kind, "", name, tr(f"{len(ts)} songs", f"{len(ts)} şarkı"), next((t.thumb for t in ts if t.thumb), ""))
+                c.tracks = ts
+                self.nav.push(GroupPage(self, c))
+            else:
+                self.toast(err or e or (tr("No album is known for this song", "Bu şarkının albümü bilinmiyor") if kind == "album" else tr("No artist is known for this song", "Bu şarkının sanatçısı bilinmiyor")))
+        self._look(work, done)
 
     def listen(self, items, i, at=0):
         vids = [x for x in items if x.is_video and not x.id.startswith("/")]
@@ -112,7 +192,7 @@ class Actions:
         self.watching = vids
         self.player.pause()
         rows = [{"id": x.id, "title": x.title, "channel": x.channel, "dur": x.dur, "at": app.resume.get(x.id), "path": x.id if x.id.startswith("/") else app.downloads.video(x.id)} for x in vids]
-        job = {"items": rows, "i": at - first, "p": s["video_p"], "volume": s["video_volume"], "speed": 1.0, "region": s["region"], "lang": s["lang"], "accent": theme.video_accent(s)}
+        job = {"items": rows, "i": at - first, "p": s["video_p"], "volume": s["video_volume"], "speed": 1.0, "region": s["region"], "lang": s["lang"], "accent": theme.video_accent(s), "output": app.outputs.target}
         if self.video_open:
             self._to_video(job)
             return
@@ -146,6 +226,10 @@ class Actions:
             self.proc.stdin.flush()
         except (OSError, AttributeError, ValueError):
             pass  # no video window, or it is closing
+
+    def output_changed(self):
+        if self.video_open:
+            self._to_video({"output": self.app.outputs.target})
 
     def _from_video(self, m):
         s, r = self.app.settings, self.app.resume
@@ -256,12 +340,12 @@ class Actions:
             m.add(tr("Show in its folder", "Klasöründe göster"), lambda: Gtk.FileLauncher(file=Gio.File.new_for_path(f)).open_containing_folder(self, None, None))
             m.add(tr("Delete the file…", "Dosyayı sil…"), lambda: self.delete_files([(t.key, f, False)], t.title))
         m.section()
+        if t.artist or not t.local:
+            m.add(tr("Go to artist", "Sanatçıya git"), lambda: self.go_artist(t))
+        if t.album:
+            m.add(tr("Go to album", "Albüme git"), lambda: self.go_album(t))
         if not t.local:
             m.add(tr("Watch the video", "Videosunu izle"), lambda: self.watch([web.Item.of(t)], 0))
-            if t.artist_id:
-                m.add(tr("Go to artist", "Sanatçıya git"), lambda: self.open_card(Card("artist", t.artist_id, t.artist.split(", ")[0])))
-            if t.album_id:
-                m.add(tr("Go to album", "Albüme git"), lambda: self.open_card(Card("album", t.album_id, t.album, "", t.thumb)))
             m.add(tr("Copy link", "Bağlantıyı kopyala"), lambda: self.get_clipboard().set(f"https://music.youtube.com/watch?v={t.key}"))
             now = int(self.player.position())
             if self.player.track and self.player.track.key == t.key and now > 5:

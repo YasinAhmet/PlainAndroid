@@ -322,7 +322,7 @@ class DownloadsPage(Page):
                              pill(tr("From a link…", "Bağlantıdan…"), "list-add-symbolic", win.ask_link), menu_button("view-more-symbolic", tr("More", "Diğer"), menu), spacing=10, margin_end=10))
         self.body.append(toggles([("all", tr("All", "Tümü")), ("live", tr("In progress", "Sürüyor")), ("failed", tr("Failed", "Başarısız")), ("done", tr("Finished", "Biten"))], "all", self.pick))
         self.list, self.loader = JobList(win, hexpand=True), Loader()
-        self.lists.append(self.list)
+        self.add_list(self.list)
         self.body.append(self.loader)
         self.tick = 0
         self.connect("map", lambda *_: self.watch())

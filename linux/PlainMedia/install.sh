@@ -13,14 +13,14 @@ if [[ ${1:-} == --uninstall ]]; then
   exit
 fi
 
-python3 - <<'PY' || { echo "Missing packages. On Ubuntu/Debian: sudo apt install python3-gi python3-pil gir1.2-adw-1 gir1.2-webkit-6.0 gir1.2-gst-plugins-base-1.0 gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav" >&2; exit 1; }
+python3 - <<'PY' || { echo "Missing packages. On Ubuntu/Debian: sudo apt install pulseaudio-utils python3-gi python3-pil gir1.2-adw-1 gir1.2-webkit-6.0 gir1.2-gst-plugins-base-1.0 gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav" >&2; exit 1; }
 import gi
 for n, v in (("Gtk", "4.0"), ("Adw", "1"), ("Gst", "1.0"), ("WebKit", "6.0")):
     gi.require_version(n, v)
 from gi.repository import Adw, Gst
 import PIL
 Gst.init(None)
-missing = [e for e in ("playbin3", "scaletempo", "qtdemux", "aacparse", "mp4mux", "souphttpsrc", "dashdemux2", "matroskademux", "oggmux", "opusparse", "h264parse", "capssetter", "videoconvert", "appsink") if not Gst.ElementFactory.find(e)]
+missing = [e for e in ("playbin3", "pulsesink", "scaletempo", "qtdemux", "aacparse", "mp4mux", "souphttpsrc", "dashdemux2", "matroskademux", "oggmux", "opusparse", "h264parse", "capssetter", "videoconvert", "appsink") if not Gst.ElementFactory.find(e)]
 if not any(Gst.ElementFactory.find(e) for e in ("avdec_aac", "faad", "fdkaacdec")):
     missing.append("AAC decoder")
 if not Gst.ElementFactory.list_filter(Gst.ElementFactory.list_get_elements(Gst.ELEMENT_FACTORY_TYPE_DECODER, Gst.Rank.MARGINAL), Gst.Caps.from_string("video/x-h264"), Gst.PadDirection.SINK, False):
