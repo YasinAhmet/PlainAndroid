@@ -1417,6 +1417,512 @@ def igne(cv):
     return [(330, 45, "Göz: misina buraya", "Eye: the line goes here"), (330, 250, "Sap", "Shank"), (430, 535, "Kıvrım", "Bend"), (522, 330, "Tırnak: ezilirse balık kolay bırakılır", "Barb: flatten it for easy release"), (790, 60, "Numara büyüdükçe iğne küçülür; 1/0'dan sonra büyür", "Higher number, smaller hook; from 1/0 it grows")]
 
 
+# ---- the bread rigs of the grey mullet, and what else hangs between rod and fish
+def twisted(col="8E989F", turn=1.3):
+    """Steel strand: thin wires laid round each other."""
+    return lambda S, A, L, R: (rgb(col) * (1 + .16 * np.sin(S * L * turn + A * 2.5))[..., None], .3 * np.sin(S * L * turn + A * 2.5))
+
+
+def leaden(seed=5, col="7C868D", shine=0.):
+    """Cast lead: dull, pitted; with [shine] scraped bright."""
+    def f(X, Y, z):
+        n, d = noise(X.shape, 12 * SS, seed, 5), freckles(X, Y, int(X.size / SS / SS / 260), .8, 3., seed + 1) * (1 - shine)
+        return blend(np.broadcast_to(rgb(col), X.shape + (3,)), rgb("B4BEC5"), shine * np.ones(X.shape)) * (1 + .10 * n * (1 - shine) - .30 * d)[..., None], .30 * n * (1 - .8 * shine) - .9 * d
+    return f
+
+
+def olive(cv, x, y, k=1., rot=0.):
+    """A drilled lead."""
+    at = At(x, y, k, rot)
+    kit.solid(cv, at.path("M-60,0 C-40,-28 -20,-35 0,-35 C20,-35 40,-28 60,0 C40,28 20,35 0,35 C-20,35 -40,28 -60,0 Z"), leaden(), LEADM, 1., soft=6)
+    for q in (-57, 57):
+        hole(cv, *at.at(q, 0), 5 * k, "06080A", .9)
+
+
+def shot(cv, x, y, r, rot=0.):
+    """Split shot pinched on the line."""
+    a, b = cos(radians(rot)), sin(radians(rot))
+    kit.solid(cv, lambda c: (c.arc(x, y, r, 0, 7), c.fill()), lambda X, Y, z: (rgb("78828A") * (1 + .10 * noise(X.shape, 8 * SS, 3, 4))[..., None], -.17 * r * bump((X - x) * a + (Y - y) * b, r * .11) + .2 * noise(X.shape, 6 * SS, 4, 3)), LEADM, 1., soft=3)
+
+
+def brass(X, Y, z):
+    return rgb("D8AC4C") * (1 + .05 * noise(X.shape, 6 * SS, 3))[..., None], .03 * noise(X.shape, 5 * SS, 4, 3)
+
+
+def snap(cv, x, y, k=1., rot=0.):
+    """A clip of bent wire with its brass lock; hangs from x, y."""
+    at = At(x, y, k, rot)
+    kit.tube(cv, at(join(kit.curve([(0, -4), (-13, 14), (-17, 44), (-15, 78), (0, 98)], 120), kit.curve([(0, 98), (15, 78), (17, 46), (12, 22), (4, 14)], 120))), 3.1 * k, wire_skin("A9B3BA"), STEEL, .35, soft=2.5, caps=False)
+    kit.solid(cv, at.path("M-22,20 L20,20 C24,20 24,24 24,28 L24,42 C24,46 22,48 19,48 L-20,48 C-24,48 -25,45 -25,42 L-25,26 C-25,22 -24,20 -22,20 Z"), brass, BRASS, .5, 5 * k, soft=2.5)
+
+
+def stuck(cv, x, y, k, rot, skin, w=17, h=34, seed=1):
+    """Bread or dough pressed over a shank: hides the middle of it."""
+    at = At(x, y, k, rot)
+    kit.solid(cv, at(torn(f"M{-w},{-h * .6} C{-w * .5},{-h} {w * .5},{-h} {w},{-h * .6} C{w * 1.25},{h * .1} {w * 1.1},{h * .7} {w * .4},{h} C{-w * .2},{h * 1.1} {-w},{h * .8} {-w * 1.1},{h * .2} Z", 2.4, seed)), skin, Mat(.06, 15, 0, .75, .04), .42, 7 * k, .3, soft=3, pad=4)
+
+
+def bread_roll(cv, x, y, k=1., rot=0., n=6, come=((-470, -30), (-400, -52))):
+    """The Cyprus rig ready to cast: a cork, a slice of bread rolled round it crust inwards, the line wound over it and the hooks stuck in.
+    [come]: the way of the line to it, in its own measure."""
+    at = At(x, y, k, rot)
+
+    def cork(S, A, L, R):
+        g, m = noise(S.shape, 7 * SS, 4, 3), noise(S.shape, 26 * SS, 5, 4)
+        c = blend(np.broadcast_to(rgb("D3A56C"), S.shape + (3,)), rgb("A9743C"), step(m + .4 * g, -.4, 1.6))
+        d = step(g - .3 * m, 1.0, 1.7)
+        return blend(c, rgb("4E2F16"), d * .8), .25 * g - 1.3 * d
+    kit.tube(cv, at([(-385, 0), (385, 0)]), 42 * k, cork, Mat(.14, 20, 0, .4, .06), .45, caps=False, soft=5)
+    kit.solid(cv, at(torn("M-312,-88 C-240,-108 -120,-101 0,-106 C120,-101 230,-110 306,-92 C330,-60 334,60 308,94 C220,108 110,100 0,107 C-120,101 -230,110 -310,92 C-334,60 -334,-60 -312,-88 Z", 4.5 * k, 4)), crumb, Mat(.06, 15, 0, .75, .04), .92, soft=8)
+
+    def face(X, Y, z):  # the end of the roll: crumb, and the dark crust turning inwards to the cork
+        a, b = at.of(X, Y)
+        u, v = (a - 306) / 31, b / 91
+        r, t = np.hypot(u, v), np.arctan2(v, u) / (2 * pi) % 1
+        nn = noise(X.shape, 9 * SS, 3, 3)
+        c, h = crumb(X, Y, z)
+        w = (r - .46) / .27 - t + .06 * nn
+        ring_ = bump(w - np.round(w), .13) * step(r, .44, .50) * (1 - step(r, .93, 1.))
+        c = blend(c, rgb("9A5A24"), ring_ * .92) * (.93 + .07 * step(-r, -1., -.5))[..., None]
+        k_ = 1 - step(r, .42, .46)
+        return blend(c, rgb("C2925A") * 1.0, k_), .5 * h * (1 - k_) - 2.2 * ring_ + 3 * k_
+    kit.solid(cv, at(np.stack([306 + 31 * np.cos(q := np.linspace(0, 2 * pi, 120)), 91 * np.sin(q)], 1)), face, Mat(.08, 15, 0, .7, .04), .25, 5 * k, .22, soft=4)
+    kit.tube(cv, at([(320, 0), (392, 0)]), 40 * k, cork, Mat(.14, 20, 0, .4, .06), .3, caps=False, soft=4)
+    kit.solid(cv, at(np.stack([392 + 12 * np.cos(q), 40 * np.sin(q)], 1)), lambda X, Y, z: (rgb("E2BA84") * (1 + .10 * noise(X.shape, 8 * SS, 6, 4))[..., None], .3 * noise(X.shape, 5 * SS, 7, 3)), Mat(.1), .2, 3 * k, .1, soft=2)
+    step_ = 560 / n
+    xs = [-282 + (i + .5) * step_ for i in range(n)]
+    w = max(1.5, 2.3 * k)
+    if come:
+        line(cv, at([*come, (-340, -66), (-300, -96)]), w)
+    for i, q in enumerate(xs):  # one turn of the body, and the hook on it
+        line(cv, at([(q - 34, -103), (q - 20, -62), (q - 2, 0), (q + 14, 60), (q + 26, 104)]), w)
+    for i, q in enumerate(xs):
+        e, r = at.at(q - 12, -58 + 22 * (i % 2)), rot - 6 + 9 * (i % 2)
+        hook(cv, *e, .46 * k, "sbp", r)
+        m = At(*e, k, r).at(0, 48)
+        stuck(cv, *m, k, r, crumb, 15, 25, 3 + i)
+    return at
+
+
+def open_rig(cv, x, y, n=6, gap=46, k=.27, w=1.8, left=120):
+    """The same rig before baiting: small hooks close together on one line."""
+    line(cv, [(x - left, y), (x + (n - 1) * gap + 40, y)], w)
+    for i in range(n):
+        knot(cv, x + i * gap, y + 3, 3.2, 2)
+        hook(cv, x + i * gap, y + 9, k, "sbp")
+
+
+@art
+def kibris(cv):
+    line(cv, [(-10, 64), (92, 64)], 2.2); swivel(cv, 116, 64, 90)
+    open_rig(cv, 300, 64, 6, 62, .30, 1.9, 160)
+    bread_roll(cv, 600, 344, 1.0, 0, come=((-612, -150), (-470, -92)))
+    return [(548, 100, "Açık hali: tek misinada sık dizili, en çok 6 iğne", "Opened: hooks close together on one line, 6 at most"), (225, 344, "Mantar ya da sünger yüzdürür", "Cork or foam keeps it afloat"), (905, 385, "Kabuk içte, beyaz iç dışta", "Crust inside, white crumb outside"),
+            (515, 285, "Misina ekmeği sarar, dağıtmaz", "The line wraps the bread and holds it"), (727, 412, "Saplar ekmeğe batık, uçlar açıkta", "Shanks buried, points bare")]
+
+
+def dough_ball(cv, x, y, r, n=6, k=.42, reach=1.42, start=-62, sweep=304):
+    """Dough round the body of a rig, the hooks pushed into it from all sides on short snoods that come from the knot above."""
+    top = (x, y - r * 1.72)
+    ang = [start + sweep * i / (n - 1) for i in range(n)]
+    for a in ang:
+        c, s = cos(radians(a)), sin(radians(a))
+        e = (x + c * r * reach, y + s * r * reach)
+        o = (e[0] + c * 25 * k, e[1] + s * 25 * k)   # the far side of the eye
+        m = (x + c * r * reach * 1.13 + (12 if c > 0 else -12), (e[1] + top[1]) / 2 - r * .12)
+        line(cv, [top, ((top[0] + m[0]) / 2, top[1] + (m[1] - top[1]) * .25), m, o] if s > -.6 else [top, ((top[0] + o[0]) / 2, (top[1] + o[1]) / 2 - 7), o], 1.7)
+        hook(cv, *e, k, "sbp", np.degrees(np.arctan2(c, -s)))
+    kit.solid(cv, torn(np.stack([x + r * 1.03 * np.cos(q := np.linspace(0, 2 * pi, 200)), y + r * .97 * np.sin(q)], 1), 4, 6), lump(x, y, r), Mat(.28, 25, 0, .8, .12), .9, soft=7)
+    for a in ang:
+        q = At(x, y, 1).at(cos(radians(a)) * r * .97, sin(radians(a)) * r * .93); hole(cv, *q, 7, "8A6A3A", .5)
+    return top
+
+
+def lump(x, y, r):
+    """Kneaded bread, with the marks of the fingers."""
+    def f(X, Y, z):
+        n, w, g = noise(X.shape, 60 * SS, 3, 4), noise(X.shape, 22 * SS, 4, 4), noise(X.shape, 3 * SS, 5, 2)
+        c = blend(np.broadcast_to(rgb("F3E2B6"), X.shape + (3,)), rgb("D9BC82"), step(w + n, -.6, 2.))
+        c = blend(c, rgb("A98A54"), freckles(X, Y, 200, .7, 2.4, 6) * .5)
+        d = sum(bump(np.hypot(X - x - r * a, (Y - y - r * b) * .8) - r * .24, r * .09) * .8 for a, b in ((-.36, -.2), (.34, .26), (.22, -.44)))
+        return c, 1.8 * w + .25 * g - 2.0 * d
+    return f
+
+
+@art
+def kibrishamur(cv):
+    x, y, r = 400, 312, 98
+    line(cv, [(x, -10), (x, 62)], 2.3); ring(cv, x, 74, 11, 3)
+    line(cv, [(x, 86), (x, y - 60)], 2.6)
+    line(cv, [(x, y + 60), (x, 500)], 2.2)
+    t = dough_ball(cv, x, y, r)
+    bead(cv, *t, 7); ring(cv, x, 508, 9, 2.6)
+    # the bare rig beside it
+    x = 860
+    line(cv, [(x, -10), (x, 40)], 2.2); ring(cv, x, 52, 11, 3); line(cv, [(x, 64), (x, 446)], 2.4)
+    for i, yy in enumerate((116, 176, 236)):
+        for d in (-1, 1):
+            w = 178 - i * 62
+            line(cv, [(x, yy), (x + d * w * .45, yy - 7), (x + d * w * .85, yy + 8), (x + d * w, yy + 36)], 1.6)
+            hook(cv, x + d * w, yy + 46, .30, "sbp", 0)
+        bead(cv, x, yy, 6.5)
+    lead(cv, x, 498, .85)
+    return [(400, 74, "Üst halka: ana misina", "Top ring: main line"), (400, 330, "Ceviz kadar sıkı hamur", "Firm dough, the size of a walnut"), (539, 312, "İğneler dört yandan hamura batar", "Hooks go in from all sides"),
+            (400, 508, "Alt halka: dipte kurşun", "Bottom ring: a lead for the bottom"), (958, 112, "Açık hali: 5–10 cm köstekler", "Opened: snoods of 5–10 cm")]
+
+
+@art
+def kibrisdip(cv):
+    seabed(cv)
+    line(cv, [(-10, 90), (90, 260), (170, 400), (236, 480)], 2.4)
+    olive(cv, 292, 486, .92, 4); line(cv, [(344, 489), (366, 490)], 2.2)
+    bead(cv, 372, 490, 11); swivel(cv, 410, 491, 90)
+    bread_roll(cv, 800, 236, .56, -4, come=())
+    line(cv, [(436, 490), (486, 474), (524, 410), (556, 300), (590, 222), (629, 194)], 2.0)
+    r = np.random.default_rng(4)
+    for i in range(20):  # crumbs drifting down to the bottom
+        a, b, s = r.uniform(620, 1050), r.uniform(320, 480), r.uniform(2.2, 5.5)
+        kit.solid(cv, lambda c, a=a, b=b, s=s: (c.arc(a, b, s, 0, 7), c.fill()), kit.plain("F5E7C4", .08, 4, .3), MATT, .8, shadow=.1, soft=2, pad=3)
+    return [(292, 486, "Gezer kurşun dibe oturur", "Running lead lies on the bottom"), (410, 491, "Boncuk ve fırdöndü", "Bead and swivel"), (530, 370, "30–50 cm köstek: yem bu kadar yükselir", "30–50 cm leader: how high the bait rises"),
+            (800, 236, "Mantar, ekmeği dipten kaldırır", "The cork lifts the bread off the bottom"), (840, 420, "Dökülen kırıntı sürüyü toplar", "Falling crumbs gather the shoal")]
+
+
+def pinch(cv, x, y, s, seed=1):
+    """A bit of bread squeezed on at the top, fluffy below."""
+    at = At(x, y, s)
+    kit.solid(cv, at(torn("M-12,-46 C-4,-54 8,-54 14,-46 C18,-24 40,-14 48,8 C56,34 34,54 4,54 C-30,54 -52,36 -46,8 C-42,-14 -18,-24 -12,-46 Z", 3.2, seed)), crumb, Mat(.06, 15, 0, .75, .04), .85, soft=4)
+
+
+@art
+def sacakli(cv):
+    line(cv, [(-10, 24), (200, 30), (380, 58), (478, 86)], 2.0)
+    swivel(cv, 502, 97, -66)
+    line(cv, [(526, 108), (560, 124), (600, 146)], 2.0)
+    kit.solid(cv, torn("M560,112 C600,84 690,82 728,108 C760,132 752,186 716,206 C676,226 600,222 566,200 C534,176 532,136 560,112 Z", 7, 3), crumb, Mat(.06, 15, 0, .75, .04), .8, soft=7)
+    for a in (-1, 0, 1):
+        kit.tube(cv, kit.curve([(596 + a * 6, 100), (610 + a * 7, 150), (604 + a * 6, 212)], 60), 1.7, kit.even_skin("5E90B4"), Mat(.8, 60, .1, .8, .4), .35, soft=1.6)
+    water(cv, 150, deep=330)
+    ends = ((470, 300, [(606, 212), (572, 236), (500, 252), (470, 290)]), (640, 384, [(620, 216), (640, 260), (646, 320), (640, 374)]), (830, 286, [(660, 214), (720, 226), (806, 236), (830, 276)]))
+    for i, (x, y, p) in enumerate(ends):
+        line(cv, p, 1.8)
+        hook(cv, x, y + 6, .44, "sbp"); pinch(cv, x + 4, y + 82, .74, 4 + i)
+        hook(cv, x, y + 6, .44, "p")
+    bead(cv, 616, 214, 8)
+    return [(502, 97, "Fırdöndü: ana misina", "Swivel: main line"), (660, 140, "İri ekmek yüzdürür ve çağırır", "The big piece floats and attracts"), (806, 238, "15–25 cm, farklı boyda köstekler", "15–25 cm snoods, each a different length"), (644, 470, "Uçlarda fındık kadar ekmek", "Hazelnuts of bread on the hooks")]
+
+
+def weed(cv, x0, x1, y=524, n=34, tall=120, seed=3):
+    r = np.random.default_rng(seed)
+    for col in ("3E6B2A", "5C8A36", "2F5524"):
+        ls = []
+        for _ in range(n // 3):
+            x, h, b = r.uniform(x0, x1), tall * r.uniform(.5, 1.), r.uniform(-26, 34)
+            ls.append(kit.curve([(x, y + r.uniform(0, 14)), (x + b * .2, y - h * .5), (x + b, y - h)], 26))
+        strokes(cv, ls, 7, col, Mat(.45, 40, 0, .6, .2), shadow=.25, soft=3)
+
+
+def foil(cv, x, y, k=1., rot=0.):
+    """A floater of cork painted and wrapped in glitter, threaded on the leader."""
+    at = At(x, y, k, rot)
+
+    def skin(X, Y, z):
+        a, b = at.of(X, Y)
+        g = rnd(np.floor(X / 3.4), np.floor(Y / 3.4), 5)
+        c = blend(np.broadcast_to(rgb("F2541E"), X.shape + (3,)), rgb("F9E25A"), step(a, -6, -2) * (1 - step(a, 26, 30)))
+        c = blend(c, rgb("E9F3F8"), step(g, .72, .8) * .8)
+        return c, .9 * (g - .5), {"metal": .25 + .5 * step(g, .72, .8)}
+    kit.solid(cv, at.path("M-52,0 C-46,-24 -20,-34 8,-32 C34,-30 50,-16 54,0 C50,16 34,30 8,32 C-20,34 -46,24 -52,0 Z"), skin, Mat(.9, 90, .3, .5, .4), 1., soft=5)
+    for q in (-50, 52):
+        hole(cv, *at.at(q, 0), 4.5 * k, "200A04", .85)
+
+
+def fillet(cv, at, seed=3):
+    """A strip cut from the side of a fish, from 0, 0 to 210, 24."""
+    kit.solid(cv, at.path("M-14,-14 C10,-30 60,-26 110,-10 C150,2 186,14 214,26 C170,32 120,28 80,20 C40,14 0,14 -14,-14 Z"), lure("2F6F92", "DCE6EA", at.at(-14, 0)[0], at.at(214, 0)[0], at.at(100, 4)[1], 24 * at.k, None, 8.), Mat(.9, 80, .55, .45, .4), .5, 11 * at.k, .35, soft=4)
+
+
+@art
+def mantarli(cv):
+    seabed(cv); weed(cv, 520, 1130)
+    line(cv, [(-10, 40), (110, 230), (220, 400), (262, 452)], 2.4)
+    swivel(cv, 276, 470, -40); line(cv, [(276, 480), (276, 486)], 1.6); lead(cv, 262, 514, .62, 10)
+    line(cv, [(294, 484), (400, 470), (520, 380), (620, 306), (704, 290)], 1.9)
+    foil(cv, 762, 288, 1.05, -2)
+    kit.tube(cv, [(824, 280), (824, 296)], 3.2, kit.even_skin("E2352B"), Mat(.7), .3, soft=1.4)
+    line(cv, [(816, 288), (862, 290)], 1.9)
+    hook(cv, 868, 290, .50, "sbp", -84)
+    line(cv, [(880, 292), (950, 316), (1010, 322)], 1.7); hook(cv, 1012, 322, .36, "sbp", -80)
+    fillet(cv, At(930, 300, .98, 6)); hook(cv, 868, 290, .50, "p", -84); hook(cv, 1012, 322, .36, "p", -80)
+    return [(262, 505, "Kurşun dipte", "Lead on the bottom"), (520, 380, "30–60 cm köstek", "30–60 cm leader"), (762, 288, "Parlak mantar yemi yükseltir", "Bright cork lifts the bait"), (824, 288, "Durdurucu düğüm", "Stop knot"), (1000, 330, "Yem otun üstünde, iki iğnede", "Bait clear of the weed, on two hooks")]
+
+
+@art
+def hirsizli(cv):
+    x0, y0, k = 170, 60, .84
+    line(cv, [(-10, 176), (90, 250), (156, 306)], 2.3)
+    hook(cv, 164, 312, .58, "sbp", -84); hook(cv, 760, 262, .52, "sbp", -84)
+    cv.paste(fish("sardalya").resize((int(W * k), int(H * k)), Image.LANCZOS), x0, y0)
+    hook(cv, 164, 312, .58, "p", -84); hook(cv, 760, 262, .52, "p", -84)
+    hole(cv, 312, 252, 6, "14201E"); hole(cv, 896, 212, 6, "14201E", .4)
+    kit.tube(cv, kit.curve([(180, 316), (290, 350), (470, 346), (640, 306), (754, 263)], 300), 2.6, twisted("7FA9C2"), Mat(.7, 60, .2, .8, .4), .4, caps=False)
+    hook(cv, 760, 262, .52, "s", -84); hole(cv, 800, 268, 8, "14201E", .6)
+    for i in range(6):
+        kit.tube(cv, kit.curve([(172 + i * 4.4, 304), (175 + i * 4.4, 314), (173 + i * 4.4, 323)], 30), 1.9, kit.even_skin("5E90B4"), Mat(.8, 60, .1, .8, .4), .3, soft=1.2)
+    return [(300, 278, "Baş iğnesi: alttan girer, üstten çıkar", "Head hook: in below, out on top"), (470, 346, "Kısa bağ: gövde boyunca gevşek", "Short link, slack along the body"), (890, 250, "Hırsız: kuyruğa yakın ikinci iğne", "Stinger: second hook near the tail"), (1072, 296, "Kuyruğu ısıran burada yakalanır", "Tail biters are caught here")]
+
+
+def zoka_(cv, x, y, k, d, shine=.7):
+    """A hook with a body of bright lead cast round its shank; [d]: the body's outline from the eye down."""
+    hook(cv, x, y, k, "sbp", 0, 7.2)
+    at = At(x, y, k)
+    kit.solid(cv, at.path(d), leaden(6, "7C868D", shine), Mat(.7, 80, .62, .2, .25, .3, side=.15), .95, soft=5)
+    ring(cv, *at.at(0, -13), 12 * k, 4.6 * k)
+
+
+GARLIC = "M-6,10 C-16,34 -46,48 -48,84 C-50,122 -24,140 0,142 C24,140 50,122 48,84 C46,48 16,34 6,10 Z"
+NUT = "M-7,12 C-38,18 -44,46 -44,60 C-44,86 -24,104 0,104 C24,104 44,86 44,60 C44,46 38,18 7,12 Z"
+SLUG = "M-7,8 C-18,24 -24,60 -24,98 C-24,140 -14,176 0,188 C14,176 24,140 24,98 C24,60 18,24 7,8 Z"
+
+
+@art
+def zokali(cv):
+    x = 330
+    line(cv, [(x, -10), (x, 56)], 2.3); knot(cv, x, 58)
+    hook(cv, x, 84, 1.02, "sbp", 0, 7.2)
+    fillet(cv, At(x + 40, 400, 1.75, 14))
+    line(cv, [(x + 4, 246), (x - 44, 330), (x - 16, 420), (x + 80, 462), (x + 196, 448)], 2.2)
+    hook(cv, x, 84, 1.02, "p", 0, 7.2)
+    kit.tube(cv, At(x, 84, 1.02)(arc(68, 250, 68, 100, -4)), 7.7, wire_skin(), STEEL, .4)
+    hook(cv, x + 206, 450, .44, "sbp", -76); hole(cv, x + 250, 456, 7, "14201E", .5)
+    at = At(x, 84, 1.02)
+    kit.solid(cv, at.path(GARLIC), leaden(6, "7C868D", .7), Mat(.7, 80, .62, .2, .25, .3, side=.15), .95, soft=5)
+    ring(cv, *at.at(0, -13), 12, 4.6)
+    for q, d in ((790, NUT), (930, GARLIC), (1070, SLUG)):
+        zoka_(cv, q, 130, .66, d)
+    return [(330, 170, "Kurşun gövde: parıltısı çağırır", "Lead body: its shine attracts"), (450, 425, "Yaprak yem kıvrımda", "Fish strip on the bend"), (590, 420, "Hırsız iğne", "Stinger hook"), (790, 170, "Fındık", "Hazelnut"), (930, 190, "Sarımsak", "Garlic"), (1070, 205, "Sülük", "Leech")]
+
+
+@art
+def telli(cv):
+    y = 170
+    line(cv, [(-10, y), (120, y)], 2.4); swivel(cv, 146, y, 90, 1.2)
+    P = kit.curve([(172, y), (330, y + 10), (500, y + 6), (640, y)], 400)
+    kit.tube(cv, P, 3.4, twisted("9AA4AB", 1.1), STEEL, .4, caps=False)
+    for a, b in ((184, 236), (584, 634)):  # crimps
+        kit.tube(cv, [(a, y + (1 if a < 300 else 2)), (b, y + (2 if a < 300 else 0))], 7, kit.even_skin("D8AC4C", .04, rough=.3), BRASS, .4, soft=3)
+    swivel(cv, 664, y, 90, 1.0); snap(cv, 690, y, .92, -90)
+    hook(cv, 792, y, .92, "sbp", -90 + 14, 8)
+    fillet(cv, At(918, 212, 1.24, 10)); hook(cv, 792, y, .92, "p", -90 + 14, 8)
+    # the strand under a glass
+    cx, cy, r = 400, 400, 112
+    line(cv, [(400, 184), (400, 284)], 1.3, "9AA4AB")
+    kit.solid(cv, lambda c: (c.arc(cx, cy, r, 0, 7), c.fill()), kit.plain("DCEBF2", .01), Mat(.4, 60, 0, .9, .3), .1, 6, .4, soft=7)
+    clip = np.zeros_like(cv.a); b = cv.cut(cx - r, cy - r, cx + r, cy + r); X, Y = cv.at(b); clip[b] = np.clip((r - 6 - np.hypot(X - cx, Y - cy)) * SS, 0, 1)
+    keep = cv.c.copy(), cv.a.copy()
+    for ph in range(7):  # seven wires laid round each other
+        t = np.linspace(-150, 150, 260); q = ph * 2 * pi / 7
+        for i in range(0, 260 - 26, 26):
+            u = t[i:i + 28]; a = u / 34 + q
+            if np.cos(a).mean() > -.15:
+                kit.tube(cv, np.stack([cx + u, cy + 34 * np.sin(a)], 1), 13.5, wire_skin("AEB8BF", 3 + ph), STEEL, .35, caps=False, soft=3)
+    m = clip[..., None]
+    cv.c[:], cv.a[:] = cv.c * m + keep[0] * (1 - m), cv.a * clip + keep[1] * (1 - clip)
+    ring(cv, cx, cy, r, 6, "6E7A82")
+    return [(146, y, "Fırdöndü burulmayı önler", "The swivel stops twist"), (330, 180, "10–20 cm çelik tel", "10–20 cm of steel wire"), (740, y, "Klips: iğne çabuk değişir", "Snap: change hooks quickly"), (400, 400, "İnce tellerden örülü, diş kesemez", "Many fine wires: teeth cannot cut it"), (980, 215, "Uzun saplı iğne ve yem", "Long-shank hook and bait")]
+
+
+@art
+def uzunolta(cv):
+    line(cv, [(-10, 40), (60, 92), (100, 134)], 2.4)
+    swivel(cv, 116, 152, -40, 1.1)
+    line(cv, [(118, 172), (112, 250), (112, 330)], 1.9); lead(cv, 112, 384, 1.05)
+    line(cv, [(134, 166), (180, 214), (246, 283)], 2.1)
+    x0, y0, k = 236, 62, .80
+    pts = ((256, 288, .52), (530, 290, .46), (740, 284, .46))
+    for x, y, q in pts:
+        hook(cv, x, y, q, "sbp", -82)
+    cv.paste(fish("zargana").resize((int(W * k), int(H * k)), Image.LANCZOS), x0, y0)
+    kit.tube(cv, kit.curve([(262, 290), (380, 306), (462, 316), (530, 292), (640, 300), (740, 286)], 400), 2.7, twisted("8E989F", 1.2), STEEL, .4, caps=False)
+    for x, y, q in pts:
+        hook(cv, x, y, q, "p", -82)
+        if x > 300:
+            hook(cv, x, y, q, "s", -82); hole(cv, x + 100 * q / .46, y + 14, 7, "14201E", .6)
+    return [(112, 384, "Kurşun kısa ayrı köstekte", "Lead on its own short snood"), (180, 214, "Uzun köstek: yem serbest süzülür", "Long leader: the bait glides freely"), (400, 308, "25–30 cm çelik tel", "25–30 cm of steel wire"), (655, 224, "Art arda üç iğne", "Three hooks in a row"), (900, 292, "Bütün zargana", "A whole garfish")]
+
+
+def slider(cv, x, y, k=1.):
+    """A big sliding float, sitting at y in the water."""
+    at = At(x, y, k)
+
+    def paint(X, Y, z):
+        a, b = at.of(X, Y)
+        c = blend(np.broadcast_to(rgb("F2541E"), X.shape + (3,)), rgb("F9F6EC"), step(b, 0, 3))
+        c = blend(c, rgb("17191C"), bump(b + 2, 4)); c = blend(c, rgb("1F6E9E"), bump(b - 44, 5))
+        return c * (1 + .02 * noise(X.shape, 14 * SS, 3, 3))[..., None], 0. * X
+    kit.tube(cv, at([(0, -50), (0, -128)]), 4.6 * k, lambda S, A, L, R: (blend(np.broadcast_to(rgb("F2401E"), S.shape + (3,)), rgb("FFE23A"), step(np.sin(S * 14), -.1, .1)), 0.), Mat(.9, 90, 0, .5, .4), .3)
+    kit.solid(cv, at.path("M-7,-62 C-34,-54 -46,-28 -46,0 C-46,36 -22,70 -7,92 L7,92 C22,70 46,36 46,0 C46,-28 34,-54 7,-62 Z"), paint, Mat(1., 110, 0, .45, .45), .95, soft=5)
+    ring(cv, *at.at(0, 98), 7 * k, 2.4 * k)
+
+
+@art
+def canlisamandira(cv):
+    line(cv, [(-10, 22), (170, 26), (320, 60), (398, 108)], 2.0)
+    for a in (-8, -3, 2, 7):
+        kit.tube(cv, kit.curve([(262 + a - 2, 34), (262 + a, 44), (262 + a - 1, 55)], 30), 2.8, kit.even_skin("E2352B"), Mat(.7), .3, soft=1.4)
+    bead(cv, 306, 56, 7.5, "2A7AD8")
+    line(cv, [(400, 240), (400, 296)], 2.0); slider(cv, 400, 142, 1.)
+    water(cv, 146, deep=400)
+    olive(cv, 400, 330, .52, 90); bead(cv, 400, 370, 7); swivel(cv, 400, 398, 0, .95)
+    line(cv, [(400, 422), (440, 470), (540, 450), (640, 352), (709, 288)], 1.9)
+    x0, y0, k = 660, 250, .42
+    hook(cv, 716, 292, .40, "s", -56)
+    cv.paste(fish("istavrit").resize((int(W * k), int(H * k)), Image.LANCZOS), x0, y0)
+    hook(cv, 716, 292, .40, "bp", -56); hole(cv, 780, 326, 5, "14201E", .7)
+    return [(262, 44, "Durdurucu: derinliği ayarlar", "Stop: sets the depth"), (400, 142, "Kayan iri şamandıra", "Big sliding float"), (400, 330, "Kurşun, boncuk, fırdöndü", "Lead, bead, swivel"), (590, 404, "40–60 cm kalın köstek", "40–60 cm thick leader"), (812, 292, "Sırttan tek iğne: yem yüzer", "One hook in the back: it swims")]
+
+
+@art
+def yemlikli(cv):
+    seabed(cv)
+    line(cv, [(-10, 60), (120, 230), (210, 350), (258, 392)], 2.4)
+    at = At(400, 432, 1., 8)
+    ring(cv, *at.at(-142, -18), 9, 2.8)
+
+    def mash(X, Y, z):
+        n, g = noise(X.shape, 16 * SS, 3, 5), noise(X.shape, 4 * SS, 4, 3)
+        a, b = freckles(X, Y, 420, 1.6, 5., 5), freckles(X, Y, 120, 3., 7., 8)
+        c = blend(np.broadcast_to(rgb("9A6A36"), X.shape + (3,)), rgb("D8AE68"), step(n + .5 * g, -.6, 1.6))
+        c = blend(c, rgb("5A3718"), a * .55); c = blend(c, rgb("F4C22E"), b * .9)
+        return c, 1.4 * n + .7 * g + 2.2 * b
+    kit.solid(cv, at(torn("M-114,-48 C-60,-56 60,-56 114,-48 C126,-20 126,20 114,50 C60,58 -60,58 -114,50 C-126,20 -126,-20 -114,-48 Z", 4, 3)), mash, Mat(.1, 18, 0, .5, .05), .9, soft=6)
+    for s in (-1, 1):  # the cage: wires wound both ways over it, and a hoop at each end
+        for i in range(-3, 9):
+            t = np.linspace(-1, 1, 60)
+            q = np.stack([-128 + i * 32 + s * 24 * t + 14, 59 * np.sin(t * pi / 2)], 1)
+            q = q[(q[:, 0] > -118) & (q[:, 0] < 118)]
+            if len(q) > 8:
+                kit.tube(cv, at(q), 2.3, wire_skin("9AA4AB"), STEEL, .45, caps=False, soft=2.5)
+    for u in (-118, 118):
+        kit.tube(cv, at(np.stack([u + 13 * np.cos(q := np.linspace(0, 2 * pi, 90)), 65 * np.sin(q)], 1)), 3.6, wire_skin("9AA4AB"), STEEL, .4, caps=False, soft=3)
+    kit.solid(cv, at.path("M-96,40 L96,40 C102,40 104,44 104,48 L104,62 C104,68 100,70 96,70 L-96,70 C-102,70 -104,66 -104,62 L-104,48 C-104,44 -102,40 -96,40 Z"), leaden(), LEADM, .5, 7, soft=4)
+    kit.tube(cv, at(kit.curve([(-134, -18), (-124, -10), (-116, 0)], 30)), 2.6, wire_skin("9AA4AB"), STEEL, .3)
+    swivel(cv, *at.at(152, 0), 98)
+    line(cv, [at.at(178, 4), (640, 474), (740, 470), (812, 452)], 1.9, "4E8A3C")
+    hook(cv, 822, 452, .56, "sbp", -84)
+    kit.tube(cv, kit.curve([(890, 456), (950, 474), (990, 480), (1074, 486)], 120), 1.7, kit.even_skin("5C9A46"), Mat(.4), .3)
+    for i in range(3):
+        kernel(cv, 1000 + i * 30, 482 + i * 1.5, -86, .62)
+    return [(400, 420, "Tel kafes: ıslak yemleme dolu", "Wire cage packed with damp groundbait"), (396, 488, "Kurşun şerit ağırlık verir", "The lead strip gives weight"), (556, 456, "Fırdöndü", "Swivel"), (700, 473, "15–60 cm köstek", "15–60 cm leader"), (1030, 484, "Tek iğne, yem kafesin yanında", "One hook, the bait beside the cage")]
+
+
+@art
+def dropshot(cv):
+    seabed(cv)
+    x = 420
+    line(cv, [(x, -10), (x, 216)], 2.1); line(cv, [(x, 226), (x, 446)], 2.1); knot(cv, x, 232, 4.4, 5)
+    hook(cv, x + 10, 222, .62, "sbp", -90)
+
+    def rubber(S, A, L, R):
+        n = noise(S.shape, 14 * SS, 3, 4)
+        c = blend(np.broadcast_to(rgb("F07AA0"), S.shape + (3,)), rgb("FFD7E2"), step(A + .1 * n, -.1, .9))
+        c = blend(c, rgb("B8305E"), step(-A, .3, .95) * .6)
+        g = rnd(np.floor(S * L / 3), np.floor(A * 6), 3)
+        c = blend(c, rgb("FFF6C8"), step(g, .92, .96) * .8)
+        return c, -.9 * bump(np.mod(S * L / 9, 1) - .5, .14) * step(.66 - S, 0, .05)
+    kit.tube(cv, kit.curve([(516, 208), (580, 214), (650, 232), (720, 238), (786, 214), (836, 180)], 300), lambda q: 19 * (.62 + .38 * step(q, 0, .16)) * (1 - .74 * step(q, .45, .85)) + 5 * step(q, .9, 1.), rubber, Mat(.9, 60, 0, .99, .4), .45, soft=5)
+    ball(cv, 532, 204, 7, "F2E23A", .5, rgb("2A1008"), "round")
+    kit.tube(cv, At(x + 10, 222, .62, -90)(arc(68, 250, 68, 88, 0)), 4.1, wire_skin(), STEEL, .35, caps=False)
+    hook(cv, x + 10, 222, .62, "p", -90); hole(cv, 584, 232, 6, "7A1E3E", .6)
+    at = At(x, 486)
+    ring(cv, x, 444, 8, 2.6)
+    kit.solid(cv, at.path("M-6,-34 C-15,-20 -17,10 -14,28 C-10,42 10,42 14,28 C17,10 15,-20 6,-34 Z"), leaden(), LEADM, 1., soft=5)
+    return [(x, 232, "İğne misinaya dik bağlanır", "The hook stands out from the line"), (690, 236, "Küçük silikon burnundan takılı", "Small soft bait hooked by the nose"), (x, 350, "Dipten 20–50 cm", "20–50 cm off the bottom"), (x, 486, "En altta 5–20 g kurşun", "5–20 g lead at the end")]
+
+
+@art
+def kursun(cv):
+    # pear with its ring, drilled olive, split shot, grip lead, long sounding lead, leaf
+    line(cv, [(110, -10), (110, 135)], 2.2); lead(cv, 110, 238, 1.85)
+    line(cv, [(300, -10), (300, 560)], 2.2); olive(cv, 300, 250, 1.35, 90)
+    line(cv, [(475, -10), (475, 560)], 2.2)
+    for y, r in ((170, 27), (250, 21), (316, 16), (370, 12)):
+        shot(cv, 475, y, r, 8)
+    x = 680
+    line(cv, [(x, -10), (x, 120)], 2.2)
+    for a in (-1, 1):
+        for b in (.55, 1.):
+            kit.tube(cv, kit.curve([(x + a * 6, 300), (x + a * 34 * b, 330), (x + a * 78 * b, 312), (x + a * 100 * b, 262)], 90), 3., wire_skin("AEB8BF"), STEEL, .4, soft=3)
+    lead(cv, x, 220, 1.8); kit.tube(cv, [(x, 296), (x, 322)], 8, wire_skin("9AA4AB"), STEEL, .3)
+    x = 890
+    line(cv, [(x, -10), (x, 86)], 2.2); ring(cv, x, 100, 12, 3.4)
+    kit.solid(cv, kit.path_points(f"M{x - 9},112 C{x - 20},150 {x - 27},200 {x - 27},260 C{x - 27},320 {x - 21},384 {x - 13},420 L{x + 13},420 C{x + 21},384 {x + 27},320 {x + 27},260 C{x + 27},200 {x + 20},150 {x + 9},112 Z"), leaden(9), LEADM, 1., soft=6)
+    ring(cv, x, 432, 12, 3.4)
+    x = 1075
+    line(cv, [(x, -10), (x, 560)], 2.2)
+
+    def leaf(X, Y, z):
+        c, h = leaden(8, "98A2A8")(X, Y, z)
+        t = (Y + .34 * (X - x)) / 24
+        return c, h * .6 + 5 * (np.mod(t, 1) - .5) * SS / SS
+    kit.solid(cv, kit.path_points(f"M{x - 17},180 L{x + 14},168 L{x + 18},318 L{x - 14},330 Z"), leaf, LEADM, .95, soft=5)
+    kit.solid(cv, kit.path_points(f"M{x + 10},292 L{x + 74},262 L{x + 82},292 L{x + 16},322 Z"), leaden(4, "98A2A8"), LEADM, .3, 4, soft=4)
+    return [(110, 250, "Armut: dip takımı ve kıyı", "Pear: bottom rigs and the shore"), (300, 250, "Zeytin (gezer): misinada kayar", "Olive: runs on the line"), (475, 250, "Kıstırma: şamandıra altına", "Split shot: under a float"), (680, 250, "Tırnaklı: kuma tutunur", "Grip lead: holds in sand"), (890, 260, "İskandil: tekne ve çapari", "Sounding lead: boats and feather rigs"), (1075, 250, "Yaprak: istenen kadar sarılır", "Leaf: wrap as much as you need")]
+
+
+@art
+def firdondu(cv):
+    line(cv, [(150, -10), (150, 176)], 2.5); swivel(cv, 150, 262, 0, 3.); line(cv, [(150, 346), (150, 570)], 2.5)
+    line(cv, [(430, -10), (430, 120)], 2.5); swivel(cv, 430, 194, 0, 2.6); snap(cv, 430, 262, 2.05)
+    x, y, k = 740, 262, 2.6
+    line(cv, [(x, -10), (x, 172)], 2.5); line(cv, [(x, 354), (x, 570)], 2.5); line(cv, [(x + 92, y), (900, 280), (930, 340)], 2.2)
+    for r in (0, 180, 90):  # three rings turning in one body
+        at = At(x, y, k, r); ring(cv, *at.at(0, -29), 8 * k, 2.5 * k)
+        kit.solid(cv, at.path("M-6,-19 C-9,-15 -8,-6 -6,0 L6,0 C8,-6 9,-15 6,-19 Z"), brass, BRASS, 1., soft=3)
+    bead(cv, x, y, 24, "D8AC4C")
+    kit.solid(cv, lambda c: (c.arc(x, y, 24, 0, 7), c.fill()), brass, BRASS, 1., shadow=.1, soft=3)
+    snap(cv, 1060, 130, 2.6)
+    return [(150, 262, "Düz fırdöndü: misina burulmaz", "Plain swivel: no line twist"), (430, 340, "Klipsli: sahte çabuk değişir", "Snap swivel: swap lures fast"), (740, 262, "Üçlü: yan köstek ayrı döner", "Three-way: the side leader turns freely"), (1060, 225, "Klips: ilmek gibi oynak", "Snap alone: moves like a loop knot")]
+
+
+@art
+def kepce(cv):
+    cx, cy, rx, ry, deep = 400, 170, 250, 62, 330
+
+    def net(u, v):
+        s = np.sqrt(np.clip(1 - v ** 2.3, 0, 1))
+        return np.stack([cx + rx * np.cos(u) * s, cy + ry * np.sin(u) * s + deep * v], -1)
+
+    def mesh(back, col, w):
+        ls = []
+        for i in range(44):
+            for d in (-1, 1):
+                v = np.linspace(0, .985, 90); u = i * 2 * pi / 44 + d * v * 1.15
+                on = (np.sin(u) < 0) == back
+                p = net(u, v)
+                for a in np.split(np.arange(90), np.flatnonzero(np.diff(on.astype(int))) + 1):
+                    if on[a[0]] and len(a) > 3:
+                        ls.append(p[a])
+        strokes(cv, ls, w, col, Mat(.4, 30, 0, .6, .2), shadow=.12, taper=False, soft=2)
+
+    def hoop(a0, a1):
+        t = np.radians(np.linspace(a0, a1, 120))
+        kit.tube(cv, np.stack([cx + rx * np.cos(t), cy + ry * np.sin(t)], 1), 7.5, kit.even_skin("AEB8BF", .04), Mat(.9, 80, .85, .2, .3, .4, side=.6), .4, caps=False, soft=4)
+    hoop(180, 360); mesh(True, "2C5A4A", 2.0)
+    f = fish("levrek").resize((390, 182), Image.LANCZOS).rotate(17, Image.BICUBIC, True)
+    cv.paste(f, 205, 196)
+    mesh(False, "3E8068", 2.4); hoop(0, 180)
+    # yoke and telescopic handle
+    kit.solid(cv, kit.path_points("M640,150 C668,140 704,146 716,160 L716,186 C704,200 668,202 640,192 C648,178 648,164 640,150 Z"), kit.plain("23282D", .06, 6, .2), Mat(.5, 50, .1, .4, .2), .9, soft=5)
+
+    def pole(S, A, L, R):
+        c = blend(np.broadcast_to(rgb("C3CCD2"), S.shape + (3,)), rgb("2E3439"), step(S, .43, .434))
+        g = step(S, .74, .744)
+        c = blend(c, rgb("17191B"), g)
+        return c * (1 + .03 * noise(S.shape, 9 * SS, 3))[..., None], g * .9 * np.sin(S * L / 2.6) * np.sin(A * 9)
+    kit.tube(cv, [(708, 173), (1186, 250)], lambda q: 9 + 3.5 * step(q, .43, .434) + 3 * step(q, .74, .744), pole, Mat(.8, 70, .45, .3, .3, .4, side=.4), .45, soft=5)
+    return [(400, 232, "Geniş ağız", "Wide mouth"), (420, 460, "Kauçuk ya da düğümsüz ağ pulları korur", "Rubber or knotless mesh spares the scales"), (300, 330, "Balık önce başıyla girer", "The fish goes in head first"), (930, 208, "2–4 m uzayan sap", "Handle extends to 2–4 m")]
+
+
 def draw(i):
     cv = Canvas()
     marks = ART[i](cv)

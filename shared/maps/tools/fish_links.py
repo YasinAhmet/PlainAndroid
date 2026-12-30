@@ -18,7 +18,9 @@ LEAVE = {"tr": {"kalkan", "avcı", "çıplak", "kaya levreği", "israil sazanı"
 KEEP = {"tr": {"dil": "dil", "pisi": "pisi", "kadife": "kadife", "turna": "turna", "siraz": "siraz"}, "en": {}}  # only as whole words
 END = {"tr": r"(?:['’]?[a-zçğıöşü]+)?", "en": r"(?:e?s)?"}
 # the word meant something else there: a float that floats, a fly that flies; (page, word)
-OTHER = {("olubalik", "float"), ("ekmek", "floats"), ("sinek", "float"), ("mamun", "flies"), ("kurtcuk", "Fly"), ("kurtcuk", "Sinek"), ("alabalik", "flies"), ("alabalik", "sinek")}
+OTHER = {("olubalik", "float"), ("ekmek", "floats"), ("sinek", "float"), ("mamun", "flies"), ("kurtcuk", "Fly"), ("kurtcuk", "Sinek"), ("alabalik", "flies"), ("alabalik", "sinek"),
+         # the jigs for squid and octopus are not the leaded hook; a lead shaped like a leech is no leech
+         ("egi", "zoka"), ("ahtapotzoka", "zoka"), ("ahtapot", "Zokayı"), ("ahtapot", "zokanın"), ("zokali", "sülük"), ("zokali", "leech")}
 # endings a Turkish word may have here; anything else is another word that begins alike
 SUFFIX = re.compile(r"['’]?(?:s[ıiuü]|y?l[ae]|l[ae]r|l[ıiuü]|s[ıiuü]z|[ıiuüae]|[dt][ae]|[dt][ae]n|n?[ıiuü]n|n[ıiuüae]|y[ıiuüae]|[ıiuü]m|yken|[dt][ıiuü]r|k[ıi]|y?s[ae]|c[ıiuü]|ken|c[ae]|n|l[ae]y[ıi]n)*$")
 
@@ -39,9 +41,10 @@ def articles():
     out = {}
     for l in (HERE / "fish_wiki.txt").read_text(encoding="utf-8").splitlines():
         if l.strip() and not l.startswith("#"):
-            i, kind, tr, en, wt, we, at, ae, st, se, kt, ke = l.split("|")
+            i, kind, tr, en, wt, we, at, ae, st, se, kt, ke, *also = l.split("|")
             assert kind in KINDS and i not in out, i
-            out[i] = {"kind": kind, "tr": tr, "en": en, "about": [ae, at], "steps": [se, st], "keep": [ke, kt], "words": {"tr": wt.split(","), "en": we.split(",")}}
+            out[i] = {"kind": kind, "tr": tr, "en": en, "about": [ae, at], "steps": [se, st], "keep": [ke, kt], "words": {"tr": wt.split(","), "en": we.split(",")},
+                      "also": also[0].split(",") if also else []}
     return out
 
 
@@ -114,12 +117,14 @@ def weave(fish):
     pics = HERE.parent / "fish"
     for i, a in wiki.items():
         del a["words"]
+        also = a.pop("also")  # fish it is for though their own texts do not name it
+        assert set(also) <= set(fish), (i, also)
         for k in ("about", "steps", "keep"):
             a[k] = [l(t, i) for l, t in zip(linkers, a[k])]
         if (pics / f"b_{i}.webp").exists():
             a["pic"] = True  # b_<id>.webp, and its marks in baits.json
         # the fish it is for, by what they are caught with; and the articles it speaks of
-        a["fish"] = [n for n, f in fish.items() if any(i in ids(t) for k in (TEXTS if a["kind"] == "skill" else TEXTS[:4]) for t in f.get(k, ()))]
+        a["fish"] = [n for n, f in fish.items() if any(i in ids(t) for k in (TEXTS if a["kind"] == "skill" else TEXTS[:4]) for t in f.get(k, ())) or n in also]
         see = [n for k in ("about", "steps", "keep") for n in ids(a[k][1]) + ids(a[k][0]) if n in wiki]
         a["see"] = list(dict.fromkeys(see))[:8]
     weave.linkers = linkers
