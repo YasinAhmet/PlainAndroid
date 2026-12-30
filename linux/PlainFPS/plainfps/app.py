@@ -12,6 +12,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from . import ring  # noqa: E402
+from .grab import unstick  # noqa: E402
 from .graph import Graph  # noqa: E402
 
 APP_ID = "app.plain.Fps"
@@ -100,6 +101,7 @@ class Window(Adw.ApplicationWindow):
         view = Adw.ToolbarView(content=self.toasts)
         view.add_top_bar(bar)
         self.set_content(view)
+        unstick(self)
         self.ticks = 0
         self.tick()
         self.timer = GLib.timeout_add(250, self.tick)

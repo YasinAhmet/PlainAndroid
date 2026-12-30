@@ -17,6 +17,7 @@ gi.require_version("Gst", "1.0")
 from gi.repository import Adw, Gdk, Gio, GLib, Gst, Gtk  # noqa: E402
 
 from . import APP_ID, account, botcheck, lang, yt  # noqa: E402
+from .grab import unstick  # noqa: E402
 from .lang import tr  # noqa: E402
 from .model import duration  # noqa: E402
 
@@ -105,6 +106,7 @@ class Video:
         click = Gtk.GestureClick(button=1)
         click.connect("pressed", lambda _g, n, _x, _y: self.full() if n == 2 else self.toggle())
         self.pic.add_controller(click)
+        unstick(w)
         w.connect("close-request", self._close)
         w.connect("notify::fullscreened", self._fulled)
 

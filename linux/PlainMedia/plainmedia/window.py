@@ -5,6 +5,7 @@ import time
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from . import remix, spotify, theme, yt
+from .grab import unstick
 from .lang import tr
 from .actions import Actions
 from .libpages import LibraryPage
@@ -72,6 +73,7 @@ class Window(Actions, Adw.ApplicationWindow):
         mouse.connect("pressed", lambda *_: self.nav.pop())
         self.add_controller(mouse)
         Link.watch(self)
+        unstick(self)
         self._playlists()
         self._track()
         self._queue()

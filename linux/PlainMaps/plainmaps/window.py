@@ -9,6 +9,7 @@ from .citypanel import CityPanel  # noqa: E402
 from .download import Downloads  # noqa: E402
 from .finder import CityFinder, Pins, TrekFinder  # noqa: E402
 from .fishmode import FishMode  # noqa: E402
+from .grab import unstick  # noqa: E402
 from .jobs import Jobs  # noqa: E402
 from .lang import tr  # noqa: E402
 from .mapview import MapView, Scale, texture  # noqa: E402
@@ -58,6 +59,7 @@ class Window(Adw.ApplicationWindow):
         if any(p.info.get("state") == "queued" for p in self.tiles.packs):
             self.downloads.start()
         GLib.timeout_add_seconds(30, self._tick)
+        unstick(self)
         self.connect("close-request", self._close)
 
     # ---------------------------------------------------------------- building
