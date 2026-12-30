@@ -33,8 +33,8 @@ object FishArt {
     fun parse(json: String): Map<String, Look> {
         val o = JSONObject(json)
         return o.keys().asSequence().associateWith { k ->
-            val j = o.getJSONObject(k); val m = j.getJSONArray("marks"); val n = j.getJSONArray("note")
-            Look(j.getString("usual"), j.getString("most"), List(m.length()) { i -> m.getJSONArray(i).let { Mark(it.getDouble(0).toFloat(), it.getDouble(1).toFloat(), tr(it.getString(2), it.getString(3))) } },
+            val j = o.getJSONObject(k); val n = j.getJSONArray("note")
+            Look(j.getString("usual"), j.getString("most"), marks(j.getJSONArray("marks")),
                 tr(n.getString(0), n.getString(1)))
         }
     }
@@ -45,6 +45,22 @@ object FishArt {
         lang = l
         return looks!![id]
     }
+
+    private var baits: Map<String, List<Mark>>? = null
+    private var baitLang = ""
+
+    /** The marks on an article's drawing (tools/build_bait_art.py). */
+    fun marks(ctx: Context, id: String): List<Mark> {
+        val l = tr("en", "tr")
+        if (baits == null || baitLang != l) baits = try {
+            val o = JSONObject(ctx.assets.open("fish/baits.json").use { it.readBytes().toString(Charsets.UTF_8) })
+            o.keys().asSequence().associateWith { marks(o.getJSONArray(it)) }
+        } catch (_: Exception) { emptyMap() }
+        baitLang = l
+        return baits!![id] ?: emptyList()
+    }
+
+    private fun marks(m: org.json.JSONArray) = List(m.length()) { i -> m.getJSONArray(i).let { Mark(it.getDouble(0).toFloat(), it.getDouble(1).toFloat(), tr(it.getString(2), it.getString(3))) } }
 
     /** Hands over the picture, at once if it is at hand, otherwise a moment later. */
     fun load(ctx: Context, id: String, small: Boolean, then: (Bitmap) -> Unit) {
@@ -83,8 +99,8 @@ object FishArt {
         init { load(ctx, id, small) { bmp = it; invalidate() } }
 
         override fun onMeasure(w: Int, h: Int) {
-            val x = if (small) (70 * d).toInt() else MeasureSpec.getSize(w)
-            setMeasuredDimension(x, if (small) (38 * d).toInt() else (x * RATIO).toInt())
+            val x = if (small && MeasureSpec.getMode(w) != MeasureSpec.EXACTLY) (70 * d).toInt() else MeasureSpec.getSize(w)
+            setMeasuredDimension(x, if (small && MeasureSpec.getMode(h) == MeasureSpec.EXACTLY) MeasureSpec.getSize(h) else if (small) (38 * d).toInt() else (x * RATIO).toInt())
         }
 
         override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {

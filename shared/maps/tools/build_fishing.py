@@ -14,6 +14,8 @@ from pathlib import Path
 import json
 import sys
 
+import fish_links
+
 # id | Turkish | English | Latin | s(ea) or f(resh) | smallest size | most per day | closed season | best months | depth in metres
 # closed seasons as day.month-day.month; "" = none in the communiqué; "X" = may not be caught at all; "cyp" = the carp family's, by province
 FISH = """
@@ -471,6 +473,7 @@ def main():
         if e.get("swing", 0) >= 8 and e["tonnes"] > 300:  # the catch, not only the fishing, changes from year to year
             fish[i]["swing"] = round(e["swing"])
     assert not how and not active and not notes, (how.keys(), active.keys(), notes.keys())
+    wiki = fish_links.weave(fish)
     waters = []
     for i, kind, tr, en, at, box, names, at_, ae, rt, re in ([*r[:5], *r[5:]] for r in rows(WATER)):
         w = {"id": i, "kind": kind, "tr": tr, "en": en, "fish": names.split(), "about": [ae, at_], "rules": [re, rt]}
@@ -490,8 +493,8 @@ def main():
             if box:
                 w["box"] = [float(x) for x in box.split(",")]
         waters.append(w)
-    out.write_text(json.dumps({"fish": fish, "waters": waters}, ensure_ascii=False, separators=(",", ":")))
-    print(out, len(fish), "fish", len(waters), "waters", out.stat().st_size // 1024, "KB")
+    out.write_text(json.dumps({"fish": fish, "waters": waters, "wiki": wiki}, ensure_ascii=False, separators=(",", ":")))
+    print(out, len(fish), "fish", len(waters), "waters", len(wiki), "articles", out.stat().st_size // 1024, "KB")
 
 
 main()

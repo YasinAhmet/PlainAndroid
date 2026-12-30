@@ -226,10 +226,17 @@ class FishPages(private val a: MainActivity) {
         return r
     }
 
+    /** Fish of the guide by how good they are now, for the place in the middle of the map. */
+    fun rows(ids: List<String>): List<View> {
+        val (lat, lon) = a.here(); val near = f!!.around(lat, lon)
+        return ids.mapNotNull { f!!.fish[it] }.map { it to chance(it, near) }.sortedWith(compareBy({ closed(it.first, lat, lon) }, { -it.second })).map { (x, n) -> row(x, n, lat, lon, 0f) }
+    }
+
     fun fish(s: Screen.FishS) {
         val x = f?.fish?.get(s.id) ?: return a.closeSheet()
         a.header(names(x), x.latin, lines = 2)
-        val v = ArrayList<View>()
+        val v = ArrayList<View>(); val parts = ArrayList<Pair<String, View>>()
+        v.add(a.wikiPages.path("fish", x.name.substringBefore(" (")))
         val season = Fishing.season(x, s.lat, s.lon)
         val shut = closed(x, s.lat, s.lon)
         val near = f!!.around(s.lat, s.lon)
@@ -252,7 +259,7 @@ class FishPages(private val a: MainActivity) {
             if (value.isBlank()) return
             v.add(LinearLayout(a).apply {
                 orientation = LinearLayout.VERTICAL; setPadding(a.dp(6), a.dp(5), a.dp(6), a.dp(5))
-                addView(a.text(k, 12f, C.DIM)); addView(a.text(value, 14.5f, color))
+                addView(a.text(k, 12f, C.DIM)); addView(a.wikiPages.text(value, 14.5f, color))
             })
         }
         when {
@@ -265,28 +272,31 @@ class FishPages(private val a: MainActivity) {
         if (look != null) info(tr("Usual length", "Olağan boyu"), tr("${look.usual} cm, at most about ${look.most} cm", "${look.usual} cm, en çok yaklaşık ${look.most} cm"))
         info(tr("Best months", "En iyi aylar"), Fishing.months(x.best))
         info(tr("Depth it is found at", "Bulunduğu derinlik"), x.deep.replace('-', '–') + " m")
-        fun part(k: String, value: String) { v.add(title(k)); v.add(a.text(value, 14.5f).apply { setPadding(a.dp(6), 0, a.dp(6), a.dp(6)) }) }
-        part(tr("How it lives", "Davranışı"), x.life)
+        fun head(k: String, short: String) = title(k).let { v.add(it); parts.add(short to it) }
+        fun part(k: String, short: String, value: String) { head(k, short); v.add(a.wikiPages.para(value)) }
+        part(tr("How it lives", "Davranışı"), tr("Life", "Davranış"), x.life)
         if (x.sought) {
-            info(tr("Bait", "Yem"), x.bait)
-            part(tr("Why these baits", "Neden bu yemler?"), x.why)
+            part(tr("Bait", "Yem"), tr("Bait", "Yem"), x.bait)
+            a.wikiPages.cards(Fishing.links(x.bait))?.let { v.add(it) }
+            part(tr("Why these baits", "Neden bu yemler?"), tr("Why", "Neden"), x.why)
+            val hook = a.wikiPages.hooking(x)
+            if (hook.isNotEmpty()) { head(tr("Putting the bait on", "Yem nasıl takılır?"), tr("Hooking", "Takma")); v.addAll(hook) }
+            head(tr("Catching it", "Avlanması"), tr("Catching", "Av"))
             info(tr("Gear", "Ekipman"), x.gear)
             info(tr("How", "Nasıl avlanır"), x.how)
         } else {
-            part(tr("What it eats", "Ne yer?"), x.why)
+            part(tr("What it eats", "Ne yer?"), tr("Food", "Beslenme"), x.why)
             info(tr("Beware", "Dikkat"), x.how)
         }
-        v.add(title(tr("Tips", "Tüyolar")))
-        for (t in x.tips) v.add(LinearLayout(a).apply {
-            setPadding(a.dp(6), a.dp(3), a.dp(6), a.dp(3))
-            addView(a.text("•", 14.5f, C.DIM), lpL(a.dp(14), WRAP)); addView(a.text(t, 14.5f), lpL(0, WRAP, 1f))
-        })
+        head(tr("Tips", "Tüyolar"), tr("Tips", "Tüyolar"))
+        v.addAll(a.wikiPages.list(x.tips, false))
         val at = f!!.watersOf(x).sortedBy { Geo.dist(s.lat, s.lon, it.lat, it.lon) }
         if (at.isNotEmpty()) {
-            v.add(title(tr("Where · ${at.size}", "Nerede · ${at.size}")))
+            head(tr("Where · ${at.size}", "Nerede · ${at.size}"), tr("Where", "Nerede"))
             for (w in at.take(12)) v.add(waterRow(w, s.lat, s.lon))
         }
         v.add(source())
+        a.wikiPages.contents(parts)
         a.body(*v.toTypedArray())
     }
 
@@ -304,6 +314,8 @@ class FishPages(private val a: MainActivity) {
         val v = ArrayList<View>()
         val near = g.near(lat, lon)
         v.add(a.advicePages.link())
+        v.add(a.row(a.text("📖", 16f).apply { gravity = Gravity.CENTER; background = a.outlineOval(C.ACCENT) }, tr("Fishing guide", "Balıkçılık rehberi"),
+            tr("${g.fish.size} fish, ${g.wiki.size} articles: baits and how to hook them, lures, rigs, skills", "${g.fish.size} balık, ${g.wiki.size} madde: yemler ve nasıl takıldıkları, yapay yemler, takımlar, teknikler"), leadSize = a.dp(34)) { a.show(Screen.Wiki("guide")) })
         v.add(title(tr("Seas", "Denizler"))); for (w in g.waters.filter { it.sea }) v.add(waterRow(w, lat, lon))
         v.add(title(tr("Spots, nearest first", "Meralar, en yakından"))); for (w in near.filter { it.spot }) v.add(waterRow(w, lat, lon))
         v.add(title(tr("Lakes, nearest first", "Göller, en yakından"))); for (w in near.filter { it.lake }) v.add(waterRow(w, lat, lon))
@@ -313,7 +325,7 @@ class FishPages(private val a: MainActivity) {
 
     private fun source() = a.note(tr(
         "Sizes, limits and closed seasons: amateur fishing communiqué 6/2 (no. 2024/21, changed by 2026/26 on 16 September 2026). Rules change: check the current communiqué before you fish. " +
-            "Which fish live where, months, percentages, gear and tips are general knowledge, not a survey. How the fish live and what they eat: after FishBase and Wikipedia. Lake depths are estimates; sea depth: EMODnet Bathymetry. Not for navigation. The fish are drawings: don't rely on them alone to tell venomous or protected species.",
+            "Which fish live where, months, percentages, gear, tips and how baits are hooked are general knowledge, not a survey. How the fish live and what they eat: after FishBase and Wikipedia. Lake depths are estimates; sea depth: EMODnet Bathymetry. Not for navigation. The fish are drawings: don't rely on them alone to tell venomous or protected species.",
         "Boy, adet ve yasak dönemler: 6/2 numaralı Amatör Amaçlı Su Ürünleri Avcılığı Tebliği (2024/21; 16.09.2026 tarihli 2026/26 değişikliğiyle). Kurallar değişir; ava çıkmadan güncel tebliğe bakın. " +
-            "Hangi balığın nerede olduğu, aylar, yüzdeler, ekipman ve tüyolar genel bilgidir, ölçüm değildir. Balıkların davranışı ve beslenmesi: FishBase ve Vikipedi'den derlendi. Göl derinlikleri tahmindir; deniz derinliği: EMODnet Bathymetry. Seyir için kullanılmaz. Balık görselleri çizimdir: zehirli ya da korunan türleri ayırırken yalnızca onlara güvenmeyin."))
+            "Hangi balığın nerede olduğu, aylar, yüzdeler, ekipman, tüyolar ve yem takma anlatımları genel bilgidir, ölçüm değildir. Balıkların davranışı ve beslenmesi: FishBase ve Vikipedi'den derlendi. Göl derinlikleri tahmindir; deniz derinliği: EMODnet Bathymetry. Seyir için kullanılmaz. Balık görselleri çizimdir: zehirli ya da korunan türleri ayırırken yalnızca onlara güvenmeyin."))
 }

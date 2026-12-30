@@ -1,6 +1,7 @@
 """What lives where, when it may be caught and with what (shared/maps/fishing.json); no window needed."""
 from functools import lru_cache
 import json
+import re
 import time
 
 from . import geo
@@ -17,12 +18,29 @@ def both(pair):
     return tr(*pair) if pair else ""
 
 
+LINK = re.compile(r"\[\[(\w+)\|(.*?)\]\]")  # a link in a text: [[id of a fish or an article|words]]
+
+
+def plain(text):
+    return LINK.sub(r"\2", text)
+
+
+def soft(word):
+    """A typed word with its last letter as Turkish softens it before an ending: "kurt" finds "kurdu"."""
+    return word[:-1] + {"k": "g", "t": "d", "p": "b"}.get(word[-1], word[-1]) if len(word) > 2 else word
+
+
+def links(text):
+    return [m[1] for m in LINK.finditer(text)]
+
+
 class Fish:
     def __init__(self, id, d):
         self.id, self.names, self.latin, self.sea = id, (d["en"], d["tr"]), d["la"], d["sea"]
         self.size, self.most, self.closed, self.best, self.deep = d["size"], d["most"], d["closed"], d["best"], d["deep"]
         self.bait, self.gear, self.how = d["bait"], d["gear"], d["how"]
         self.life, self.why, self.tips = d.get("life"), d.get("why"), d.get("tips")
+        self.hook = d.get("hook")
 
     @property
     def name(self):
@@ -83,6 +101,22 @@ class Fish:
         return tr(f"{self.most} a day", f"günde {self.most}") if not self.most.isdigit() else tr(f"{self.most} fish a day", f"günde {self.most} adet") if self.most else ""
 
 
+class Article:
+    """A page of the guide on a bait, lure, rig or skill. [pic]: it has a drawing (fish/b_<id>.webp); [fish]: caught with it; [see]: articles it speaks of."""
+
+    def __init__(self, id, d):
+        self.id, self.kind, self.names, self.about, self.steps, self.keep = id, d["kind"], (d["en"], d["tr"]), d["about"], d["steps"], d["keep"]
+        self.pic, self.fish, self.see = d.get("pic", False), d["fish"], d["see"]
+
+    @property
+    def name(self):
+        return tr(*self.names)
+
+    @property
+    def both(self):
+        return f"{self.name} · {tr(*self.names[::-1])}"
+
+
 def carps(lat, lon):
     """The carps' closed season by province, roughly (communiqué 6/2, table 6, as changed in 2026)."""
     if lon > 40.9 and lat > 37.9:  # Van, Kars, Ardahan …
@@ -126,6 +160,7 @@ class Guide:
         with open(path or shared("fishing.json"), encoding="utf-8") as f:
             d = json.load(f)
         self.fish = {k: Fish(k, v) for k, v in d["fish"].items()}
+        self.wiki = {k: Article(k, v) for k, v in d.get("wiki", {}).items()}
         self.waters = [Water(w) for w in d["waters"]]
 
     def lake(self, lat, lon):
@@ -144,6 +179,16 @@ class Guide:
         """The waters with this fish: seas, then the nearest."""
         return sorted((w for w in self.waters if fish.id in w.ids), key=lambda w: (w.kind != "sea", geo.dist(lat, lon, w.lat, w.lon)))
 
+    def search(self, text):
+        """(articles, fish) of the guide: names in which each word typed begins one, then articles that only speak of it."""
+        words = norm(text).split()
+
+        def hit(*names):
+            n = " " + norm(" ".join(names))
+            return bool(words) and all(f" {w}" in n or f" {soft(w)}" in n for w in words)
+        named = [x for x in self.wiki.values() if hit(*x.names)]
+        return named + [x for x in self.wiki.values() if x not in named and hit(plain(both(x.about) + " " + both(x.steps)))], [f for f in self.fish.values() if hit(*f.names, f.latin)]
+
     def find(self, text):
         """(waters, fish) with a name in which each word typed begins one."""
         words = norm(text).split()
@@ -152,6 +197,24 @@ class Guide:
             n = " " + norm(" ".join(names))
             return bool(words) and all(f" {w}" in n for w in words)
         return [w for w in self.waters if hit(*w.names)], [f for f in self.fish.values() if hit(*f.names, f.latin)]
+
+
+@lru_cache(1)
+def _marks():
+    """{picture: [(x, y, English, Turkish)]}, parts of its width and height: what to look at in a fish, and in an article's drawing (b_<id>)."""
+    out = {}
+    try:
+        for i, d in json.loads(shared("fish/looks.json").read_text(encoding="utf-8")).items():
+            out[i] = d["marks"]
+        for i, m in json.loads(shared("fish/baits.json").read_text(encoding="utf-8")).items():
+            out["b_" + i] = m
+    except (OSError, ValueError, KeyError):
+        pass
+    return out
+
+
+def marks(picture):
+    return [(x, y, tr(en, tu)) for x, y, en, tu in _marks().get(picture, ())]
 
 
 @lru_cache(1)

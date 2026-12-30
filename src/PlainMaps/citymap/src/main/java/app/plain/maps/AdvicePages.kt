@@ -109,8 +109,8 @@ class AdvicePages(private val a: MainActivity) {
             else if (top.score < 30) v.add(a.note(tr("A weak day everywhere; this is the best of it.", "Her yerde zayıf bir gün; en iyileri bunlar.")))
             else {
                 val f = top.fish[0].first
-                v.add(a.note(tr("Try ${top.water.name} between ${hours(top)}, for ${f.name}. ", "${top.water.name}, ${hours(top)} arası, ${f.name.substringBefore(" (")} denenir. ") + tr("Bait: ", "Yem: ") + f.bait + "." +
-                    top.tips.joinToString("") { " $it" }, C.TEXT))
+                v.add(a.wikiPages.note(tr("Try ${top.water.name} between ${hours(top)}, for ${f.name}. ", "${top.water.name}, ${hours(top)} arası, ${f.name.substringBefore(" (")} denenir. ") + tr("Bait: ", "Yem: ") + f.bait + "." +
+                    top.tips.joinToString("") { " $it" }))
             }
             fun rows(name: String, x: List<Advice.Day>) {
                 if (x.isEmpty()) return
@@ -162,8 +162,8 @@ class AdvicePages(private val a: MainActivity) {
         val v = ArrayList<View>()
         v.add(title(tr("What to try here", "Burası için öneri")))
         val f = best.fish[0].first
-        v.add(a.note("${day(best.date)} ${hours(best)} · ${fish(best, 3)}" + (if (best.score < 30) tr(" (a weak week)", " (zayıf bir hafta)") else "") + (if (best.sky != null) "\n" + sky(best.sky) else "") +
-            "\n" + tr("Bait: ", "Yem: ") + f.bait + "\n" + f.how + best.tips.joinToString("") { "\n$it" }, C.TEXT))
+        v.add(a.wikiPages.note("${day(best.date)} ${hours(best)} · ${fish(best, 3)}" + (if (best.score < 30) tr(" (a weak week)", " (zayıf bir hafta)") else "") + (if (best.sky != null) "\n" + sky(best.sky) else "") +
+            "\n" + tr("Bait: ", "Yem: ") + f.bait + "\n" + f.how + best.tips.joinToString("") { "\n$it" }))
         v.add(HorizontalScrollView(a).apply {
             isHorizontalScrollBarEnabled = false
             addView(LinearLayout(a).apply {

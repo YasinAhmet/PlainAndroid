@@ -3,7 +3,7 @@ from math import floor
 
 from gi.repository import Graphene, Gsk, Gtk, Pango
 
-from . import depth, fishing, geo, style
+from . import depth, fishing, geo, style, wiki
 from .fishing import both
 from .lang import tr
 from .mapview import rect, rgba
@@ -25,6 +25,7 @@ class FishMode:
     def __init__(self, win):
         self.win, self.view, self.texts, self.numbers = win, win.view, {}, {}
         self.g = fishing.guide()
+        self.wiki = wiki.Wiki(self)
         self.on = win.settings["fishing"] and self.g is not None
         self.legend = self._legend()
         win.over.add_overlay(self.legend)
@@ -45,7 +46,7 @@ class FishMode:
         if self.active:
             self.win.split.set_show_sidebar(True)
             self.win.panel.show(self.home)
-        elif self.win.panel.pages[-1][0] in (self.home, self.water, self.sea, self.fish):
+        elif self.win.panel.pages[-1][0] in (self.home, self.water, self.sea, self.fish, self.wiki.index, self.wiki.group, self.wiki.article):
             self.win.panel.home(self.win.city.home)
 
     def _apply(self):
@@ -222,8 +223,8 @@ class FishMode:
         self._replace(self.water, w, move)
 
     def _sources(self, *more):
-        return note(" ".join((*more, tr("Fish, gear and tips: general knowledge; how the fish live and what they eat after FishBase and Wikipedia. Sizes, limits and closed seasons: amateur fishing communiqué 6/2 (2024/21, 2026/26), shortened. Check the current communiqué and local bans before fishing.",
-                                       "Balık, takım ve tüyolar genel bilgidir; davranış ve beslenme FishBase ve Vikipedi'den derlendi. Boy, limit ve yasak dönemleri 6/2 numaralı (2024/21, 2026/26) amatör balıkçılık tebliğinden kısaltılmıştır. Avlanmadan önce güncel tebliğe ve yerel yasaklara bakın."))), "sub")
+        return note(" ".join((*more, tr("Fish, gear, tips and how baits are hooked: general knowledge; how the fish live and what they eat after FishBase and Wikipedia. Sizes, limits and closed seasons: amateur fishing communiqué 6/2 (2024/21, 2026/26), shortened. Check the current communiqué and local bans before fishing.",
+                                       "Balık, takım, tüyolar ve yem takma anlatımları genel bilgidir; davranış ve beslenme FishBase ve Vikipedi'den derlendi. Boy, limit ve yasak dönemleri 6/2 numaralı (2024/21, 2026/26) amatör balıkçılık tebliğinden kısaltılmıştır. Avlanmadan önce güncel tebliğe ve yerel yasaklara bakın."))), "sub")
 
     @staticmethod
     def _not_for_navigation():
@@ -249,6 +250,8 @@ class FishMode:
         self.view.overlay()
         self.view.set_mark()
         p.fill()
+        p.add(row(tr("Fishing guide", "Balıkçılık rehberi"), tr(f"{len(self.g.fish)} fish and {len(self.g.wiki)} articles: baits and how to hook them, lures, rigs, skills", f"{len(self.g.fish)} balık, {len(self.g.wiki)} madde: yemler ve nasıl takıldıkları, yapay yemler, takımlar, teknikler"),
+                  Gtk.Image(icon_name="accessories-dictionary-symbolic"), None, lambda: p.show(self.wiki.index)))
         la, lo = self.view.center
         near = sorted(self.g.waters, key=lambda w: geo.dist(la, lo, w.lat, w.lon))
         for kind, n, title in (("sea", 4, tr("Seas", "Denizler")), ("spot", 6, tr("Spots close to the map's middle", "Haritanın ortasına yakın meralar")), ("lake", 6, tr("Lakes close to the map's middle", "Haritanın ortasına yakın göller"))):
@@ -308,7 +311,7 @@ class FishMode:
              note(tr("This is its season.", "Şu an mevsimi.")) if now else None)
         if l:
             l.set_margin_top(6)
-        p.fill(l)
+        p.fill(self.wiki.path("fish", f.name.split(" (")[0]), l, *self.wiki.drawing(f.id))
         for value, name in ((f.size and tr(f"At least {f.size}", f"En az {f.size}"), tr("Size limit", "Boy sınırı")), (not f.forbidden and f.most and f.most_text().capitalize(), tr("Daily limit", "Günlük limit")),
                             (f.season_text(lat, lon), tr("Closed season (here)", "Av yasağı (burada)") if f.closed == "cyp" else tr("Closed season", "Av yasağı")),
                             (f.best_text(), tr("Best months", "En iyi aylar")), (f.deep and f"{f.deep.replace('-', '–')} m", tr("Depth", "Derinlik"))):
@@ -319,9 +322,13 @@ class FishMode:
                          (tr("Why these baits", "Neden bu yemler?") if sought else tr("What it eats", "Ne yer?"), f.why),
                          (tr("Gear", "Takım"), f.gear), (tr("How", "Nasıl") if sought else tr("Beware", "Dikkat"), f.how)):
             if (x := both(t)) and x != "—":
-                p.add(section(title), note(x))
+                p.add(section(title), self.wiki.text(x))
+                if t is f.bait:
+                    p.add(self.wiki.cards(fishing.links(x)))
+                if t is f.why and f.hook:
+                    p.add(section(tr("Putting the bait on", "Yem nasıl takılır?")), *self.wiki.hooking(f))
         if x := both(f.tips):
-            p.add(section(tr("Tips", "Tüyolar")), *(note("• " + t) for t in x.split(" • ")))
+            p.add(section(tr("Tips", "Tüyolar")), *(self.wiki.text("• " + t) for t in x.split(" • ")))
         l = self.g.where(f, lat, lon)
         if l:
             p.add(section(tr("Where it is found", "Bulunduğu yerler")), *(self._water_row(w, lat, lon) for w in l[:14]))

@@ -78,4 +78,22 @@ class FishScoreTest {
         }
         assertEquals(setOf("orfoz", "trakonya", "balon", "yilan"), f.fish.values.filter { !it.sought }.map { it.id }.toSet())
     }
+
+    @Test fun wiki() {
+        assertTrue(f.wiki.size >= 45); assertTrue((f.wiki.keys intersect f.fish.keys).isEmpty())
+        fun check(id: String, s: String) {
+            for (n in Fishing.links(s)) { assertTrue("$id → $n", n in f.fish || n in f.wiki); assertTrue("$id → itself", n != id) }
+            assertTrue(id, "[[" !in Fishing.plain(s) && "]]" !in Fishing.plain(s))
+        }
+        for (x in f.fish.values) {
+            for (t in listOf(x.bait, x.gear, x.how, x.hook, x.life, x.why) + x.tips) check(x.id, t)
+            assertEquals(x.id, x.sought, x.hook.isNotBlank())
+            if (x.sought) assertTrue(x.id, Fishing.links(x.bait).isNotEmpty())
+        }
+        for (x in f.wiki.values) {
+            for (t in listOf(x.about, x.keep) + x.steps) { assertTrue(x.id, t.isNotBlank()); check(x.id, t) }
+            assertTrue(x.id, x.kind in setOf("bait", "lure", "rig", "skill") && x.steps.size >= 3 && x.fish.isNotEmpty() && x.fish.all { it in f.fish } && x.see.all { it in f.wiki && it != x.id })
+            if (x.kind == "bait" || x.kind == "lure") assertTrue(x.id, x.pic)
+        }
+    }
 }

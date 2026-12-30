@@ -120,6 +120,7 @@ class Icon(ctx: Context, val kind: Int) : View(ctx) {
         const val LAYERS = 8
         const val FISH = 9
         const val GRID = 10
+        const val FORWARD = 11
     }
 
     var color = C.TEXT
@@ -165,6 +166,11 @@ class Icon(ctx: Context, val kind: Int) : View(ctx) {
             BACK -> {
                 path.rewind()
                 path.moveTo(cx + 3 * d, cy - 7 * d); path.lineTo(cx - 4 * d, cy); path.lineTo(cx + 3 * d, cy + 7 * d)
+                c.drawPath(path, p)
+            }
+            FORWARD -> {
+                path.rewind()
+                path.moveTo(cx - 3 * d, cy - 7 * d); path.lineTo(cx + 4 * d, cy); path.lineTo(cx - 3 * d, cy + 7 * d)
                 c.drawPath(path, p)
             }
             ROUTE -> {

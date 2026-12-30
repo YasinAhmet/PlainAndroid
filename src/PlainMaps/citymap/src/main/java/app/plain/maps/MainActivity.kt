@@ -39,6 +39,10 @@ class MainActivity : Activity() {
     sealed class Screen {
         /** Shows something of the active city: closed when another city becomes active. */
         open val ofCity get() = true
+        /** A page of the fishing guide: it has a way forward too, after going back. */
+        open val guide get() = false
+        /** How far it was scrolled when another page was opened. */
+        var scroll = 0
 
         class Area(val lat: Double, val lon: Double, val r: Double) : Screen()
         /** [mine]: the saved place it was opened from. */
@@ -56,11 +60,13 @@ class MainActivity : Activity() {
         class Mine(val id: String) : Screen() { override val ofCity get() = false }
         object Mines : Screen() { override val ofCity get() = false }
         /** Fishing mode: a water (NaN = opened from a list, not by a tap), a fish, all waters. */
-        class WaterS(val id: String, val lat: Double = Double.NaN, val lon: Double = Double.NaN, val depth: Float = 0f) : Screen() { override val ofCity get() = false }
-        class FishS(val id: String, val lat: Double, val lon: Double, val depth: Float = 0f) : Screen() { override val ofCity get() = false }
-        object Waters : Screen() { override val ofCity get() = false }
+        class WaterS(val id: String, val lat: Double = Double.NaN, val lon: Double = Double.NaN, val depth: Float = 0f) : Screen() { override val ofCity get() = false; override val guide get() = true }
+        class FishS(val id: String, val lat: Double, val lon: Double, val depth: Float = 0f) : Screen() { override val ofCity get() = false; override val guide get() = true }
+        object Waters : Screen() { override val ofCity get() = false; override val guide get() = true }
+        /** The guide's index ("guide"), a group ("fish", "bait" …) or an article. [query]: typed in the index. */
+        class Wiki(val id: String, var query: String = "") : Screen() { override val ofCity get() = false; override val guide get() = true }
         /** What to try, [day]s from today. */
-        class Advise(var day: Int = 0) : Screen() { override val ofCity get() = false }
+        class Advise(var day: Int = 0) : Screen() { override val ofCity get() = false; override val guide get() = true }
         class Cam(val spot: Cameras.Spot, var at: Int = 0, var ok: Boolean = false) : Screen() { override val ofCity get() = false }
     }
 
@@ -113,7 +119,8 @@ class MainActivity : Activity() {
     private lateinit var tiles: Tiles
     internal lateinit var map: MapView
     private val placePages = PlacePages(this)
-    private val fishPages = FishPages(this)
+    internal val fishPages = FishPages(this)
+    internal val wikiPages = WikiPages(this)
     internal val advicePages = AdvicePages(this)
     private val prefs get() = getSharedPreferences("app", MODE_PRIVATE)
     private lateinit var gps: Gps
@@ -135,12 +142,15 @@ class MainActivity : Activity() {
     private lateinit var sheetHandle: View
     private lateinit var sheetHead: LinearLayout
     private lateinit var sheetBack: Icon
+    private lateinit var sheetForward: Icon
     private lateinit var sheetTitle: LinearLayout
     private lateinit var sheetBody: LinearLayout
     private lateinit var sheetScroll: ScrollView
     /** Controls that stay put above the scrolling body (the line screen's strip and notices); emptied on every render. */
     private lateinit var sheetPinned: LinearLayout
     private val stack = ArrayList<Screen>()
+    /** What "back" was pressed on, the nearest last; a newly opened page clears it. */
+    private val ahead = ArrayList<Screen>()
     private var expanded = false
     private var gotFix = false
 
@@ -313,7 +323,7 @@ class MainActivity : Activity() {
                 Style.fishing = on
                 tiles.clear()
                 marksChanged()
-                if (!on && stack.lastOrNull().let { it is Screen.WaterS || it is Screen.FishS || it is Screen.Waters || it is Screen.Advise }) closeSheet()
+                if (!on && stack.lastOrNull()?.guide == true) closeSheet()
                 Weather.schedule(this, on && Weather.auto(this))
                 if (on) advicePages.sync(false)
             }
@@ -646,8 +656,10 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(6), 0, dp(6), dp(2))
         }
-        sheetBack = Icon(this, Icon.BACK).apply { background = ripple(null); setOnClickListener { back() } }
+        sheetBack = Icon(this, Icon.BACK).apply { background = ripple(null); contentDescription = tr("Back", "Geri"); setOnClickListener { back() } }
         sheetHead.addView(sheetBack, lpL(dp(36), dp(36)))
+        sheetForward = Icon(this, Icon.FORWARD).apply { background = ripple(null); contentDescription = tr("Forward", "İleri"); setOnClickListener { forward() } }
+        sheetHead.addView(sheetForward, lpL(dp(36), dp(36)))
         sheetTitle = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(4), 0, dp(4), 0) }
         sheetHead.addView(sheetTitle, lpL(0, WRAP, 1f))
         sheetHead.addView(Icon(this, Icon.CLOSE).apply { background = ripple(null); setOnClickListener { closeSheet() } }, lpL(dp(36), dp(36)))
@@ -719,7 +731,8 @@ class MainActivity : Activity() {
         val frac = when {
             expanded -> 0.70
             top is Screen.Settings || top is Screen.Welcome || top is Screen.Cam -> 0.50
-            top is Screen.Route || top is Screen.WaterS || top is Screen.FishS || top is Screen.Mines || top is Screen.Waters || top is Screen.Advise -> 0.44
+            top is Screen.Wiki -> 0.56
+            top is Screen.Route || top is Screen.Mines || top?.guide == true -> 0.44
             else -> 0.34
         }
         // plus the top row (search, settings), which used to sit at the top of the screen
@@ -766,6 +779,8 @@ class MainActivity : Activity() {
 
     // ------------------------------------------------------------------ navigation
     internal fun show(s: Screen, replaceAll: Boolean = false) {
+        stack.lastOrNull()?.scroll = sheetScroll.scrollY
+        ahead.clear()
         if (replaceAll) { stack.clear(); expanded = false } // a new selection starts small
         // a new search replaces the previous one
         if (s is Screen.Search && stack.lastOrNull() is Screen.Search) stack.removeAt(stack.size - 1)
@@ -774,12 +789,31 @@ class MainActivity : Activity() {
     }
 
     private fun back() {
-        if (stack.isNotEmpty()) stack.removeAt(stack.size - 1)
-        if (stack.isEmpty()) closeSheet() else render()
+        if (stack.isNotEmpty()) stack.removeAt(stack.size - 1).let { it.scroll = sheetScroll.scrollY; ahead.add(it) }
+        if (stack.isEmpty()) closeSheet() else again()
     }
 
+    private fun forward() {
+        if (ahead.isEmpty()) return
+        stack.lastOrNull()?.scroll = sheetScroll.scrollY
+        stack.add(ahead.removeAt(ahead.size - 1))
+        again()
+    }
+
+    /** Shows a page of the guide where it was left; others start at their top. */
+    private fun again() {
+        render()
+        val s = stack.lastOrNull() ?: return
+        val t = token
+        if (s.guide && s.scroll > 0) sheetScroll.post { if (t == token) sheetScroll.scrollTo(0, s.scroll) }
+    }
+
+    /** Keeps [v] above the page while it is scrolled. */
+    internal fun pin(v: View) = sheetPinned.addView(v)
+    internal fun scrollTo(v: View) = sheetScroll.smoothScrollTo(0, v.top)
+
     internal fun closeSheet() {
-        stack.clear()
+        stack.clear(); ahead.clear()
         expanded = false
         token++
         sheetPinned.removeAllViews()
@@ -793,7 +827,11 @@ class MainActivity : Activity() {
             showSheetContent(true)
             applyInsets()
         }
-        sheetBack.visibility = if (stack.size > 1) View.VISIBLE else View.INVISIBLE
+        val guide = stack.last().guide
+        sheetBack.visibility = if (stack.size > 1 || guide) View.VISIBLE else View.INVISIBLE
+        sheetForward.visibility = if (guide) View.VISIBLE else View.GONE
+        // both arrows stay in their place on the guide's pages, dimmed when there is nowhere to go
+        for ((v, on) in listOf(sheetBack to (stack.size > 1), sheetForward to ahead.isNotEmpty())) { v.alpha = if (on) 1f else .28f; v.isEnabled = on }
     }
 
     /** Open: grab handle, title row and body under the top row. Closed: only the top row (search, settings). */
@@ -828,6 +866,7 @@ class MainActivity : Activity() {
             is Screen.FishS -> fishPages.fish(s)
             is Screen.Waters -> fishPages.all()
             is Screen.Advise -> advicePages.page(s)
+            is Screen.Wiki -> wikiPages.page(s)
             is Screen.Cam -> renderCam(s)
         }
     }

@@ -31,6 +31,8 @@ Formerly Plain Istanbul Map. Since 3.0 one app with three tabs. It keeps Plain I
   spots (`fishing.json`). Tapping the water lists its fish with how likely each is found today at that depth, in percent and colour. A fish's
   page has a drawing with its marks numbered, and its year in twelve bars. The guide is general knowledge plus the amateur fishing
   communiqué's limits; it is not a legal reference.
+- **Fishing guide** (`WikiPages.kt`). The fish and the articles on baits (how each goes on the hook, step by step with a drawing), lures, rigs
+  and skills link to each other: highlighted words open a page, *back* and *forward* return to where a page was left, and the index can be searched.
 - **Fishing advice** (`Advice.kt`, `Weather.kt`). Where to go, from when to when and for what, for each day of the week and on every water's
   page: from the season, feeding hours, wind, rain, pressure and waves. The weather comes from Open-Meteo (CC BY 4.0) with one button, and
   by itself once a day on Wi-Fi while fishing mode is on (can be switched off). It is asked for the waters' places, never the user's.

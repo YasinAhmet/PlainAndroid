@@ -220,6 +220,27 @@ class Guide(unittest.TestCase):
                 self.assertTrue(len(pair) == 2 and all(len(t) > 60 for t in pair) and pair[0] != pair[1], x.id)
             self.assertEqual([t.count(" • ") for t in x.tips], [2, 2], x.id)
 
+    def test_wiki(self):
+        """Every link leads to a page, none to its own; every fish that is sought says how its bait is hooked."""
+        pages = {**self.g.fish, **self.g.wiki}
+        self.assertEqual(len(pages), len(self.g.fish) + len(self.g.wiki))
+        self.assertGreaterEqual(len(self.g.wiki), 45)
+        for x in pages.values():
+            for pair in ((x.bait, x.gear, x.how, x.life, x.why, x.tips, x.hook) if x.id in self.g.fish else (x.about, x.steps, x.keep)):
+                for t in pair or ():
+                    self.assertTrue(t and all(i in pages and i != x.id for i in fishing.links(t)), (x.id, t))
+                    self.assertNotIn("[[", fishing.plain(t))
+        for x in self.g.fish.values():
+            self.assertEqual(bool(x.hook), x.bait[0] != "—", x.id)
+        for x in self.g.wiki.values():
+            self.assertTrue(x.fish and set(x.fish) <= set(self.g.fish) and set(x.see) <= set(self.g.wiki), x.id)
+            self.assertEqual(x.steps[0].count(" • "), x.steps[1].count(" • "), x.id)
+            if x.pic:
+                self.assertTrue(store.shared(f"fish/b_{x.id}.webp").exists() and fishing.marks("b_" + x.id), x.id)
+        for t in ("tube", "kurt"):
+            self.assertIn("borukurdu", [x.id for x in self.g.search(t)[0]])
+        self.assertIn("cipura", [x.id for x in self.g.search("sparus")[1]])
+
     def test_order(self):
         w = next(w for w in self.g.waters if w.id == "marmara")
         l = self.g.listed(w)

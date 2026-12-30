@@ -179,7 +179,7 @@ class Window(Adw.ApplicationWindow):
         for name, fn, keys in (("cities", self.open_cities, ()), ("areas", self.open_areas, ()), ("settings", self.open_settings, ("<Ctrl>comma",)), ("keys", self.open_keys, ("<Ctrl>question",)),
                                ("about", self.open_about, ()), ("find", self.find, ("<Ctrl>f",)), ("map", lambda: self.set_mode("map"), ("<Ctrl>1",)), ("trek", lambda: self.set_mode("trek"), ("<Ctrl>2",)),
                                ("side", lambda: self.side.set_active(not self.side.get_active()), ("F9",)), ("undo", lambda: self.trek.undo() if self.trekking else None, ("<Ctrl>z",)),
-                               ("back", self.back, ("<Alt>Left",)), ("close", self.close, ("<Ctrl>w", "<Ctrl>q"))):
+                               ("back", self.back, ("<Alt>Left",)), ("forward", self.panel.forward, ("<Alt>Right",)), ("close", self.close, ("<Ctrl>w", "<Ctrl>q"))):
             a = Gio.SimpleAction.new(name, None)
             a.connect("activate", lambda *_, fn=fn: fn())
             self.add_action(a)
@@ -547,7 +547,7 @@ class Window(Adw.ApplicationWindow):
     def open_keys(self):
         d = Adw.ShortcutsDialog()
         for title, items in ((tr("Map", "Harita"), ((tr("Map mode", "Harita modu"), "<Ctrl>1"), (tr("Trekking mode", "Trekking modu"), "<Ctrl>2"), (tr("Zoom", "Yakınlaştır"), "plus minus"), (tr("Move", "Kaydır"), "Left Right Up Down"))),
-                             (tr("Panel", "Panel"), ((tr("Search", "Ara"), "<Ctrl>f"), (tr("Back", "Geri"), "Escape"), (tr("Side panel", "Yan panel"), "F9"), (tr("Undo while drawing a trail", "Rota çizerken geri al"), "<Ctrl>z"),
+                             (tr("Panel", "Panel"), ((tr("Search", "Ara"), "<Ctrl>f"), (tr("Back", "Geri"), "Escape <Alt>Left"), (tr("Forward", "İleri"), "<Alt>Right"), (tr("Side panel", "Yan panel"), "F9"), (tr("Undo while drawing a trail", "Rota çizerken geri al"), "<Ctrl>z"),
                                                    (tr("Settings", "Ayarlar"), "<Ctrl>comma")))):
             s = Adw.ShortcutsSection(title=title)
             for t, a in items:

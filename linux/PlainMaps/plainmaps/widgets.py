@@ -18,6 +18,9 @@ CSS = """
 .section { font-weight: 700; font-size: 0.86em; opacity: 0.7; margin-top: 14px; margin-bottom: 2px; }
 .item { padding: 7px 10px; border-radius: 9px; font-weight: normal; }
 .note { opacity: 0.8; font-size: 0.95em; }
+.wiki { padding: 2px 0; line-height: 1.25; }
+.wiki link, .sub link, .section link { text-decoration: underline; }
+.card-link { padding: 6px; font-weight: normal; }
 .warn { color: var(--warning-color); }
 .kinds toggle { padding: 2px 7px; min-height: 26px; font-size: .92em; }
 .kinds toggle label { font-weight: normal; }

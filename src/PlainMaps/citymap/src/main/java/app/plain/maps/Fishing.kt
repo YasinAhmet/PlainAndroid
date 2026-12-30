@@ -7,6 +7,9 @@ import org.json.JSONObject
 
 /** The bundled fishing guide (shared/maps/fishing.json): which fish live where, how to catch them and what the rules say. */
 class Fishing(json: String) {
+    /** A page on a "bait", "lure", "rig" or "skill". [pic]: it has a drawing (fish/b_<id>.webp). [fish]: caught with it; [see]: articles it speaks of. */
+    class Article(val id: String, val kind: String, val name: String, val other: String, val about: String, val steps: List<String>, val keep: String, val pic: Boolean, val fish: List<String>, val see: List<String>)
+
     class Fish(
         val id: String, val name: String, val latin: String, val sea: Boolean, val size: String, val most: String,
         /** "15.4-15.6", "cyp" (the carp family's, by province), "X" (may not be caught) or "". */
@@ -23,6 +26,8 @@ class Fishing(json: String) {
         val swing: Int,
         /** The name in the app's other language; how it lives, why it takes its baits, and tips. */
         val other: String, val life: String, val why: String, val tips: List<String>,
+        /** How its baits are best put on the hook. Like all these texts it has [[id|words]] links, see [LINK]. */
+        val hook: String,
     ) {
         /** Whether there is anything to say about catching it. */
         val sought get() = bait != "—"
@@ -49,6 +54,8 @@ class Fishing(json: String) {
     }
 
     val fish: Map<String, Fish>
+    /** The guide's articles by id; an id is never a fish's too. */
+    val wiki: Map<String, Article>
     val waters: List<Water>
 
     init {
@@ -62,9 +69,18 @@ class Fishing(json: String) {
                 it.getString("best"), it.getString("deep"), two(it.getJSONArray("bait")), two(it.getJSONArray("gear")), two(it.getJSONArray("how")),
                 it.getString("months"), it.getJSONObject("months_at").let { a -> a.keys().asSequence().associateWith { n -> a.getString(n) } }, it.getBoolean("bottom"),
                 it.getString("when")[0], it.getString("when").getOrElse(1) { ' ' }, it.optInt("swing"),
-                tr(it.getString("tr"), it.getString("en")), two(it.getJSONArray("life")), two(it.getJSONArray("why")), two(it.getJSONArray("tips")).split(" • "))
+                tr(it.getString("tr"), it.getString("en")), two(it.getJSONArray("life")), two(it.getJSONArray("why")), two(it.getJSONArray("tips")).split(" • "),
+                it.optJSONArray("hook")?.let(::two) ?: "")
         }
         fish = m
+        val p = o.getJSONObject("wiki")
+        fun ids(a: JSONArray) = List(a.length()) { a.getString(it) }
+        wiki = p.keys().asSequence().associateWith { k ->
+            p.getJSONObject(k).let {
+                Article(k, it.getString("kind"), name(it), tr(it.getString("tr"), it.getString("en")), two(it.getJSONArray("about")), two(it.getJSONArray("steps")).split(" • "), two(it.getJSONArray("keep")),
+                    it.optBoolean("pic"), ids(it.getJSONArray("fish")), ids(it.getJSONArray("see")))
+            }
+        }
         val w = o.getJSONArray("waters")
         fun nums(a: JSONArray?) = a?.let { DoubleArray(it.length()) { i -> it.getDouble(i) } }
         waters = List(w.length()) { i ->
@@ -93,6 +109,13 @@ class Fishing(json: String) {
     fun watersOf(f: Fish) = waters.filter { f in it.fish }
 
     companion object {
+        /** A link in a text: [[id of a fish or an article|words]]. */
+        val LINK = Regex("""\[\[(\w+)\|(.*?)]]""")
+        /** A typed word with its last letter as Turkish softens it before an ending: "kurt" finds "kurdu". */
+        fun soft(w: String) = if (w.length < 3) w else w.dropLast(1) + when (w.last()) { 'k' -> 'g'; 't' -> 'd'; 'p' -> 'b'; else -> w.last() }
+        fun plain(s: String) = LINK.replace(s) { it.groupValues[2] }
+        fun links(s: String) = LINK.findAll(s).map { it.groupValues[1] }.toList()
+
         @Volatile private var it: Fishing? = null
         private var lang = ""
 
