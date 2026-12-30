@@ -60,6 +60,17 @@ class FishScoreTest {
             val p = FishArt.numbers(x.marks, 330f, 154f, 22f)
             for (a in 0..2) { assertTrue(id, p[a].first in 11f..319f); for (b in 0 until a) assertTrue("$id $a $b", p[a].second != p[b].second || kotlin.math.abs(p[a].first - p[b].first) >= 21.9f) }
         }
+        // no number hides what it or another one points at
+        for ((id, m) in l.mapValues { it.value.marks } + FishArt.marks(File(shared, "fish/baits.json").readText())) for (w in listOf(320f, 340f, 380f)) {
+            val h = w * 560 / 1200; val p = FishArt.numbers(m, w, h, 23f)
+            for (a in m.indices) {
+                assertTrue(id, p[a].first in 11f..w - 11 && p[a].second in 11f..h - 11)
+                for (b in m.indices) {
+                    assertTrue("$id $a hides $b", kotlin.math.hypot(p[a].first - m[b].x * w, p[a].second - m[b].y * h) > 13)
+                    if (a != b) assertTrue("$id $a on $b", kotlin.math.hypot(p[a].first - p[b].first, p[a].second - p[b].second) > 19)
+                }
+            }
+        }
     }
 
     @Test fun `closed season of the carps by province`() {

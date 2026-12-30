@@ -1,6 +1,7 @@
 """How likely fish are by month and depth, the lakes' depths, the pictures, the advice and the weather: the Android app's FishScoreTest and AdviceTest."""
 from datetime import date, timedelta
 import json
+import math
 from math import isnan
 import tempfile
 from pathlib import Path
@@ -70,6 +71,16 @@ class Likely(unittest.TestCase):
                 self.assertTrue(11 <= p[a][0] <= 319, id)
                 for b in range(a):
                     self.assertTrue(p[a][1] != p[b][1] or abs(p[a][0] - p[b][0]) >= 21.9, id)
+        # no number hides what it or another one points at
+        for id in [*self.g.fish, *("b_" + i for i in self.g.wiki)]:
+            for w in (320, 340, 380, 520):
+                m, h = fishing.marks(id), w * 560 / 1200
+                p = fishart.numbers(m, w, h, 23)
+                for a, (x, y) in enumerate(p):
+                    self.assertTrue(11 <= x <= w - 11 and 11 <= y <= h - 11, id)
+                    self.assertTrue(all(math.dist((x, y), (u * w, v * h)) > 13 for u, v, _ in m), (id, w, a + 1))
+                    self.assertTrue(all(math.dist((x, y), q) > 19 for q in p[:a]), (id, w, a + 1))
+        self.assertEqual(self.g.wiki["dropshot"].both, "Drop shot")
 
 
 class Advice(unittest.TestCase):
