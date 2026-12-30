@@ -118,6 +118,8 @@ class NewFeaturesTest {
         val l = Cameras.parse("""[{"ID":"1","XCoord":"28.9","YCoord":"41.0","Name":"A","VideoURL_SSL":"https://x/y.m3u8","Group":[{"ID":"2","XCoord":28.9,"YCoord":41.0,"Name":"B","Images":["https://i/1"]}]},{"ID":"3","XCoord":0,"YCoord":0}]""")
         assertEquals(1, l.size); assertEquals(2, l[0].cams.size)
         assertEquals(16, Cameras.scenic.size)
+        assertEquals(listOf(0 to 1, 1 to 1, 0 to 2, 1 to 2, 0 to 3, 1 to 3), generateSequence(0 to 1) { Cameras.following(it.first, it.second, 2) }.toList())
+        assertNull(Cameras.following(0, Cameras.TRIES, 1)); assertNull(Cameras.following(0, 1, 0))
     }
 
     @Test fun resultsDontTouch() {

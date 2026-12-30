@@ -31,6 +31,8 @@ MIN_Z, ICON_Z = 9.0, 12.5  # nothing below the first, dots up to the second
 TRAFFIC, SCENE = 0x2F7DD1, 0xD9573F
 SMALL, LARGE = 320, 600
 WAIT = 12  # seconds for the first picture of a stream
+TRIES, PAUSE = 3, 2  # how often all streams of a camera are tried, and the seconds in between: İBB's servers often answer only the second time
+STEADY = 10  # a stream that broke after playing this many seconds gets all its tries again
 RETRY = 300  # seconds between looks whether the traffic cameras are back
 
 
@@ -136,6 +138,11 @@ def sending(cams, n=6):
         except (OSError, GLib.Error):
             pass
     return False
+
+
+def following(n, round, count):
+    """What to try after the [n]th of [count] streams failed in this [round] (from 1): (stream, round), or None when all tries are used up."""
+    return (n + 1, round) if n + 1 < count else (0, round + 1) if count and round < TRIES else None
 
 
 class Stream:
@@ -249,7 +256,7 @@ class Card(Gtk.Box):
         self.anim = Adw.TimedAnimation.new(self.plugin.view, self.size, goal, 200, Adw.CallbackAnimationTarget.new(self._grow))
         self.anim.play()
 
-    failed, at = False, 0
+    failed, at, since = False, 0, 0.0
 
     def _grow(self, w):
         self.size = w
@@ -306,27 +313,43 @@ class Card(Gtk.Box):
         if self.plugin.win.settings["offline"]:
             self._say(tr("Offline mode is on (Settings)", "Çevrimdışı kip açık (Ayarlar)"))
             return
-        self._say(tr("Connecting…", "Bağlanıyor…"), True)
-        self._connect(cam, 0)
+        self._waiting(1)
+        self._connect(cam, 0) if cam.streams else self._stills(cam)
 
-    def _connect(self, cam, n):
-        """The camera's [n]th stream, after the last one its still pictures."""
+    def _connect(self, cam, n, round=1):
+        """The camera's [n]th stream. All are tried a few times, then its still pictures are shown."""
         self._stop()
-        if n >= len(cam.streams):
-            self._stills(cam)
-            return
+        self._waiting(round)
         t = self.token
         try:
-            self.stream = Stream(cam.streams[n], lambda p: t == self.token and self._frame(p), lambda _: t == self.token and self._connect(cam, n + 1))
+            self.stream = Stream(cam.streams[n], lambda p: t == self.token and self._frame(p), lambda _: t == self.token and self._broke(cam, n, round))
         except (ImportError, ValueError, OSError, GLib.Error):
             self._stills(cam, tr("Live pictures need GStreamer: sudo apt install gir1.2-gstreamer-1.0 gstreamer1.0-plugins-good gstreamer1.0-libav",
                                  "Canlı görüntü için GStreamer gerekli: sudo apt install gir1.2-gstreamer-1.0 gstreamer1.0-plugins-good gstreamer1.0-libav"))
             return
-        self._after(WAIT * 1000, lambda: None if self.live.get_visible() else self._connect(cam, n + 1))
+        self._after(WAIT * 1000, lambda: None if self.live.get_visible() else self._broke(cam, n, round))
+
+    def _waiting(self, round):
+        self.live.set_visible(False)
+        self.picture.set_paintable(None)
+        self._say(tr("Connecting…", "Bağlanıyor…") if round == 1 else tr("Trying again…", "Tekrar deneniyor…") + f" ({round}/{TRIES})", True)
+
+    def _broke(self, cam, n, round):
+        steady = self.live.get_visible() and time.monotonic() - self.since >= STEADY
+        self._stop()
+        go = (0, 1) if steady else following(n, round, len(cam.streams))
+        if not go:
+            self._stills(cam)
+        elif go[0]:
+            self._connect(cam, *go)
+        else:
+            self._waiting(go[1])
+            self._after(PAUSE * 1000, lambda: self._connect(cam, *go))
 
     def _frame(self, texture):
         self.picture.set_paintable(texture)
         if not self.live.get_visible():
+            self.since = time.monotonic()
             self._say("")
             self._badge(tr("LIVE", "CANLI"), True)
 
@@ -337,7 +360,7 @@ class Card(Gtk.Box):
 
     def _stills(self, cam, problem=None):
         self._stop()
-        t, none = self.token, problem or tr("İBB is not sending a picture from this camera right now.", "İBB şu anda bu kameradan görüntü vermiyor.")
+        t, none = self.token, problem or tr("The camera is not working. Try again later.", "Kamera çalışmıyor. Sonra tekrar deneyin.")
 
         def done(l, err):
             if t != self.token:

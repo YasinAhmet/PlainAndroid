@@ -38,6 +38,17 @@ class Cameras(unittest.TestCase):
         self.assertEqual(cameras.streams("https://a/x.m3u8"), ["https://a/x.m3u8"])
         self.assertEqual([cameras.streams(u) for u in ("", None, 5, "file:///x")], [[]] * 4)
 
+    def test_tries(self):
+        def all_(count):
+            l, at = [], (0, 1)
+            while at:
+                l.append(at)
+                at = cameras.following(*at, count)
+            return l
+        self.assertEqual(all_(1), [(0, 1), (0, 2), (0, 3)])
+        self.assertEqual(all_(2), [(0, 1), (1, 1), (0, 2), (1, 2), (0, 3), (1, 3)])
+        self.assertIsNone(cameras.following(0, 1, 0))
+
     def test_views(self):
         s = cameras.spots([])
         self.assertEqual(sum(len(x.cams) for x in s), len(cameras.VIEWS))
