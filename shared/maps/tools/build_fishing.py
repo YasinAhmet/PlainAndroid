@@ -6,7 +6,9 @@
 
 What is caught where, the gear and the lakes' depths are general knowledge, not measurements. Sizes, limits and closed seasons are
 from the amateur fishing communiqué 6/2 (no 2024/21, Resmî Gazete 11.08.2024/32629), tables 5, 6 and 7, as changed by no 2026/26
-(16.09.2026/33372). The months below (ACTIVE) are a guess, corrected with what reached the fish markets (market.json, build_market.py)."""
+(16.09.2026/33372). The months below (ACTIVE) are a guess, corrected with what reached the fish markets (market.json, build_market.py).
+fish_notes.txt: how each fish lives, why it takes its baits, and tips, our own words. What it eats and where it stays is from FishBase and
+Wikipedia; the tips are anglers' general knowledge. A line: id|life tr|life en|why tr|why en|tips tr|tips en, the tips parted by " • "."""
 from math import cos, hypot, radians
 from pathlib import Path
 import json
@@ -33,7 +35,7 @@ kefal|Kefal|Grey mullet|Mugil cephalus and relatives|s|20–35 cm|5 kg||4-11|0-1
 zargana|Zargana|Garfish|Belone belone|s||5 kg||8-12|0-5
 sardalya|Sardalya|Sardine|Sardina pilchardus|s||5 kg||6-11|2-50
 hamsi|Hamsi|Anchovy|Engraulis encrasicolus|s||5 kg||11-2|2-60
-kolyoz|Kolyoz|Chub mackerel|Scomber japonicus|s|18 cm|5 kg||6-11|5-60
+kolyoz|Kolyoz|Atlantic chub mackerel|Scomber colias|s|18 cm|5 kg||6-11|5-60
 uskumru|Uskumru|Atlantic mackerel|Scomber scombrus|s|20 cm|5 kg||11-4|5-80
 kalkan|Kalkan|Turbot|Scophthalmus spp.|s|45 cm|1|15.4-15.6|2-4|15-80
 dil|Dil balığı|Common sole|Solea solea|s|20 cm|5 kg|1.2-14.3|3-11|2-60
@@ -448,6 +450,7 @@ def main():
     active = {r[0]: r[1:] for r in rows(ACTIVE)}
     when = dict(x.split(":") for x in WHEN.split())
     how = {r[0]: r[1:] for r in rows(HOW)}
+    notes = {r[0]: r[1:] for r in rows((Path(__file__).parent / "fish_notes.txt").read_text(encoding="utf-8"))}
     market = json.loads((Path(__file__).parent / "market.json").read_text())
     fish = {}
     for i, tr, en, la, sea, size, most, closed, good, deep in rows(FISH):
@@ -463,10 +466,11 @@ def main():
         e = market.get(i, {})
         fish[i] = {"tr": tr, "en": en, "la": la, "sea": sea == "s", "size": size, "most": most, "closed": closed, "best": best_, "deep": deep,
                    "bait": [be, bt], "gear": [ge, gt], "how": [he, ht],
+                   **{k: [e, t] for k, t, e in zip(("life", "why", "tips"), notes[i][::2], notes.pop(i)[1::2])},
                    "months": months, "months_at": seas, "bottom": sea == "s" and i not in PELAGIC.split(), "when": when[i]}
         if e.get("swing", 0) >= 8 and e["tonnes"] > 300:  # the catch, not only the fishing, changes from year to year
             fish[i]["swing"] = round(e["swing"])
-    assert not how and not active, (how.keys(), active.keys())
+    assert not how and not active and not notes, (how.keys(), active.keys(), notes.keys())
     waters = []
     for i, kind, tr, en, at, box, names, at_, ae, rt, re in ([*r[:5], *r[5:]] for r in rows(WATER)):
         w = {"id": i, "kind": kind, "tr": tr, "en": en, "fish": names.split(), "about": [ae, at_], "rules": [re, rt]}

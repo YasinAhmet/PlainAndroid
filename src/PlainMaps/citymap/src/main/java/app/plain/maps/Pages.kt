@@ -204,6 +204,11 @@ class FishPages(private val a: MainActivity) {
 
     private fun title(s: String) = a.text(s, 14f, C.TEXT, bold = true).apply { setPadding(a.dp(6), a.dp(10), a.dp(6), a.dp(4)) }
 
+    /** Both names side by side, the app's language first. */
+    private fun names(x: Fishing.Fish) = android.text.SpannableString("${x.name} · ${x.other}").apply {
+        setSpan(android.text.style.ForegroundColorSpan(C.DIM), x.name.length, length, 0)
+    }
+
     /** The percentage in its colour with the word for it below. */
     private fun badge(big: String, small: String, color: Int) = LinearLayout(a).apply {
         orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; minimumWidth = a.dp(62)
@@ -216,14 +221,14 @@ class FishPages(private val a: MainActivity) {
         val fit = Fishing.depthFit(x, depth)
         val sub = listOf(if (shut && x.closed != "X") tr("closed: ", "yasak: ") + Fishing.dates(Fishing.season(x, lat, lon)) else if (shut) "" else if (fit < .6f) (if (depth < (x.deep.substringBefore('-').toFloatOrNull() ?: 0f)) tr("too shallow here", "burası sığ") else tr("too deep here", "burası derin")) + " (${x.deep.replace('-', '–')} m)"
             else tr("best: ", "en iyi: ") + Fishing.months(x.best), if (x.size.isNotBlank()) tr("min. ${x.size}", "en az ${x.size}") else "").filter { it.isNotEmpty() }.joinToString(" · ")
-        val r = a.row(FishArt.Plate(a, x.id, true), x.name, sub) { a.show(Screen.FishS(x.id, lat, lon, depth)) } as LinearLayout
+        val r = a.row(FishArt.Plate(a, x.id, true), names(x), sub, lines = 2) { a.show(Screen.FishS(x.id, lat, lon, depth)) } as LinearLayout
         r.addView(if (shut) badge("⛔", tr("closed", "yasak"), C.RED) else badge(percent(n), Fishing.word(n), Fishing.color(n)), lpL(WRAP, WRAP).apply { leftMargin = a.dp(6) })
         return r
     }
 
     fun fish(s: Screen.FishS) {
         val x = f?.fish?.get(s.id) ?: return a.closeSheet()
-        a.header(x.name, x.latin)
+        a.header(names(x), x.latin, lines = 2)
         val v = ArrayList<View>()
         val season = Fishing.season(x, s.lat, s.lon)
         val shut = closed(x, s.lat, s.lon)
@@ -260,9 +265,22 @@ class FishPages(private val a: MainActivity) {
         if (look != null) info(tr("Usual length", "Olağan boyu"), tr("${look.usual} cm, at most about ${look.most} cm", "${look.usual} cm, en çok yaklaşık ${look.most} cm"))
         info(tr("Best months", "En iyi aylar"), Fishing.months(x.best))
         info(tr("Depth it is found at", "Bulunduğu derinlik"), x.deep.replace('-', '–') + " m")
-        info(tr("Gear", "Ekipman"), x.gear)
-        info(tr("Bait", "Yem"), x.bait)
-        info(tr("How", "Nasıl avlanır"), x.how)
+        fun part(k: String, value: String) { v.add(title(k)); v.add(a.text(value, 14.5f).apply { setPadding(a.dp(6), 0, a.dp(6), a.dp(6)) }) }
+        part(tr("How it lives", "Davranışı"), x.life)
+        if (x.sought) {
+            info(tr("Bait", "Yem"), x.bait)
+            part(tr("Why these baits", "Neden bu yemler?"), x.why)
+            info(tr("Gear", "Ekipman"), x.gear)
+            info(tr("How", "Nasıl avlanır"), x.how)
+        } else {
+            part(tr("What it eats", "Ne yer?"), x.why)
+            info(tr("Beware", "Dikkat"), x.how)
+        }
+        v.add(title(tr("Tips", "Tüyolar")))
+        for (t in x.tips) v.add(LinearLayout(a).apply {
+            setPadding(a.dp(6), a.dp(3), a.dp(6), a.dp(3))
+            addView(a.text("•", 14.5f, C.DIM), lpL(a.dp(14), WRAP)); addView(a.text(t, 14.5f), lpL(0, WRAP, 1f))
+        })
         val at = f!!.watersOf(x).sortedBy { Geo.dist(s.lat, s.lon, it.lat, it.lon) }
         if (at.isNotEmpty()) {
             v.add(title(tr("Where · ${at.size}", "Nerede · ${at.size}")))
@@ -295,7 +313,7 @@ class FishPages(private val a: MainActivity) {
 
     private fun source() = a.note(tr(
         "Sizes, limits and closed seasons: amateur fishing communiqué 6/2 (no. 2024/21, changed by 2026/26 on 16 September 2026). Rules change: check the current communiqué before you fish. " +
-            "Which fish live where, months, percentages and gear are general knowledge, not a survey. Lake depths are estimates; sea depth: EMODnet Bathymetry. Not for navigation. The fish are drawings: don't rely on them alone to tell venomous or protected species.",
+            "Which fish live where, months, percentages, gear and tips are general knowledge, not a survey. How the fish live and what they eat: after FishBase and Wikipedia. Lake depths are estimates; sea depth: EMODnet Bathymetry. Not for navigation. The fish are drawings: don't rely on them alone to tell venomous or protected species.",
         "Boy, adet ve yasak dönemler: 6/2 numaralı Amatör Amaçlı Su Ürünleri Avcılığı Tebliği (2024/21; 16.09.2026 tarihli 2026/26 değişikliğiyle). Kurallar değişir; ava çıkmadan güncel tebliğe bakın. " +
-            "Hangi balığın nerede olduğu, aylar, yüzdeler ve ekipman genel bilgidir, ölçüm değildir. Göl derinlikleri tahmindir; deniz derinliği: EMODnet Bathymetry. Seyir için kullanılmaz. Balık görselleri çizimdir: zehirli ya da korunan türleri ayırırken yalnızca onlara güvenmeyin."))
+            "Hangi balığın nerede olduğu, aylar, yüzdeler, ekipman ve tüyolar genel bilgidir, ölçüm değildir. Balıkların davranışı ve beslenmesi: FishBase ve Vikipedi'den derlendi. Göl derinlikleri tahmindir; deniz derinliği: EMODnet Bathymetry. Seyir için kullanılmaz. Balık görselleri çizimdir: zehirli ya da korunan türleri ayırırken yalnızca onlara güvenmeyin."))
 }

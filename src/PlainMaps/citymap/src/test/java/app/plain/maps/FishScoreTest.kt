@@ -70,4 +70,12 @@ class FishScoreTest {
         assertEquals("1.2-14.3", g.fish.getValue("dil").closed); assertEquals("12 cm", g.fish.getValue("istavrit").size)
         assertTrue(g.fish.getValue("palamut").swing > 20); assertEquals(0, g.fish.getValue("sazan").swing)
     }
+
+    @Test fun notes() {
+        for (x in f.fish.values) {
+            assertTrue(x.id, x.name.isNotBlank() && x.other.isNotBlank() && x.name != x.other)
+            assertTrue(x.id, x.life.length > 60 && x.why.length > 60); assertEquals(x.id, 3, x.tips.size)
+        }
+        assertEquals(setOf("orfoz", "trakonya", "balon", "yilan"), f.fish.values.filter { !it.sought }.map { it.id }.toSet())
+    }
 }

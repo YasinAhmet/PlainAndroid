@@ -212,6 +212,14 @@ class Guide(unittest.TestCase):
             if w.kind == "lake":
                 self.assertEqual(fishing.carps(w.lat, w.lon), of.get(w.id, "15.3-15.6"), w.id)
 
+    def test_notes(self):
+        """Every fish has both names, its life, the reason for its baits and tips, in both languages."""
+        for x in self.g.fish.values():
+            self.assertTrue(all(n in x.both for n in x.names), x.id)
+            for pair in (x.life, x.why, x.tips):
+                self.assertTrue(len(pair) == 2 and all(len(t) > 60 for t in pair) and pair[0] != pair[1], x.id)
+            self.assertEqual([t.count(" • ") for t in x.tips], [2, 2], x.id)
+
     def test_order(self):
         w = next(w for w in self.g.waters if w.id == "marmara")
         l = self.g.listed(w)

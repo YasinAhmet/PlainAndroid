@@ -850,11 +850,11 @@ class MainActivity : Activity() {
         try { bg.execute(r) } catch (_: java.util.concurrent.RejectedExecutionException) {}
     }
 
-    internal fun header(title: CharSequence, sub: CharSequence?, badge: View? = null) {
+    internal fun header(title: CharSequence, sub: CharSequence?, badge: View? = null, lines: Int = 1) {
         sheetTitle.removeAllViews()
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         if (badge != null) row.addView(badge, lpL(WRAP, WRAP).apply { rightMargin = dp(8) })
-        row.addView(text(title, 16f, bold = true, lines = 1), lpL(0, WRAP, 1f))
+        row.addView(text(title, 16f, bold = true, lines = lines), lpL(0, WRAP, 1f))
         sheetTitle.addView(row)
         if (!sub.isNullOrEmpty()) sheetTitle.addView(text(sub, 12.5f, C.DIM, lines = 1))
     }
@@ -2288,7 +2288,7 @@ class MainActivity : Activity() {
     }
 
     // ------------------------------------------------------------------ rows
-    internal fun row(lead: View, title: String, sub: String?, leadSize: Int = 0, subLines: Int = 2, onLong: (() -> Unit)? = null, onClick: () -> Unit): View {
+    internal fun row(lead: View, title: CharSequence, sub: String?, leadSize: Int = 0, subLines: Int = 2, lines: Int = 1, onLong: (() -> Unit)? = null, onClick: () -> Unit): View {
         val r = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -2300,7 +2300,7 @@ class MainActivity : Activity() {
         if (leadSize > 0) r.addView(lead, lpL(leadSize, leadSize).apply { rightMargin = dp(12); leftMargin = dp(4) })
         else r.addView(lead, lpL(WRAP, WRAP).apply { rightMargin = dp(10) })
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(text(title, 14f, lines = 1))
+        col.addView(text(title, 14f, lines = lines))
         if (!sub.isNullOrEmpty()) col.addView(text(sub, 12f, C.DIM, lines = subLines))
         r.addView(col, lpL(0, WRAP, 1f))
         return r

@@ -146,13 +146,13 @@ def bar(*children, spacing=6):
     return b
 
 
-def row(title, sub=None, start=None, end=None, on_click=None, sub_lines=2, css=()):
+def row(title, sub=None, start=None, end=None, on_click=None, sub_lines=2, css=(), wrap=False):
     """A line of a list; a button when it can be clicked."""
     h = Gtk.Box(spacing=10)
     if start:
         h.append(start)
     v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, hexpand=True)
-    v.append(label(title, wrap=False))
+    v.append(label(title, wrap=wrap))
     if sub:
         s = label(sub, "sub", wrap=True)
         s.set_lines(sub_lines)

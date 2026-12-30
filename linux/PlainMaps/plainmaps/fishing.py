@@ -22,10 +22,16 @@ class Fish:
         self.id, self.names, self.latin, self.sea = id, (d["en"], d["tr"]), d["la"], d["sea"]
         self.size, self.most, self.closed, self.best, self.deep = d["size"], d["most"], d["closed"], d["best"], d["deep"]
         self.bait, self.gear, self.how = d["bait"], d["gear"], d["how"]
+        self.life, self.why, self.tips = d.get("life"), d.get("why"), d.get("tips")
 
     @property
     def name(self):
         return tr(*self.names)
+
+    @property
+    def both(self):
+        """Both names side by side, the app's language first."""
+        return f"{self.name} · {tr(*self.names[::-1])}"
 
     @property
     def forbidden(self):

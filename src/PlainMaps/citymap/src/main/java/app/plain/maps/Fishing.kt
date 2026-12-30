@@ -21,7 +21,12 @@ class Fishing(json: String) {
         val time: Char, val waves: Char,
         /** How many times the worst year's catch the best one's was, where that is much; else 0. */
         val swing: Int,
-    )
+        /** The name in the app's other language; how it lives, why it takes its baits, and tips. */
+        val other: String, val life: String, val why: String, val tips: List<String>,
+    ) {
+        /** Whether there is anything to say about catching it. */
+        val sought get() = bait != "—"
+    }
 
     class Water(
         val id: String, val kind: String, val name: String, val lat: Double, val lon: Double, val fish: List<Fish>, val about: String, val rules: String,
@@ -56,7 +61,8 @@ class Fishing(json: String) {
             m[k] = Fish(k, name(it), it.getString("la"), it.getBoolean("sea"), it.getString("size"), it.getString("most"), it.getString("closed"),
                 it.getString("best"), it.getString("deep"), two(it.getJSONArray("bait")), two(it.getJSONArray("gear")), two(it.getJSONArray("how")),
                 it.getString("months"), it.getJSONObject("months_at").let { a -> a.keys().asSequence().associateWith { n -> a.getString(n) } }, it.getBoolean("bottom"),
-                it.getString("when")[0], it.getString("when").getOrElse(1) { ' ' }, it.optInt("swing"))
+                it.getString("when")[0], it.getString("when").getOrElse(1) { ' ' }, it.optInt("swing"),
+                tr(it.getString("tr"), it.getString("en")), two(it.getJSONArray("life")), two(it.getJSONArray("why")), two(it.getJSONArray("tips")).split(" • "))
         }
         fish = m
         val w = o.getJSONArray("waters")

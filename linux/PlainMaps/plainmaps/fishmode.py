@@ -222,8 +222,8 @@ class FishMode:
         self._replace(self.water, w, move)
 
     def _sources(self, *more):
-        return note(" ".join((*more, tr("Fish and gear: general knowledge. Sizes, limits and closed seasons: amateur fishing communiqué 6/2 (2024/21, 2026/26), shortened. Check the current communiqué and local bans before fishing.",
-                                       "Balık ve takım bilgileri genel bilgidir. Boy, limit ve yasak dönemleri 6/2 numaralı (2024/21, 2026/26) amatör balıkçılık tebliğinden kısaltılmıştır. Avlanmadan önce güncel tebliğe ve yerel yasaklara bakın."))), "sub")
+        return note(" ".join((*more, tr("Fish, gear and tips: general knowledge; how the fish live and what they eat after FishBase and Wikipedia. Sizes, limits and closed seasons: amateur fishing communiqué 6/2 (2024/21, 2026/26), shortened. Check the current communiqué and local bans before fishing.",
+                                       "Balık, takım ve tüyolar genel bilgidir; davranış ve beslenme FishBase ve Vikipedi'den derlendi. Boy, limit ve yasak dönemleri 6/2 numaralı (2024/21, 2026/26) amatör balıkçılık tebliğinden kısaltılmıştır. Avlanmadan önce güncel tebliğe ve yerel yasaklara bakın."))), "sub")
 
     @staticmethod
     def _not_for_navigation():
@@ -235,7 +235,7 @@ class FishMode:
         words = [tr("forbidden", "yasak") if f.forbidden else tr("closed season now", "şu an av yasağında")] if shut else [tr("in season", "mevsimi")] if now else []
         words += [f"min {f.size}"] if f.size else []
         words += [f.most_text()] if f.most and not f.forbidden else []
-        return row(f.name, " · ".join(words) or f.best_text() or f.latin, dot(BAD if shut else GOOD if now else 0x8A939D), None, lambda: self.win.panel.show(self.fish, f, lat, lon))
+        return row(f.both, " · ".join(words) or f.best_text() or f.latin, dot(BAD if shut else GOOD if now else 0x8A939D), None, lambda: self.win.panel.show(self.fish, f, lat, lon), wrap=True)
 
     def _list(self, w, lat, lon):
         p, l = self.win.panel, self.g.listed(w, lat, lon)
@@ -301,7 +301,7 @@ class FishMode:
 
     def fish(self, f, lat, lon):
         p = self.win.panel
-        p.head(f.name, f.latin)
+        p.head(f.both, f.latin)
         self.view.set_mark()
         shut, now = f.closed_now(lat, lon), f.in_season()
         l = (note("⛔ " + (tr("Catching it is forbidden all year. Put it back at once.", "Avlanması tüm yıl yasaktır. Yakalanırsa hemen bırakın.") if f.forbidden else tr("Closed season now: it may not be kept.", "Şu an av yasağında: alıkonulamaz.")), "warn") if shut else
@@ -314,9 +314,14 @@ class FishMode:
                             (f.best_text(), tr("Best months", "En iyi aylar")), (f.deep and f"{f.deep.replace('-', '–')} m", tr("Depth", "Derinlik"))):
             if value:
                 p.add(row(value, name))
-        for title, t in ((tr("Bait and lures", "Yem ve yapay yem"), f.bait), (tr("Gear", "Takım"), f.gear), (tr("How", "Nasıl"), f.how)):
+        sought = both(f.bait) != "—"
+        for title, t in ((tr("How it lives", "Davranışı"), f.life), (tr("Bait and lures", "Yem ve yapay yem"), f.bait),
+                         (tr("Why these baits", "Neden bu yemler?") if sought else tr("What it eats", "Ne yer?"), f.why),
+                         (tr("Gear", "Takım"), f.gear), (tr("How", "Nasıl") if sought else tr("Beware", "Dikkat"), f.how)):
             if (x := both(t)) and x != "—":
                 p.add(section(title), note(x))
+        if x := both(f.tips):
+            p.add(section(tr("Tips", "Tüyolar")), *(note("• " + t) for t in x.split(" • ")))
         l = self.g.where(f, lat, lon)
         if l:
             p.add(section(tr("Where it is found", "Bulunduğu yerler")), *(self._water_row(w, lat, lon) for w in l[:14]))
