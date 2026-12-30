@@ -509,7 +509,7 @@ class Window(Adw.ApplicationWindow):
         g.add(slider(tr("Chosen line, journey or trail: width", "Seçili hat, yolculuk ya da rota: kalınlık"), "line_width", 0.5, 2.5))
         page.add(g)
         g = Adw.PreferencesGroup(title=tr("Journeys", "Yolculuklar"))
-        dol = Adw.SwitchRow(title=tr("Take dolmuş lines too", "Dolmuşları da kullan"), subtitle=tr("They have no timetable; their times are estimates", "Tarifeleri yoktur; süreleri tahmindir"), active=s["dolmus"])
+        dol = Adw.SwitchRow(title=tr("Take dolmuş lines too", "Dolmuşları da kullan"), subtitle=tr("They go every few minutes, without a timetable; their times are estimates", "Tarifesiz, birkaç dakikada bir kalkarlar; saatleri tahmindir"), active=s["dolmus"])
         dol.connect("notify::active", lambda *_: (s.__setitem__("dolmus", dol.get_active()), self.panel.again() if self.panel.pages[-1][0] == self.city.route else None))
         g.add(dol)
         page.add(g)
@@ -565,7 +565,7 @@ class Window(Adw.ApplicationWindow):
         a = Adw.AboutDialog(application_name="Plain Maps", application_icon="app.plain.Maps", version="1.0", comments=tr(
             "One map with city transit and trekking that keeps working without a connection.", "Şehir içi ulaşımı ve trekkingi tek haritada toplayan, bağlantısız da çalışan harita."))
         a.add_legal_section(tr("Map data", "Harita verisi"), None, Gtk.License.CUSTOM,
-                            "© OpenStreetMap contributors (ODbL)\n© OpenTopoMap (CC-BY-SA)\nEsri, Maxar, Earthstar Geographics\nMapzen terrain tiles\nESA WorldCover 2021 (CC BY 4.0)\nEMODnet Bathymetry (CC BY 4.0)\nWeather: Open-Meteo.com (CC BY 4.0)\nİBB Açık Veri Portalı · İETT\nEGO · ESHOT · Kocaeli Büyükşehir Belediyesi\nBRouter · Nominatim\nOverture Maps Foundation, overturemaps.org: Meta, Microsoft and others (CDLA-Permissive-2.0), Foursquare OS Places © Foursquare Labs, Inc. (Apache-2.0, changed: filtered and merged)")
+                            "© OpenStreetMap contributors (ODbL)\n© OpenTopoMap (CC-BY-SA)\nEsri, Maxar, Earthstar Geographics\nMapzen terrain tiles\nESA WorldCover 2021 (CC BY 4.0)\nEMODnet Bathymetry (CC BY 4.0)\nWeather: Open-Meteo.com (CC BY 4.0)\nİBB Açık Veri Portalı · İETT\nEGO · ESHOT · Kocaeli Büyükşehir Belediyesi\nMetro İstanbul · Şehir Hatları · İzmir Metro · Tram İzmir · İZBAN · İZDENİZ\nBRouter · Nominatim\nOverture Maps Foundation, overturemaps.org: Meta, Microsoft and others (CDLA-Permissive-2.0), Foursquare OS Places © Foursquare Labs, Inc. (Apache-2.0, changed: filtered and merged)")
         a.present(self)
 
     def _close(self, *_):

@@ -26,7 +26,7 @@ tasks.withType<Test>().configureEach {
     testLogging { showStandardStreams = true } // the real-data checks print a report
     maxHeapSize = "3g"
     // real-data checks read the files named by these variables (skipped when unset)
-    listOf("GTFS_DIR", "OSM_CELL", "OSM_PBF", "IETT_PLAN", "ANKARA_PBF", "EGO_DIR").forEach { k -> System.getenv(k)?.let { environment(k, it) } }
+    listOf("GTFS_DIR", "OSM_CELL", "OSM_PBF", "IETT_PLAN", "ANKARA_PBF", "EGO_DIR", "TRANSIT_REAL", "TRANSIT_TIMES").forEach { k -> System.getenv(k)?.let { environment(k, it) } }
 }
 
 dependencies {

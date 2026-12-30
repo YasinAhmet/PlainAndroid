@@ -1,4 +1,4 @@
-"""ctypes bindings of core.c (built by build.sh)."""
+"""ctypes bindings of core.c and transit.c (built by build.sh)."""
 from array import array
 import ctypes as C
 from pathlib import Path
@@ -28,6 +28,9 @@ for _name, _res, _args in (
         ("pm_roads_near", _I, (_P, _D, _D)), ("pm_roads_path", _I, (_P, _I, _I, _D, _P, _I)),
         ("pm_depth_add", _I, (_I, _I, _I, _S)), ("pm_depth", _D, (_D, _D)), ("pm_depth_open", _I, (_D, _D, _I)), ("pm_lake_add", _I, (_D, _D, _D, _D, _I, _I, _I, _S)),
         ("pm_lake", _D, (_D, _D)), ("pm_lake_measured", _I, (_D, _D)), ("pm_sea", None, (_P, _S, _I, _D, _D, _D, _P)),
+        ("pt_net", _P, (_I, _P, _P, _S, _I, _P, _P, _P, _P, _P, _I, _P, _I, _P)), ("pt_free", None, (_P,)), ("pt_nearest", _I, (_P, _D, _D, _I)),
+        ("pt_plan", _P, (_P, _I, _D, _D, _D, _D, _D, _D, _I, _I, _I, _I, _I, _I)), ("pt_plan_free", None, (_P,)), ("pt_text_free", None, (_P,)),
+        ("pt_journeys", _P, (_P, _I)), ("pt_board", _P, (_P, _I, _I, _I, _I, _I)),
         ("pm_draw", _I, (_P, _I, _I, _I, _D, C.POINTER(Region), _I, _P, _P))):
     _f = getattr(lib, _name)
     _f.restype, _f.argtypes = _res, _args

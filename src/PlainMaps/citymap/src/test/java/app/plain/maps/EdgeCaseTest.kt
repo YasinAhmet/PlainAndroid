@@ -335,45 +335,6 @@ class EdgeCaseTest {
         assertEquals("23:59", Times.clock(-60))
     }
 
-    // ------------------------------------------------------------------ route finder
-    /** Two lines: 1 runs a→b→c, 2 runs d→e (far away); stops 0..4. */
-    private fun net(): Network = Network(
-        intArrayOf(10, 11, 12, 13, 14),
-        doubleArrayOf(41.000, 41.010, 41.020, 40.500, 40.510),
-        doubleArrayOf(29.000, 29.000, 29.000, 29.500, 29.500),
-        intArrayOf(100, 200), intArrayOf(1, 2),
-        arrayOf(intArrayOf(0, 1, 2), intArrayOf(3, 4)), arrayOf(intArrayOf(0, 1100, 2200), intArrayOf(0, 1100)),
-    )
-
-    @Test
-    fun routerNoPathSamePlaceAndEmptyCity() {
-        val n = net()
-        assertEquals(1, Router.find(n, 41.000, 29.000, 41.020, 29.000).first().legs.size)
-        // no line joins the two areas
-        assertTrue(Router.find(n, 41.000, 29.000, 40.510, 29.500).isEmpty())
-        // nowhere near a stop
-        assertTrue(Router.find(n, 38.0, 27.0, 41.020, 29.000).isEmpty())
-        // NaN coordinates (no fix) find nothing instead of failing
-        assertTrue(Router.find(n, Double.NaN, Double.NaN, 41.020, 29.000).isEmpty())
-        assertTrue(Router.samePlace(41.0, 29.0, 41.0, 29.0))
-        assertTrue(Router.samePlace(41.0, 29.0, 41.001, 29.0))
-        assertFalse(Router.samePlace(41.0, 29.0, 41.01, 29.0))
-        // a city with no lines (synced, but nothing in the feed)
-        val empty = Network(IntArray(0), DoubleArray(0), DoubleArray(0), IntArray(0), IntArray(0), emptyArray(), emptyArray())
-        assertTrue(Router.find(empty, 41.0, 29.0, 41.02, 29.0).isEmpty())
-    }
-
-    @Test
-    fun savedRouteKeptWhenRankedLower() {
-        val sorted = listOf("A", "B", "C", "D>E", "F")
-        assertEquals(listOf("A", "B", "C"), Router.withPreferred(sorted, 3, null) { it })
-        assertEquals(listOf("A", "B", "C", "D>E"), Router.withPreferred(sorted, 3, "D>E") { it })
-        assertEquals(listOf("A", "B", "C"), Router.withPreferred(sorted, 3, "B") { it })
-        // its lines are gone after a re-sync: just the best ones
-        assertEquals(listOf("A", "B", "C"), Router.withPreferred(sorted, 3, "X>Y") { it })
-        assertEquals(emptyList<String>(), Router.withPreferred(emptyList<String>(), 3, "X") { it })
-    }
-
     // ------------------------------------------------------------------ EGO stop numbers used in two towns
     @Test
     fun egoStopNumberInTwoTownsTakesTheOneOnTheLine() {

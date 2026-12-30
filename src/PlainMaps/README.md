@@ -23,8 +23,9 @@ Formerly Plain Istanbul Map. Since 3.0 one app with three tabs. It keeps Plain I
 ## Since 4.0, also in the desktop app (`linux/PlainMaps`)
 
 - **Names.** Place and station names are no longer baked into the tiles; `Label.choose` lays them out at one constant size.
-- **Leave at / arrive by.** `Planner` puts clock times on the route finder's options, forward or backward. Lines without a
-  timetable are estimated from their length and marked `~`.
+- **Journeys by the clock** (since 4.1; `TransitPlan.kt`, `Journeys.kt`, `JourneyPages.kt`, `JourneyViews.kt`). Public transport only, leaving now,
+  at or arriving by a time, over timetables; metro, trams, trains, ferries and dolmuş have theirs in `times_<city>.json`. Every ride has its
+  forks: what to take when it is missed or one is early. Lines without published times are estimated and marked `~`.
 - **My places.** `files/places.json` (`Places.kt`): name, note, icon, colour; a point, a stop or a place of the map. Export and
   import use the same file format as the desktop app.
 - **Fishing mode.** Depth of the sea (`depth.bin`, EMODnet) and of the lakes (`lakes.bin`, estimates), and a guide of fish, seas, lakes and

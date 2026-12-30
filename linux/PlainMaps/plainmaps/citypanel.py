@@ -4,16 +4,15 @@ import time
 
 from gi.repository import Adw, Gdk, GLib, Gtk
 
-from . import cities, geo, lang, osm, router, style
+from . import cities, geo, lang, osm, style
 from .overture import TR as MORE_TR
 from .db import HAIL, Mode, Times, mode_color, mode_name
+from .journeypanel import JourneyPages
 from .lang import tr
 from .mapview import Dot, Line
 from .text import norm
-from .widgets import badge, bar, bg, button, dot, dropdown, label, note, row, section, spinner
+from .widgets import badge, bar, bg, button, dot, dropdown, label, note, row, section
 
-GREEN, RED = 0x66BB6A, 0xEF5350
-LEGS = (0xE8A447, 0x4FC3F7, 0xAED581, 0xF06292)
 _TR = {"Restaurant": "Restoran", "Cafe": "Kafe", "Fast food": "Hızlı yemek", "Bar": "Bar", "Pub": "Pub", "Pharmacy": "Eczane", "Hospital": "Hastane", "Clinic": "Klinik",
        "Doctors": "Doktor", "Dentist": "Diş hekimi", "Veterinary": "Veteriner", "Bank": "Banka", "Atm": "ATM", "Fuel": "Akaryakıt", "Taxi": "Taksi", "Bus station": "Otogar",
        "Ferry terminal": "İskele", "Place of worship": "İbadet yeri", "School": "Okul", "University": "Üniversite", "College": "Yüksekokul", "Kindergarten": "Anaokulu",
@@ -38,25 +37,7 @@ def day_now():
     return t.tm_hour * 3600 + t.tm_min * 60 + t.tm_sec, t.tm_wday
 
 
-def day_name(ts):
-    """The day of a time, for people."""
-    t, days = time.localtime(ts), round((time.mktime(time.localtime(ts)[:3] + (12, 0, 0, 0, 0, -1)) - time.mktime(time.localtime()[:3] + (12, 0, 0, 0, 0, -1))) / 86_400)
-    if days in (-1, 0, 1):
-        return (tr("Today", "Bugün"), tr("Tomorrow", "Yarın"), tr("Yesterday", "Dün"))[days]
-    return tr(("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")[t.tm_wday], ("Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz")[t.tm_wday]) + time.strftime(" %d.%m", t)
-
-
-def at_day(sec):
-    """A time counted from midnight of the day asked for, which may lie on the days next to it."""
-    return Times.clock(sec) + (tr(" the next day", " (ertesi gün)") if sec >= 86_400 else tr(" the day before", " (önceki gün)") if sec < 0 else "")
-
-
-def lasting(sec):
-    m = max(1, round(sec / 60))
-    return tr(f"{m} min", f"{m} dk") if m < 60 else tr(f"{m // 60} h {m % 60} min", f"{m // 60} sa {m % 60} dk")
-
-
-class CityPanel:
+class CityPanel(JourneyPages):
     """Pages for [panel]; [win] has the map view and the opened cities."""
 
     def __init__(self, win, panel):
@@ -64,7 +45,6 @@ class CityPanel:
         self.a = self.b = None  # the journey's ends: (lat, lon, name)
         self.picking = None  # "a" or "b": the next click on the map sets it
         self.when, self.at = "now", None  # or "leave", "arrive" with a time (seconds since the epoch)
-        self.net_for = None
         self.job = None  # the progress shown now: (city, bar, label)
 
     @property
@@ -487,315 +467,6 @@ class CityPanel:
                 p.add(*self._line_rows(lines, 400))
         town = x.cat == osm.SETTLEMENT
         bg(lambda: (s.stops_near(x.lat, x.lon, 700, 20), () if town else self.lines_near([s], x.lat, x.lon, 400)), done)
-
-    # ---------------------------------------------------------------- a journey
-    def network(self):
-        """The lines of all cities as one network; built once (off the main thread)."""
-        k = *self.stores, self.win.settings["dolmus"]
-        if self.net_for != k:
-            self.net, self.net_for = router.Network(self.stores, k[-1]), k
-        return self.net
-
-    def route(self, prefer=None):
-        p = self.p
-        p.head(tr("Journey", "Yolculuk"), tr("Fewest changes first, ending close to the destination", "En az aktarma, hedefe yakın bitiş"))
-        self.view.set_mark()
-
-        def end(which, name, color):
-            v = getattr(self, which)
-            pick = self.picking == which
-            b = button(icon="find-location-symbolic", tip=tr("Pick on the map", "Haritadan seç"), css=("suggested-action",) if pick else ("flat",),
-                       on_click=lambda: (setattr(self, "picking", None if pick else which), p.again()))
-            if self.win.places.data.all:
-                h = Gtk.Box(spacing=2)
-                h.append(self._mine(which))
-                h.append(b)
-                b = h
-            return row(tr("Click the map…", "Haritaya tıklayın…") if pick else v[2] if v else tr("Not set", "Seçilmedi"), name, dot(color, 13), b,
-                       (lambda: self.view.go(v[0], v[1], 16)) if v and not pick else None)
-
-        def swap():
-            self.a, self.b = self.b, self.a
-            p.pages[-1][1] = ()
-            p.again()
-        p.fill(end("a", tr("From", "Nereden"), GREEN), end("b", tr("To", "Nereye"), RED))
-        h = Gtk.Box(spacing=6, margin_top=4)
-        h.append(button(tr("Swap", "Yer değiştir"), swap, "object-flip-vertical-symbolic", css=("flat",)))
-        h.append(self._when_choice())
-        p.add(h, self._clock_row() if self.when != "now" else None)
-        dots = [Dot(q[0], q[1], c, 6, 0x101214) for q, c in ((self.a, GREEN), (self.b, RED)) if q]
-        self.view.overlay(dots=dots)
-        if not self.a or not self.b:
-            if not self.picking and (not self.a or not self.b):
-                p.add(note(tr("Pick both ends on the map (or press its button and search for it), or use “From here” and “To here” on a stop, a place or with a right-click.",
-                              "İki ucu haritadan seçin (ya da düğmesine basıp arayın) ya da bir durakta, bir yerde veya sağ tıklayarak “Buradan” ve “Buraya” deyin.")))
-            return
-        d = geo.dist(*self.a[:2], *self.b[:2])
-        if d < 250:
-            return p.add(note(tr(f"Both ends are only {geo.fmt(d)} apart: no line needed.", f"İki uç arası yalnızca {geo.fmt(d)}: hat gerekmez.")))
-        self.out = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        p.add(self.out)
-        self._search(prefer)
-
-    def _mine(self, which):
-        """My places, to begin or end a journey at."""
-        v, pop = Gtk.Box(orientation=Gtk.Orientation.VERTICAL), Gtk.Popover()
-        for q in self.win.places.data.all:
-            v.append(button(q["name"] or tr("Saved place", "Kayıtlı yer"), lambda q=q: (pop.popdown(), GLib.idle_add(lambda: self.set_end(which, q["lat"], q["lon"], q["name"]) and False)), css=("flat",)))
-        pop.set_child(Gtk.ScrolledWindow(child=v, propagate_natural_height=True, propagate_natural_width=True, max_content_height=320, hscrollbar_policy=Gtk.PolicyType.NEVER))
-        return Gtk.MenuButton(icon_name="starred-symbolic", popover=pop, css_classes=["flat"], tooltip_text=tr("From My places", "Yerlerimden seç"), valign=Gtk.Align.CENTER)
-
-    def _when_choice(self):
-        g = Adw.ToggleGroup(css_classes=["flat", "kinds"], hexpand=True, halign=Gtk.Align.END, valign=Gtk.Align.CENTER)
-        for k, t in (("now", tr("Now", "Şimdi")), ("leave", tr("Leave at", "Kalkış")), ("arrive", tr("Arrive by", "Varış"))):
-            g.add(Adw.Toggle(name=k, label=t))
-        g.set_active_name(self.when)
-
-        def changed(*_):
-            self.when = g.get_active_name()
-            if self.when != "now" and (not self.at or self.at < time.time()):
-                self.at = (int(time.time()) // 300 + (2 if self.when == "leave" else 12)) * 300  # a little, or an hour, from now
-            GLib.idle_add(lambda: self.p.again() and False)  # not while the button is still handling its click
-        g.connect("notify::active-name", changed)
-        return g
-
-    def _clock_row(self):
-        """The day and the time to leave or to be there."""
-        def moved(**kw):
-            t = time.localtime(self.at)
-            y, m, d = kw.get("date", t[:3])
-            self.at = time.mktime((y, m, d, kw.get("hour", t.tm_hour), kw.get("minute", t.tm_min), 0, 0, 0, -1))
-            day.set_label(day_name(self.at))
-            if self.timer:
-                GLib.source_remove(self.timer)
-            token = self.p.token
-
-            def search():
-                self.timer = 0
-                if token == self.p.token and getattr(self, "out", None):
-                    self._search()
-                return GLib.SOURCE_REMOVE
-            self.timer = GLib.timeout_add(450, search)
-
-        t = time.localtime(self.at)
-        cal = Gtk.Calendar(year=t.tm_year, month=t.tm_mon - 1, day=t.tm_mday)
-        pop = Gtk.Popover(child=cal)
-        day = Gtk.MenuButton(label=day_name(self.at), popover=pop, valign=Gtk.Align.CENTER)
-
-        def picked(*_):
-            moved(date=cal.get_date().get_ymd())
-            pop.popdown()
-        cal.connect("day-selected", picked)
-
-        def spin(value, top, step, name, tip):
-            b = Gtk.SpinButton.new_with_range(0, top, step)
-            b.set_wrap(True)
-            b.set_value(value)
-            b.set_width_chars(2)
-            b.set_max_width_chars(2)
-            b.set_valign(Gtk.Align.CENTER)
-            b.set_tooltip_text(tip)
-            b.connect("output", lambda b: (b.set_text(f"{b.get_value_as_int():02d}"), True)[1])
-            b.connect("value-changed", lambda b: moved(**{name: b.get_value_as_int()}))
-            return b
-        h = Gtk.Box(spacing=5, margin_top=6)
-        for w in (day, spin(t.tm_hour, 23, 1, "hour", tr("Hour", "Saat")), label(":"), spin(t.tm_min, 59, 5, "minute", tr("Minute", "Dakika"))):
-            h.append(w)
-        return h
-
-    timer = 0
-
-    def _search(self, prefer=None):
-        """Looks for journeys for the chosen time and lists them in [out]."""
-        p, out = self.p, self.out
-        prefer = prefer or next(iter(p.pages[-1][1]), None)
-        p._clear(out)
-        out.append(spinner(tr("Finding journeys…", "Yolculuklar aranıyor…")))
-        self.asked = ask = getattr(self, "asked", 0) + 1
-        t, a, b, clock, arrive = p.token, self.a, self.b, time.localtime(None if self.when == "now" else self.at), self.when == "arrive"
-
-        def done(r, err):
-            if t == p.token and ask == self.asked:
-                p._clear(out)
-                for o in r or ():
-                    o.when, o.day0 = self.when, time.mktime((*clock[:3], 0, 0, 0, 0, 0, -1))
-                self._options(out, r, err, prefer)
-        bg(lambda: router.options(self.network(), a[:2], b[:2], prefer, clock, arrive), done)
-
-    def _trip(self, o):
-        """When to leave and when one is there, or that nothing goes."""
-        if not o.plan:
-            return tr("Nothing goes at that time", "O saatte sefer yok") if o.when != "now" else tr("No more trips today or tomorrow", "Bugün ve yarın sefer kalmadı")
-        about = "" if o.sure else "~"
-        took = lasting((o.arrive // 60 - o.leave // 60) * 60)
-        if o.when == "arrive":
-            return tr(f"Leave {about}{at_day(o.leave)}, there {about}{at_day(o.arrive)} · {took}", f"Çıkış {about}{at_day(o.leave)}, varış {about}{at_day(o.arrive)} · {took}")
-        return f"{about}{at_day(o.leave)} → {about}{at_day(o.arrive)} · {took}"
-
-    @staticmethod
-    def _unsure(o):
-        """Which of its rides have no timetable."""
-        refs = " · ".join(dict.fromkeys(l.v.ref for l, _, _, _, sure in o.plan or () if not sure))
-        night = any(not sure and dep % 86_400 < 5.5 * 3600 for _, _, dep, _, sure in o.plan or ())
-        return (tr(f"Estimate: no timetable for {refs}", f"Tahmin: {refs} için tarife yok") + (tr("; it may not run at night", "; gece çalışmayabilir") if night else "")) if refs else ""
-
-    @staticmethod
-    def _late(o):
-        """For arriving: the time to leave is over."""
-        return o.when == "arrive" and o.plan and o.day0 + o.leave < time.time() - 60
-
-    def _options(self, out, opts, err, prefer):
-        p = self.p
-        add = lambda w: out.append(w)  # noqa: E731
-        if not opts:
-            return add(note(err or tr("No line connects these places.", "Bu iki yeri bağlayan hat yok.")))
-        if self.when == "leave" and self.at < time.time() - 120:
-            add(note(tr("This time is in the past.", "Bu saat geçmişte kaldı."), "warn"))
-        if not any(o.plan for o in opts):
-            add(note(tr("No trips around that time.", "O saatlerde sefer yok."), "warn"))
-        elif all(self._late(o) for o in opts if o.plan):
-            add(note(tr("It is too late to be there by then.", "O saatte orada olmak için geç kalındı."), "warn"))
-        if prefer and not any(o.matches(prefer) for o in opts):
-            add(note(tr(f"The saved lines ({prefer.replace('>', ' › ')}) don't connect these places any more. These are today's.",
-                          f"Kayıtlı hatlar ({prefer.replace('>', ' › ')}) artık bu iki yeri bağlamıyor. Bugünküler bunlar."), "warn"))
-        if opts[0].widened:
-            add(note(tr("No line stops within 500 m of both ends; these get as close as the lines go.", "İki uca 500 m mesafede hat yok; bunlar hatların gidebildiği en yakın yere gider.")))
-        now, _ = day_now()
-        timed = [o for o in opts if o.plan and not self._late(o)]
-        quick = min(timed, key=lambda o: (-o.leave if o.when == "arrive" else o.arrive, o.arrive - o.leave)) if len(timed) > 1 else None
-        for i, o in enumerate(opts):
-            v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
-            v.append(self._legs_line(o))
-            v.append(label(self._trip(o) + (tr(" · quickest", " · en hızlı") if o is quick else ""), "big" if o.plan else "warn", wrap=True))
-            nx = o.next_any(0)
-            times = tr("next ", "sonraki ") + " · ".join(f"{self._due(o, t, now)} ({l.v.ref})" for t, l in nx[:2]) if nx else ""
-            v.append(label(self._changes(o) + f" · {o.j.ride / 1000:.1f} km" + (f" · {times}" if times else ""), "sub", wrap=True))
-            v.append(label(tr(f"Board at {o.legs[0].board.name}", f"Biniş: {o.legs[0].board.name}") + " · " + self._walk(o.j.end, tr("to the end", "sonra varış")), "sub", wrap=True))
-            if u := self._unsure(o):
-                v.append(label(u, "sub", wrap=True))
-            b = Gtk.Button(child=v, css_classes=["card-row", "flat"], margin_top=6)
-            b.connect("clicked", lambda *_, o=o: p.show(self.legs, o))
-            add(b)
-        self._draw(opts[0], 0.75)
-        self._fit_ends()
-        p.refresh = p.again if self.when == "now" else None
-
-    @staticmethod
-    def _due(o, t, now):
-        """A departure: in how many minutes when leaving now, else the time."""
-        return Times.mins(t, now) if o.when == "now" and o.day0 + 86_400 > time.time() else at_day(t)
-
-    @staticmethod
-    def _walk(m, what):
-        return f"{geo.fmt(m)} {what}" + (tr(f" (~{max(1, round(m * 1.3 / 80))} min walk)", f" (~{max(1, round(m * 1.3 / 80))} dk yürüme)") if m > 150 else "")
-
-    @staticmethod
-    def _walk_to(name, m):
-        return f"{name}, {geo.fmt(m)}" + (tr(f" (~{max(1, round(m * 1.3 / 80))} min)", f" (~{max(1, round(m * 1.3 / 80))} dk)") if m > 150 else "")
-
-    @staticmethod
-    def _changes(o):
-        n = o.j.changes
-        return tr("Direct", "Aktarmasız") if not n else tr(f"{n} change{'s' if n > 1 else ''}", f"{n} aktarma")
-
-    @staticmethod
-    def _color(l, i):
-        return LEGS[i % len(LEGS)] if l.v.mode == Mode.BUS else l.v.color
-
-    def _legs_line(self, o):
-        h = Adw.WrapBox(child_spacing=5, line_spacing=4)
-        for i, l in enumerate(o.legs):
-            if i:
-                h.append(label("›"))
-            h.append(badge(l.v.ref, self._color(l, i)))
-            if o.alts[i]:
-                h.append(label("/" + "/".join(a.v.ref for a in o.alts[i][:3]) + ("…" if len(o.alts[i]) > 3 else ""), "sub"))
-        return h
-
-    def _draw(self, o, alpha=1.0):
-        lines = [Line(l.shape(), self._color(l, i), 5, alpha=alpha) for i, l in enumerate(o.legs)]
-        seq = [(self.a, (o.legs[0].board.lat, o.legs[0].board.lon)), ((o.legs[-1].alight.lat, o.legs[-1].alight.lon), self.b)]
-        seq += [((x.alight.lat, x.alight.lon), (y.board.lat, y.board.lon)) for x, y in zip(o.legs, o.legs[1:])]
-        for q, r in seq:
-            if geo.dist(q[0], q[1], r[0], r[1]) > 40:
-                lines.append(Line([[q[1], q[0], r[1], r[0]]], 0x9AA3AD, 3, casing=False, dashed=True))
-        dots = []
-        for i, l in enumerate(o.legs):
-            dots += [Dot(l.board.lat, l.board.lon, 0xFFFFFF, 4, self._color(l, i), l.board.name), Dot(l.alight.lat, l.alight.lon, 0xFFFFFF, 4, self._color(l, i), l.alight.name)]
-        dots += [Dot(self.a[0], self.a[1], GREEN, 6, 0x101214), Dot(self.b[0], self.b[1], RED, 6, 0x101214)]
-        self.view.overlay(lines, dots, fade=True)
-
-    def _fit_ends(self):
-        k = self.a, self.b
-        if getattr(self, "fitted", None) != k:
-            self.fitted = k
-            self.view.fit(geo.bbox((self.a, self.b)), 16)
-
-    def legs(self, o):
-        p = self.p
-        p.head(self._changes(o), f"{self.a[2]} → {self.b[2]}")
-        self._draw(o)
-        now, _ = day_now()
-        p.fill(label(self._trip(o), "big" if o.plan else "warn", wrap=True, margin_top=8))
-        if o.when != "now":
-            p.add(label((tr("To be there by ", "En geç varış: ") if o.when == "arrive" else tr("Leaving from ", "En erken çıkış: ")) + f"{day_name(self.at)} {time.strftime('%H:%M', time.localtime(self.at))}", "sub"))
-        if self._late(o):
-            p.add(note(tr("It is too late to be there by then.", "O saatte orada olmak için geç kalındı."), "warn"))
-        if u := self._unsure(o):
-            p.add(note(u + tr(". Waiting and riding times are typical ones for its kind.", ". Bekleme ve yol süreleri türüne göre ortalamadır.")))
-        walk = router.walk_time(o.j.start) + router.walk_time(o.j.end) + sum(g - 60 for g in o.gaps[:-1])
-        p.add(label(tr(f"About {lasting(walk)} of it on foot", f"Yaklaşık {lasting(walk)} kadarı yürüme"), "sub"))
-        p.add(note(tr("Walk to ", "Yürüyün: ") + self._walk_to(o.legs[0].board.name, o.j.start)))
-        for i, l in enumerate(o.legs):
-            if i:
-                q = o.legs[i - 1].alight
-                gap = geo.dist(q.lat, q.lon, l.board.lat, l.board.lon)
-                p.add(note(tr("Change at ", "Aktarma: ") + (l.board.name if gap < 40 else f"{q.name} → {l.board.name} ({geo.fmt(gap)})")))
-            nx = o.next_any(i)[:3]
-            dep = " · ".join(f"{self._due(o, t, now)} ({x.v.ref})" for t, x in nx) if nx else \
-                tr("leaves when full", "dolunca kalkar") if l.v.anywhere else tr("no timetable offline", "çevrimdışı saat yok") if not l.v.ntrips else tr("no more trips", "sefer kalmadı")
-            if o.plan:
-                x, _, out, arr, sure = o.plan[i]
-                k = "" if sure else "~"
-                dep += "\n" + tr(f"{x.v.ref}: {k}{at_day(out)}, there {k}{at_day(arr)} ({lasting(arr - out)})", f"{x.v.ref}: {k}{at_day(out)} kalkış, {k}{at_day(arr)} varış ({lasting(arr - out)})")
-            n = f"{l.meters / 1000:.1f} km" if l.v.anywhere else tr(f"{l.j - l.i} stops ({l.meters / 1000:.1f} km)", f"{l.j - l.i} durak ({l.meters / 1000:.1f} km)")
-            p.add(row("→ " + (l.v.head or l.v.name), tr(f"Board at {l.board.name} · {dep}\n{n} to {l.alight.name}",
-                                                       f"Biniş: {l.board.name} · {dep}\n{n}, iniş: {l.alight.name}"),
-                      badge(l.v.ref, self._color(l, i)), on_click=lambda l=l: p.show(self.line, l.store, l.v.id, l.board.id), sub_lines=5))
-            if o.alts[i]:
-                p.add(bar(label(tr("or", "ya da"), "sub"), *(self._chip(a.store, a.v, a.board.id) for a in o.alts[i][:12]), spacing=2))
-        p.add(note(tr(f"Get off at {o.legs[-1].alight.name}, ", f"{o.legs[-1].alight.name} durağında inin, ") + self._walk(o.j.end, tr("to the destination.", "sonra varış."))))
-        p.add(note(tr("Walking distances are straight lines; the way on foot is longer.", "Yürüme mesafeleri kuş uçuşudur; yürünecek yol daha uzundur.")))
-        p.add(button(tr("Save to My journeys", "Yolculuklarıma kaydet"), lambda: self._save(o), "starred-symbolic"))
-
-    def _save(self, o):
-        a, b = list(self.a), list(self.b)
-        e = Gtk.Entry(text=f"{a[2]} → {b[2]}", activates_default=True)
-        d = Adw.AlertDialog(heading=tr("Name of the journey", "Yolculuğun adı"), body=tr("For example “Home → Work”", "Örneğin “Ev → İş”"), extra_child=e)
-        d.add_response("no", tr("Cancel", "Vazgeç"))
-        d.add_response("yes", tr("Save", "Kaydet"))
-        d.set_response_appearance("yes", Adw.ResponseAppearance.SUGGESTED)
-        d.set_default_response("yes")
-
-        def answer(_, r):
-            if r == "yes":
-                f = {"name": e.get_text().strip() or f"{a[2]} → {b[2]}", "a": a, "b": b, "lines": o.key}
-                self.win.settings["favs"] = [f, *(x for x in self.win.settings["favs"] if (x["name"], x["lines"]) != (f["name"], f["lines"]))]
-                self.win.toast(tr("Saved", "Kaydedildi"))
-        d.connect("response", answer)
-        d.present(self.win)
-
-    def _unsave(self, f):
-        self.win.settings["favs"] = [x for x in self.win.settings["favs"] if x is not f]
-        self.p.again()
-
-    def open_fav(self, f):
-        try:
-            self.a, self.b = tuple(f["a"]), tuple(f["b"])
-            self.fitted = None
-            self.p.show(self.route, f["lines"])
-        except (KeyError, TypeError):
-            self._unsave(f)
 
     # ---------------------------------------------------------------- cities to download
     def city_list(self):
