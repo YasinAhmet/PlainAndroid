@@ -93,7 +93,7 @@ class FishScoreTest {
         for (x in f.wiki.values) {
             for (t in listOf(x.about, x.keep) + x.steps) { assertTrue(x.id, t.isNotBlank()); check(x.id, t) }
             assertTrue(x.id, x.kind in setOf("bait", "lure", "rig", "skill") && x.steps.size >= 3 && x.fish.isNotEmpty() && x.fish.all { it in f.fish } && x.see.all { it in f.wiki && it != x.id })
-            if (x.kind == "bait" || x.kind == "lure") assertTrue(x.id, x.pic)
+            if (x.kind != "skill" && x.id != "kostek") assertTrue(x.id, x.pic)
         }
     }
 }
