@@ -155,7 +155,14 @@ class FishPages(private val a: MainActivity) {
     private val day get() = Calendar.getInstance().let { it.get(Calendar.DAY_OF_MONTH) to it.get(Calendar.MONTH) + 1 }
 
     private fun closed(x: Fishing.Fish, lat: Double, lon: Double) = day.let { (d, m) -> Fishing.closedOn(Fishing.season(x, lat, lon), d, m) }
-    private fun good(x: Fishing.Fish) = Fishing.inMonths(x.best, day.second)
+    /** How likely it is now and here, 0 … 100 in steps of five; the depth counts if it is known. */
+    private fun chance(x: Fishing.Fish, around: List<String>, depth: Float = 0f): Int {
+        val (d, m) = day
+        return (Fishing.chance(x, d, m, around) * Fishing.depthFit(x, depth) / 5).let { Math.round(it) * 5 }
+    }
+    private fun percent(n: Int) = tr("$n%", "%$n")
+    /** The waters whose numbers count on a page: the tapped point's, or a listed water's own. */
+    private fun around(w: Fishing.Water, lat: Double, lon: Double) = if (w.lake) listOf(w.id) else (if (w.sea) listOf(w.id) else emptyList()) + f!!.around(lat, lon).filter { it != w.id && f!!.water(it)?.sea == true }
 
     private fun lead(s: String, color: Int) = a.text(s, 15f).apply { gravity = Gravity.CENTER; background = a.outlineOval(color) }
 
@@ -167,16 +174,29 @@ class FishPages(private val a: MainActivity) {
         val lat = if (s.lat.isNaN()) w.lat else s.lat; val lon = if (s.lon.isNaN()) w.lon else s.lon
         val kind = when (w.kind) { "sea" -> tr("Sea", "Deniz"); "lake" -> tr("Lake", "Göl"); else -> tr("Fishing spot", "Mera") }
         a.header(w.name, listOfNotNull(kind, if (s.depth > 0) tr("about ${DepthGrid.text(s.depth)} deep here", "burada yaklaşık ${DepthGrid.text(s.depth)} derin") else null,
-            if (w.lake && w.deep.isNotEmpty()) (if ('/' in w.deep) tr(w.deep.substringAfter('/'), w.deep.substringBefore('/')) else tr("depth: ${w.deep}", "derinlik: ${w.deep}")) else null).joinToString(" · "))
+            if (w.lake && w.deep.isNotEmpty()) (if ('/' in w.deep) tr(w.deep.substringAfter('/'), w.deep.substringBefore('/')) else tr("deepest ${w.deep}", "en derin ${w.deep}")) else null).joinToString(" · "))
         a.map.circle = null; a.map.lines = emptyList()
         a.map.dots = if (s.lat.isNaN()) emptyList() else listOf(MapView.Dot(Geo.mx(lon), Geo.my(lat), C.HIGHLIGHT, 4.5f, 0xFF000000.toInt()))
         val v = ArrayList<View>()
         if (!s.lat.isNaN() || w.spot) v.add(a.routeButtons(Pt(lat, lon, w.name)))
         if (w.about.isNotBlank()) v.add(a.note(w.about, C.TEXT))
-        // what can be caught now comes first
-        val l = w.fish.sortedBy { x -> if (closed(x, lat, lon)) 2 else if (good(x)) 0 else 1 }
-        if (l.isNotEmpty()) v.add(title(tr("Fish here · ${l.size}", "Buradaki balıklar · ${l.size}")))
-        for (x in l) v.add(row(x, lat, lon))
+        v.addAll(a.advicePages.of(w))
+        if (s.depth > 0 && w.lake && Style.lakes?.measured(lat, lon) != true) v.add(a.note(tr("The lake's depth is an estimate from its shape and its known greatest depth.", "Göl derinliği, gölün biçiminden ve bilinen en derin yerinden hesaplanan bir tahmindir.")))
+        // what is found now comes first
+        val near = around(w, lat, lon)
+        val l = w.fish.map { it to chance(it, near, s.depth) }.sortedByDescending { it.second }
+        val (shut, open) = l.partition { closed(it.first, lat, lon) }
+        if (l.isNotEmpty()) v.add(a.note(tr("The percentage is an estimate for today: how good it is compared with the fish's own best time" + (if (s.depth > 0) ", at this depth." else "."),
+            "Yüzde bugün için bir tahmindir: balığın kendi en iyi zamanına göre" + (if (s.depth > 0) " ve bu derinlikte" else "") + " ne kadar bulunduğunu gösterir.")))
+        fun group(name: String, g: List<Pair<Fishing.Fish, Int>>) {
+            if (g.isEmpty()) return
+            v.add(title("$name · ${g.size}"))
+            for ((x, n) in g) v.add(row(x, n, lat, lon, s.depth))
+        }
+        group(tr("Found now", "Şu an bulunur"), open.filter { it.second >= 45 })
+        group(tr("Few now", "Şu an az bulunur"), open.filter { it.second in 20..44 })
+        group(tr("Not the time or place", "Şu an zamanı ya da yeri değil"), open.filter { it.second < 20 })
+        group(tr("Closed season or forbidden", "Av yasağında"), shut)
         if (w.rules.isNotBlank()) { v.add(title(tr("Rules here", "Buradaki kurallar"))); v.add(a.note(w.rules)) }
         v.add(source())
         a.body(*v.toTypedArray())
@@ -184,12 +204,21 @@ class FishPages(private val a: MainActivity) {
 
     private fun title(s: String) = a.text(s, 14f, C.TEXT, bold = true).apply { setPadding(a.dp(6), a.dp(10), a.dp(6), a.dp(4)) }
 
-    private fun row(x: Fishing.Fish, lat: Double, lon: Double): View {
+    /** The percentage in its colour with the word for it below. */
+    private fun badge(big: String, small: String, color: Int) = LinearLayout(a).apply {
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; minimumWidth = a.dp(62)
+        addView(a.text(big, 15f, color, bold = true).apply { gravity = Gravity.CENTER })
+        addView(a.text(small, 11f, color).apply { gravity = Gravity.CENTER })
+    }
+
+    private fun row(x: Fishing.Fish, n: Int, lat: Double, lon: Double, depth: Float): View {
         val shut = closed(x, lat, lon)
-        val color = if (shut) C.RED else if (good(x)) 0xFF69F0AE.toInt() else C.LINE
-        val sub = listOf(if (shut) (if (x.closed == "X") tr("fishing for it is forbidden", "avlanması yasak") else tr("closed season now", "şu anda av yasağı")) else if (good(x)) tr("in season", "tam mevsimi") else tr("best: ", "en iyi: ") + Fishing.months(x.best),
-            if (x.size.isNotBlank()) tr("min. ${x.size}", "en az ${x.size}") else "").filter { it.isNotEmpty() }.joinToString(" · ")
-        return a.row(lead("🐟", color), x.name, sub, leadSize = a.dp(32)) { a.show(Screen.FishS(x.id, lat, lon)) }
+        val fit = Fishing.depthFit(x, depth)
+        val sub = listOf(if (shut && x.closed != "X") tr("closed: ", "yasak: ") + Fishing.dates(Fishing.season(x, lat, lon)) else if (shut) "" else if (fit < .6f) (if (depth < (x.deep.substringBefore('-').toFloatOrNull() ?: 0f)) tr("too shallow here", "burası sığ") else tr("too deep here", "burası derin")) + " (${x.deep.replace('-', '–')} m)"
+            else tr("best: ", "en iyi: ") + Fishing.months(x.best), if (x.size.isNotBlank()) tr("min. ${x.size}", "en az ${x.size}") else "").filter { it.isNotEmpty() }.joinToString(" · ")
+        val r = a.row(FishArt.Plate(a, x.id, true), x.name, sub) { a.show(Screen.FishS(x.id, lat, lon, depth)) } as LinearLayout
+        r.addView(if (shut) badge("⛔", tr("closed", "yasak"), C.RED) else badge(percent(n), Fishing.word(n), Fishing.color(n)), lpL(WRAP, WRAP).apply { leftMargin = a.dp(6) })
+        return r
     }
 
     fun fish(s: Screen.FishS) {
@@ -198,6 +227,21 @@ class FishPages(private val a: MainActivity) {
         val v = ArrayList<View>()
         val season = Fishing.season(x, s.lat, s.lon)
         val shut = closed(x, s.lat, s.lon)
+        val near = f!!.around(s.lat, s.lon)
+        val n = chance(x, near, s.depth)
+        val look = FishArt.look(a, x.id)
+        v.add(FishArt.Plate(a, x.id, false, look?.marks ?: emptyList()))
+        if (look != null) {
+            v.add(a.note(look.marks.withIndex().joinToString("\n") { (i, m) -> "${i + 1}  ${m.text}" }, C.TEXT))
+            v.add(a.note(look.note))
+        }
+        v.add(LinearLayout(a).apply {
+            gravity = Gravity.CENTER_VERTICAL; setPadding(a.dp(6), a.dp(6), a.dp(6), a.dp(2))
+            addView(a.text(tr("Found through the year", "Yıl içinde bulunma durumu"), 14f, C.TEXT, bold = true), lpL(0, WRAP, 1f))
+            addView(if (shut) badge("⛔", tr("closed", "yasak"), C.RED) else badge(percent(n), Fishing.word(n) + tr(" now", ""), Fishing.color(n)))
+        })
+        v.add(FishArt.Months(a, IntArray(12) { Fishing.chance(x, 15, it + 1, near) }, BooleanArray(12) { Fishing.closedOn(season, 15, it + 1) }, day.second))
+        if (!shut && Fishing.depthFit(x, s.depth) < .6f) v.add(a.note(tr("The month is counted together with the depth you tapped (${DepthGrid.text(s.depth)}), which does not suit it.", "Yüzdede dokunduğunuz yerin derinliği de (${DepthGrid.text(s.depth)}) hesaba katıldı; bu balık için uygun değil.")))
         fun info(k: String, value: String, color: Int = C.TEXT) {
             if (value.isBlank()) return
             v.add(LinearLayout(a).apply {
@@ -212,7 +256,8 @@ class FishPages(private val a: MainActivity) {
         }
         info(tr("Smallest size allowed", "En küçük boy"), x.size)
         info(tr("Daily limit", "Günlük sınır"), x.most)
-        info(tr("Best months", "En iyi aylar"), Fishing.months(x.best) + if (good(x) && !shut) tr(" · now", " · şimdi") else "", if (good(x) && !shut) 0xFF69F0AE.toInt() else C.TEXT)
+        if (look != null) info(tr("Usual length", "Olağan boyu"), tr("${look.usual} cm, at most about ${look.most} cm", "${look.usual} cm, en çok yaklaşık ${look.most} cm"))
+        info(tr("Best months", "En iyi aylar"), Fishing.months(x.best))
         info(tr("Depth it is found at", "Bulunduğu derinlik"), x.deep.replace('-', '–') + " m")
         info(tr("Gear", "Ekipman"), x.gear)
         info(tr("Bait", "Yem"), x.bait)
@@ -227,7 +272,7 @@ class FishPages(private val a: MainActivity) {
     }
 
     private fun waterRow(w: Fishing.Water, lat: Double, lon: Double) = a.row(lead(glyph(w), 0xFF2F9DB0.toInt()), w.name,
-        (if (w.sea) "" else Fmt.dist(Geo.dist(lat, lon, w.lat, w.lon)) + " · ") + w.fish.take(4).joinToString(", ") { it.name } + if (w.fish.size > 4) "…" else "", leadSize = a.dp(32)) {
+        (if (w.sea) "" else Fmt.dist(Geo.dist(lat, lon, w.lat, w.lon)) + " · ") + w.fish.filter { !closed(it, w.lat, w.lon) }.sortedByDescending { chance(it, around(w, w.lat, w.lon)) }.take(4).joinToString(", ") { it.name } + if (w.fish.size > 4) "…" else "", leadSize = a.dp(32)) {
         if (!w.sea && a.goTo(w.lat, w.lon, if (w.lake) 12.0 else 13.5)) a.show(Screen.WaterS(w.id)) else a.show(Screen.WaterS(w.id))
     }
 
@@ -239,6 +284,7 @@ class FishPages(private val a: MainActivity) {
         val (lat, lon) = a.here()
         val v = ArrayList<View>()
         val near = g.near(lat, lon)
+        v.add(a.advicePages.link())
         v.add(title(tr("Seas", "Denizler"))); for (w in g.waters.filter { it.sea }) v.add(waterRow(w, lat, lon))
         v.add(title(tr("Spots, nearest first", "Meralar, en yakından"))); for (w in near.filter { it.spot }) v.add(waterRow(w, lat, lon))
         v.add(title(tr("Lakes, nearest first", "Göller, en yakından"))); for (w in near.filter { it.lake }) v.add(waterRow(w, lat, lon))
@@ -248,7 +294,7 @@ class FishPages(private val a: MainActivity) {
 
     private fun source() = a.note(tr(
         "Sizes, limits and closed seasons: amateur fishing communiqué 6/2 (no. 2024/21, Official Gazette of 11 August 2024). Rules change: check the current communiqué before you fish. " +
-            "Which fish live where, months, gear and lake depths are general knowledge, not a survey. Sea depth: EMODnet Bathymetry, not for navigation.",
+            "Which fish live where, months, percentages and gear are general knowledge, not a survey. Lake depths are estimates; sea depth: EMODnet Bathymetry. Not for navigation. The fish are drawings: don't rely on them alone to tell venomous or protected species.",
         "Boy, adet ve yasak dönemler: 6/2 numaralı Amatör Amaçlı Su Ürünleri Avcılığı Tebliği (2024/21, Resmî Gazete 11.08.2024). Kurallar değişir; ava çıkmadan güncel tebliğe bakın. " +
-            "Hangi balığın nerede olduğu, aylar, ekipman ve göl derinlikleri genel bilgidir, ölçüm değildir. Deniz derinliği: EMODnet Bathymetry; seyir için kullanılmaz."))
+            "Hangi balığın nerede olduğu, aylar, yüzdeler ve ekipman genel bilgidir, ölçüm değildir. Göl derinlikleri tahmindir; deniz derinliği: EMODnet Bathymetry. Seyir için kullanılmaz. Balık görselleri çizimdir: zehirli ya da korunan türleri ayırırken yalnızca onlara güvenmeyin."))
 }

@@ -13,6 +13,12 @@ class Fishing(json: String) {
         val closed: String,
         /** Best months, "9-12" or "10-4". */
         val best: String, val deep: String, val bait: String, val gear: String, val how: String,
+        /** How good each month is, "0" (hardly found) … "9" (its best time), and where that differs: a sea's or lake's id. */
+        val months: String, val monthsAt: Map<String, String>,
+        /** Lives near the bottom; the others swim above any depth. */
+        val bottom: Boolean,
+        /** When it feeds: 'd'awn and dusk, 'n'ight, 'g' daytime, 'a'ny time; and '~' if it likes a moving sea, '-' a calm one. */
+        val time: Char, val waves: Char,
     )
 
     class Water(
@@ -46,7 +52,9 @@ class Fishing(json: String) {
         val f = o.getJSONObject("fish")
         for (k in f.keys()) f.getJSONObject(k).let {
             m[k] = Fish(k, name(it), it.getString("la"), it.getBoolean("sea"), it.getString("size"), it.getString("most"), it.getString("closed"),
-                it.getString("best"), it.getString("deep"), two(it.getJSONArray("bait")), two(it.getJSONArray("gear")), two(it.getJSONArray("how")))
+                it.getString("best"), it.getString("deep"), two(it.getJSONArray("bait")), two(it.getJSONArray("gear")), two(it.getJSONArray("how")),
+                it.getString("months"), it.getJSONObject("months_at").let { a -> a.keys().asSequence().associateWith { n -> a.getString(n) } }, it.getBoolean("bottom"),
+                it.getString("when")[0], it.getString("when").getOrElse(1) { ' ' })
         }
         fish = m
         val w = o.getJSONArray("waters")
@@ -67,6 +75,10 @@ class Fishing(json: String) {
 
     /** The smallest sea region around a point that is known to be sea. */
     fun seaAt(lat: Double, lon: Double) = waters.filter { it.sea && it.holds(lat, lon) }.minByOrNull { it.area }
+
+    /** The ids of the waters around a point: the lake, or the seas from the smallest. */
+    fun around(lat: Double, lon: Double): List<String> =
+        lakeAt(lat, lon)?.let { listOf(it.id) } ?: waters.filter { it.sea && it.holds(lat, lon) }.sortedBy { it.area }.map { it.id }
 
     fun near(lat: Double, lon: Double) = waters.filter { !it.sea }.sortedBy { Geo.dist(lat, lon, it.lat, it.lon) }
 
@@ -90,6 +102,27 @@ class Fishing(json: String) {
             if (p.size != 2) return false
             return if (p[0] <= p[1]) month in p[0]..p[1] else month >= p[0] || month <= p[1]
         }
+
+        /** How likely the fish is to be found on a day, 0 … 100 of its own best time, in the first of these waters with numbers of its own. */
+        fun chance(f: Fish, day: Int, month: Int, around: List<String>): Int {
+            val m = around.firstNotNullOfOrNull { f.monthsAt[it] } ?: f.months
+            // the numbers are for the middle of each month
+            val x = month - 1 + (day - 15.5) / 30.5 + 12
+            val i = kotlin.math.floor(x).toInt(); val t = x - i
+            val v = (m[i % 12] - '0') * (1 - t) + (m[(i + 1) % 12] - '0') * t
+            return (v * 100 / 9).toInt().coerceIn(0, 100)
+        }
+
+        /** 1 where the water is as deep as the fish likes it, towards 0 where it is much too shallow or (near the bottom) too deep. */
+        fun depthFit(f: Fish, depth: Float): Float {
+            val (lo, hi) = f.deep.split('-').mapNotNull { it.toFloatOrNull() }.takeIf { it.size == 2 } ?: return 1f
+            return if (depth <= 0f) 1f else if (depth < lo) maxOf(.15f, depth / lo) else if (f.bottom && depth > hi) (hi / depth).let { it * it } else 1f
+        }
+
+        /** Green, yellow, orange, grey. */
+        fun color(chance: Int) = when { chance >= 70 -> 0xFF69F0AE.toInt(); chance >= 45 -> 0xFFDCE775.toInt(); chance >= 20 -> 0xFFFFB74D.toInt(); else -> 0xFF78828A.toInt() }
+
+        fun word(chance: Int) = when { chance >= 70 -> tr("very good", "çok iyi"); chance >= 45 -> tr("good", "iyi"); chance >= 20 -> tr("poor", "zayıf"); else -> tr("hardly any", "yok gibi") }
 
         /** The closed season's dates at a place: the carp family's differ by province (table 6 of the communiqué). */
         fun season(f: Fish, lat: Double, lon: Double): String =

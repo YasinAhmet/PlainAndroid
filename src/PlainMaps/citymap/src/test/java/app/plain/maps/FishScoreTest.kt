@@ -1,0 +1,64 @@
+package app.plain.maps
+
+import org.junit.Assert.*
+import org.junit.Test
+import java.io.File
+
+/** How good the fishing is by month and depth, the lakes' depths, and the fish's pictures. */
+class FishScoreTest {
+    private val shared = generateSequence(File("").absoluteFile) { it.parentFile }.map { File(it, "shared/maps") }.first { File(it, "fishing.json").exists() }
+    private val f = Fishing(File(shared, "fishing.json").readText())
+    private fun c(id: String, day: Int, month: Int, vararg at: String) = Fishing.chance(f.fish.getValue(id), day, month, at.toList())
+
+    @Test fun months() {
+        for (x in f.fish.values) {
+            assertTrue(x.id, x.months.length == 12 && x.monthsAt.values.all { it.length == 12 })
+            assertTrue(x.id, x.monthsAt.keys.all { f.water(it) != null })
+            // the best months in words and the numbers must tell the same story
+            if (x.best.isNotEmpty() && x.best != "1-12") {
+                val (a, b) = (1..12).partition { Fishing.inMonths(x.best, it) }
+                assertTrue("${x.id} ${x.best} ${x.months}", a.map { x.months[it - 1] - '0' }.average() > b.map { x.months[it - 1] - '0' }.average() + 1)
+            }
+        }
+        assertTrue(c("lufer", 15, 11) >= 95); assertTrue(c("lufer", 15, 3) < 30)
+        assertTrue(c("hamsi", 1, 1, "karadeniz") > 90); assertTrue(c("hamsi", 1, 7, "karadeniz") < 30)
+        assertTrue(c("palamut", 15, 12, "ege") > c("palamut", 15, 12, "marmara")) // it has moved south by then
+        // from day to day without a jump, over the new year too
+        for (x in f.fish.values) for (m in 1..12) assertTrue(x.id, kotlin.math.abs(Fishing.chance(x, 30, m, emptyList()) - Fishing.chance(x, 1, m % 12 + 1, emptyList())) <= 10)
+    }
+
+    @Test fun depths() {
+        val lufer = f.fish.getValue("lufer"); val karagoz = f.fish.getValue("karagoz"); val hake = f.fish.getValue("bakalyaro")
+        assertEquals(1f, Fishing.depthFit(lufer, 900f), 0f)     // swims above any depth
+        assertTrue(Fishing.depthFit(karagoz, 900f) < .05f)      // lives on the rocks near the shore
+        assertEquals(1f, Fishing.depthFit(karagoz, 12f), 0f); assertEquals(1f, Fishing.depthFit(karagoz, 0f), 0f)
+        assertTrue(Fishing.depthFit(hake, 10f) < .5f)
+        assertEquals(listOf("izmit", "marmara"), f.around(40.73, 29.6)); assertEquals(listOf("sapanca"), f.around(40.7172, 30.242))
+    }
+
+    @Test fun lakes() {
+        val g = LakeGrid(File(shared, "lakes.bin").inputStream())
+        for (w in f.waters) if (w.lake && w.id != "marmarag") assertTrue(w.id, g.at(w.lat, w.lon) > 0f)
+        val s = f.water("sapanca")!!
+        println("Sapanca ${g.at(s.lat, s.lon)}, Van ${g.at(38.6, 42.9)}, Tuz ${g.at(38.75, 33.35)}")
+        assertTrue(g.at(s.lat, s.lon) in 25f..56f)
+        assertTrue(g.at(38.6, 42.9) in 250f..460f)               // Van
+        assertTrue(g.at(38.75, 33.35) < 2f)                      // Tuz
+        assertEquals(0f, g.at(40.6, 30.24), 0f); assertEquals(0f, g.at(41.0, 29.0), 0f)
+        assertTrue(g.measured(36.5546, 32.1696) && !g.measured(s.lat, s.lon))
+        val o = f.water("omerli")!!                              // deepest at the dam, shallow at the far ends
+        assertTrue(g.at(41.0597, 29.3600) > g.at(o.lat, o.lon) * .5f)
+    }
+
+    @Test fun pictures() {
+        val l = FishArt.parse(File(shared, "fish/looks.json").readText())
+        assertEquals(f.fish.keys, l.keys)
+        for ((id, x) in l) {
+            assertTrue(id, File(shared, "fish/$id.webp").length() > 3000)
+            assertTrue(id, x.marks.size == 3 && x.marks.all { it.x in 0f..1f && it.y in 0f..1f && it.text.isNotBlank() } && x.note.isNotBlank() && x.most.toInt() > 5)
+            // the numbers stand along the edges without covering each other
+            val p = FishArt.numbers(x.marks, 330f, 154f, 22f)
+            for (a in 0..2) { assertTrue(id, p[a].first in 11f..319f); for (b in 0 until a) assertTrue("$id $a $b", p[a].second != p[b].second || kotlin.math.abs(p[a].first - p[b].first) >= 21.9f) }
+        }
+    }
+}

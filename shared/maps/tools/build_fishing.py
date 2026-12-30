@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Writes shared/maps/fishing.json: which fish live where, how to catch them and what the rules say (both map apps read it).
 
-  build_fishing.py LAKES.json…     Overpass answers ("out body geom") holding the lakes' outlines, © OpenStreetMap contributors
+  build_fishing.py [LAKES.json…]   Overpass answers ("out body geom") holding the lakes' outlines, © OpenStreetMap contributors;
+                                   without them the outlines already in fishing.json stay
 
 What is caught where, the gear and the lakes' depths are general knowledge, not measurements. Sizes, limits and closed seasons are
 from the amateur fishing communiqué 6/2 (no 2024/21, Resmî Gazete 11.08.2024/32629), tables 5, 6 and 7."""
@@ -75,6 +76,79 @@ gumus|Gümüş balığı|Sand smelt|Atherina boyeri|f||5 kg|cyp|1-12|0-10
 incikefali|İnci kefali|Pearl mullet|Alburnus tarichi|f|18 cm|5 kg|15.5-15.8|9-4|0-25
 yilan|Yılan balığı|European eel|Anguilla anguilla|f|||X||0-10
 """
+
+# how well it bites in each month, January … December, 0 (hardly found) … 9 (its best time); then other seas or lakes where that differs
+# General knowledge about migration, spawning and water temperature: an estimate, not a count. Fixed waters by id, see WATER.
+ACTIVE = """
+lufer|432223467999|karadeniz:211123578985|bogaz:321223468998|izmit:432223467898|ege:765422234579|canakkale:654322345789
+palamut|421101259985|karadeniz:210001389962|bogaz:310001259984|ege:753211124789|canakkale:532111237898
+istavrit|776667788998|karadeniz:544567789987|bogaz:776667788999
+levrek|887765445799|karadeniz:566766567887
+cipura|654455667998
+karagoz|766765556788
+sargoz|887765444689
+mercan|433567888764|akdeniz:554678888775|antalyak:554678888775
+mirmir|322358999742|akdeniz:433468998864|antalyak:433468998864
+melanur|322457888875
+barbunya|433688778864
+tekir|433678778864
+mezgit|999863223689|karadeniz:899864334689
+bakalyaro|888765556788
+kefal|322467778875
+zargana|332234579998|karadeniz:211234589975
+sardalya|321235899964|marmara:211234799963
+hamsi|985322223479|marmara:875433333457|bogaz:985322222368
+kolyoz|211235799863
+uskumru|577763222456
+kalkan|378863334443
+dil|224776667775
+pisi|887643344789
+kirlangic|434677777765
+iskorpit|556777777766
+lipsoz|334677788765
+eskina|211357888742
+minekop|211367898742
+izmarit|778765667777
+kupes|433567887765
+sinarit|322468877975
+akya|211357888863
+sarikuyruk|322456788875
+lambuka|100012358983
+yaziliorkinos|322345788873
+lagos|322467788875|akdeniz:433567888876|antalyak:433567888876
+orfoz|211356778764
+iskarmoz|322346788875|akdeniz:433456788876|antalyak:433456788876
+kalamar|875432223589
+supya|688985322345
+ahtapot|787654444568
+sariagiz|211468877642
+trakonya|111357788642
+balon|556677888876
+aslan|667777888877
+sazan|112478777632|ataturk:223588777643|seyhan:223588777643|karacaoren1:223588777643
+havuz|112478888532
+turna|335777556886
+sudak|332357778885
+tlevrek|333467778764
+yayin|011247999731
+kadife|001368998521
+kizilkanat|112478887531
+tkefal|222577777642
+siraz|112467777532
+biyikli|112467877632
+gokkusagi|788887545788
+alabalik|236898666642
+gumus|666677777666
+incikefali|775543235897
+yilan|111357888752
+"""
+# fish that stay near the bottom: where it is much deeper than they live, they are not there. The others swim above any depth
+# when it feeds: d = dawn and dusk, n = night, g = daytime, a = any time; then ~ if it likes a moving sea, - if a calm one
+WHEN = """lufer:d palamut:d istavrit:a levrek:d~ cipura:d karagoz:a~ sargoz:d~ mercan:g mirmir:n~ melanur:n- barbunya:g tekir:d mezgit:g bakalyaro:n
+kefal:g- zargana:g- sardalya:n- hamsi:a- kolyoz:d uskumru:d kalkan:g dil:n pisi:d kirlangic:g iskorpit:n lipsoz:n eskina:n minekop:n~ izmarit:g kupes:a
+sinarit:d akya:d sarikuyruk:d lambuka:g yaziliorkinos:d lagos:d orfoz:d iskarmoz:d kalamar:n- supya:n- ahtapot:d- sariagiz:n~ trakonya:g balon:g aslan:n
+sazan:d havuz:g turna:g sudak:d tlevrek:g yayin:n kadife:d kizilkanat:g tkefal:g siraz:g biyikli:d gokkusagi:d alabalik:d gumus:g incikefali:g yilan:n"""
+PELAGIC = "lufer palamut istavrit zargana sardalya hamsi kolyoz uskumru akya sarikuyruk lambuka yaziliorkinos iskarmoz kalamar gumus incikefali"
 
 # id | bait TR | bait EN | gear TR | gear EN | how TR | how EN
 HOW = """
@@ -197,46 +271,46 @@ m_manavgat|spot|Manavgat ağzı – Side|Manavgat mouth – Side|36.74,31.49||le
 m_alanya|spot|Alanya|Alanya|36.53,31.98||mercan lagos lambuka yaziliorkinos kupes sarikuyruk|Kale burnu ve açıkta lambuka.|The castle point; mahi-mahi offshore.||
 m_finike|spot|Finike – Kaş|Finike – Kaş|36.2,29.9||lagos sinarit sarikuyruk mercan lambuka orfoz|Derin, taşlık ve berrak.|Deep, rocky, clear.|Kaş–Kekova özel koruma bölgesinde ayrı kurallar vardır.|The Kaş–Kekova protected area has its own rules.
 sapanca|lake|Sapanca Gölü|Lake Sapanca|=Sapanca Gölü|~55 m|turna yayin sazan tlevrek kizilkanat kadife tkefal gumus havuz|Kuzey ve batıdaki sazlıklar turna ve sazan, derin orta kesim yayın verir.|Pike and carp along the northern and western reeds, catfish in the deep middle.|İSU su alma yapılarının 300 m çevresi kapalıdır; akaryakıtlı motor yasak.|Closed within 300 m of the water intakes; no fuel engines.
-iznik|lake|İznik Gölü|Lake İznik|=İznik Gölü|~65 m|gumus sazan yayin tkefal kizilkanat havuz|Türkiye'nin 5. büyük doğal gölü; gümüş balığı boldur.|The country's fifth-largest natural lake; full of sand smelt.||
+iznik|lake|İznik Gölü|Lake İznik|=İznik Gölü|~80 m|gumus sazan yayin tkefal kizilkanat havuz|Türkiye'nin 5. büyük doğal gölü; gümüş balığı boldur.|The country's fifth-largest natural lake; full of sand smelt.||
 uluabat|lake|Uluabat Gölü|Lake Uluabat|=Uluabat Gölü|~3 m|turna sazan yayin kizilkanat havuz kadife|Çok sığ ve bulanık; ilkbaharda su yükselince sazlıklar.|Very shallow and murky; the reeds when the water rises in spring.|Ramsar alanı: kuş üreme bölgelerine girmeyin.|Ramsar site: stay out of the bird breeding areas.
 manyas|lake|Manyas (Kuş) Gölü|Lake Manyas (Kuş)|=Manyas Kuşgölü|~4 m|sazan turna yayin havuz kizilkanat|Sığ, besince zengin.|Shallow and rich.|Kuş Cenneti millî parkında avlanılmaz.|No fishing in the Kuşcenneti national park.
 bcekmece|lake|Büyükçekmece Gölü|Lake Büyükçekmece|=Büyükçekmece Gölü|~8 m|sazan turna sudak kizilkanat havuz kefal|Bentle denizden ayrılmış sığ göl.|Shallow lake cut off from the sea by a dam.|{DAM_TR}|{DAM_EN}
 kcekmece|lake|Küçükçekmece Gölü|Lake Küçükçekmece|=Küçükçekmece Gölü|~20 m|kefal levrek sazan havuz gumus|Denize açılan acı sulu lagün; dere ağızlarında kefal.|A brackish lagoon open to the sea; mullet at the inflows.|Kirlilik yüksek: tutulan balığı yemeyin.|Heavily polluted: don't eat the fish.
-terkos|lake|Terkos (Durusu) Gölü|Lake Terkos (Durusu)|=Durugöl|~10 m|turna sazan sudak tlevrek kizilkanat yayin kadife|Sazlıklarla çevrili, İstanbul'un en iyi turna sularından.|Ringed by reeds, one of Istanbul's best pike waters.|{DAM_TR}|{DAM_EN}
-omerli|lake|Ömerli Barajı|Ömerli Reservoir|=Ömerli Baraj Gölü|~60 m|sazan turna sudak havuz tkefal yayin|Girintili kıyılar; ilkbahar ve sonbahar.|Many inlets; spring and autumn.|{DAM_TR}|{DAM_EN}
-darlik|lake|Darlık Barajı|Darlık Reservoir|=Darlık Baraj Gölü|~70 m|sazan havuz tkefal turna|Orman içinde, dik kıyılı.|In the forest, with steep banks.|{DAM_TR}|{DAM_EN}
-alibey|lake|Alibeyköy Barajı|Alibeyköy Reservoir|=Alibey Baraj Gölü|~25 m|sazan havuz turna kizilkanat|Şehre en yakın baraj gölü.|The reservoir closest to the city.|{DAM_TR}|{DAM_EN}
+terkos|lake|Terkos (Durusu) Gölü|Lake Terkos (Durusu)|=Durugöl|~11 m|turna sazan sudak tlevrek kizilkanat yayin kadife|Sazlıklarla çevrili, İstanbul'un en iyi turna sularından.|Ringed by reeds, one of Istanbul's best pike waters.|{DAM_TR}|{DAM_EN}
+omerli|lake|Ömerli Barajı|Ömerli Reservoir|=Ömerli Baraj Gölü|~45 m|sazan turna sudak havuz tkefal yayin|Girintili kıyılar; ilkbahar ve sonbahar.|Many inlets; spring and autumn.|{DAM_TR}|{DAM_EN}
+darlik|lake|Darlık Barajı|Darlık Reservoir|=Darlık Baraj Gölü|~50 m|sazan havuz tkefal turna|Orman içinde, dik kıyılı.|In the forest, with steep banks.|{DAM_TR}|{DAM_EN}
+alibey|lake|Alibeyköy Barajı|Alibeyköy Reservoir|=Alibey Baraj Gölü|~22 m|sazan havuz turna kizilkanat|Şehre en yakın baraj gölü.|The reservoir closest to the city.|{DAM_TR}|{DAM_EN}
 sazlidere|lake|Sazlıdere Barajı|Sazlıdere Reservoir|=Sazlıdere Baraj Gölü|~20 m|sazan sudak havuz turna|Uzun ve dar; kuzey kolları daha sığ.|Long and narrow; the northern arms are shallower.|{DAM_TR}|{DAM_EN}
-elmali|lake|Elmalı Barajı|Elmalı Reservoir|=Elmalı-2 Baraj Gölü|~30 m|sazan havuz kizilkanat|Küçük, orman kıyılı.|Small, with wooded banks.|{DAM_TR}|{DAM_EN}
-yuvacik|lake|Yuvacık Barajı|Yuvacık Reservoir|=Yuvacık Baraj Gölü|~100 m|alabalik tkefal sazan|Kirazdere vadisinde, soğuk ve derin.|Cold and deep, in the Kirazdere valley.|{DAM_TR} Baraja akan derelerin bir kısmı tamamen kapalıdır.|{DAM_EN} Some of the streams feeding it are fully closed.
+elmali|lake|Elmalı Barajı|Elmalı Reservoir|=Elmalı-2 Baraj Gölü|~28 m|sazan havuz kizilkanat|Küçük, orman kıyılı.|Small, with wooded banks.|{DAM_TR}|{DAM_EN}
+yuvacik|lake|Yuvacık Barajı|Yuvacık Reservoir|=Yuvacık Baraj Gölü|~90 m|alabalik tkefal sazan|Kirazdere vadisinde, soğuk ve derin.|Cold and deep, in the Kirazdere valley.|{DAM_TR} Baraja akan derelerin bir kısmı tamamen kapalıdır.|{DAM_EN} Some of the streams feeding it are fully closed.
 poyrazlar|lake|Poyrazlar Gölü|Lake Poyrazlar|=Poyrazlar Gölü|~8 m|sazan turna kizilkanat kadife|Tabiat parkı içinde küçük göl.|Small lake in a nature park.||
 taskisigi|lake|Taşkısığı Gölü|Lake Taşkısığı|=Taşkısığı Gölü|~5 m|sazan turna kizilkanat havuz|Sazlıklı, sığ.|Reedy and shallow.||
 abant|lake|Abant Gölü|Lake Abant|=Abant Gölü|~18 m|alabalik|Yalnız burada yaşayan Abant alabalığıyla bilinir.|Known for the Abant trout, found only here.|Tabiat parkıdır; avlanma izne ve özel kurallara bağlıdır.|A nature park; fishing needs a permit and has its own rules.
 mogan|lake|Mogan Gölü|Lake Mogan|=Mogan Gölü|~4 m|sazan turna kadife havuz gumus|Gölbaşı'nda sığ, sazlıklı göl.|Shallow reedy lake at Gölbaşı.|Kuş koruma alanlarına girmeyin.|Stay out of the bird protection areas.
 eymir|lake|Eymir Gölü|Lake Eymir|=Eymir Gölü@39.8|~6 m|sazan turna kadife havuz gumus|ODTÜ arazisinde; giriş kurallıdır.|On METU land; entry has rules.|Avlanma ODTÜ'nün iznine bağlıdır.|Fishing depends on METU's permission.
-kurtbogazi|lake|Kurtboğazı Barajı|Kurtboğazı Reservoir|=Kurtboğazı Baraj Gölü|~50 m|sazan tkefal turna havuz|Kızılcahamam yolu üzerinde.|On the Kızılcahamam road.|{DAM_TR}|{DAM_EN}
+kurtbogazi|lake|Kurtboğazı Barajı|Kurtboğazı Reservoir|=Kurtboğazı Baraj Gölü|~42 m|sazan tkefal turna havuz|Kızılcahamam yolu üzerinde.|On the Kızılcahamam road.|{DAM_TR}|{DAM_EN}
 camlidere|lake|Çamlıdere Barajı|Çamlıdere Reservoir|=Çamlıdere Baraj Gölü|~100 m|sazan alabalik tkefal gokkusagi|Ankara'nın en büyük içme suyu barajı; derin ve soğuk.|Ankara's largest drinking-water reservoir; deep and cold.|{DAM_TR}|{DAM_EN}
 asartepe|lake|Asartepe Barajı|Asartepe Reservoir|=Asartepe Baraj Gölü|~30 m|sazan havuz tkefal|Ayaş'ta sulama barajı.|Irrigation reservoir at Ayaş.||
-sariyar|lake|Sarıyar Barajı|Sarıyar Reservoir|=Sarıyar Baraj Gölü|~90 m|sazan yayin sudak turna tkefal biyikli havuz|Sakarya üzerinde; iri yayın ve sazanıyla bilinir.|On the Sakarya; known for big catfish and carp.||
-gokcekaya|lake|Gökçekaya Barajı|Gökçekaya Reservoir|=Gökçekaya Baraj Gölü|~115 m|sazan yayin gokkusagi tkefal biyikli|Kanyon içinde, kıyıları dik.|In a canyon with steep banks.||
+sariyar|lake|Sarıyar Barajı|Sarıyar Reservoir|=Sarıyar Baraj Gölü|~80 m|sazan yayin sudak turna tkefal biyikli havuz|Sakarya üzerinde; iri yayın ve sazanıyla bilinir.|On the Sakarya; known for big catfish and carp.||
+gokcekaya|lake|Gökçekaya Barajı|Gökçekaya Reservoir|=Gökçekaya Baraj Gölü|~110 m|sazan yayin gokkusagi tkefal biyikli|Kanyon içinde, kıyıları dik.|In a canyon with steep banks.||
 hirfanli|lake|Hirfanlı Barajı|Hirfanlı Reservoir|=Hirfanlı Barajı|~60 m|sudak sazan yayin havuz gumus tkefal|Kızılırmak üzerinde geniş göl; sudak için en bilinen sulardan.|A broad lake on the Kızılırmak; famous for zander.||
-kesikkopru|lake|Kesikköprü Barajı|Kesikköprü Reservoir|=Kesikköprü Baraj Gölü|~40 m|sudak sazan gokkusagi yayin tkefal|Hirfanlı'nın hemen altında, suyu daha soğuk.|Just below Hirfanlı, with colder water.||
-kapulukaya|lake|Kapulukaya Barajı|Kapulukaya Reservoir|=Kapulukaya Baraj Gölü|~50 m|sazan sudak yayin havuz tkefal|Kırıkkale yakınında, uzun ve dar.|Near Kırıkkale, long and narrow.||
+kesikkopru|lake|Kesikköprü Barajı|Kesikköprü Reservoir|=Kesikköprü Baraj Gölü|~42 m|sudak sazan gokkusagi yayin tkefal|Hirfanlı'nın hemen altında, suyu daha soğuk.|Just below Hirfanlı, with colder water.||
+kapulukaya|lake|Kapulukaya Barajı|Kapulukaya Reservoir|=Kapulukaya Baraj Gölü|~44 m|sazan sudak yayin havuz tkefal|Kırıkkale yakınında, uzun ve dar.|Near Kırıkkale, long and narrow.||
 tuz|lake|Tuz Gölü|Lake Tuz|=Tuz Gölü@38.8|<1 m||Aşırı tuzlu: balık yaşamaz.|Hypersaline: no fish.||
-gumuldur|lake|Tahtalı Barajı|Tahtalı Reservoir|=Tahtalı Baraj Gölü|~50 m||İzmir'in içme suyu; sazan ve kefal türleri yaşar.|İzmir's drinking water; carp and chub live here.|Avcılığa tamamen kapalıdır.|Fully closed to fishing.
+gumuldur|lake|Tahtalı Barajı|Tahtalı Reservoir|=Tahtalı Baraj Gölü|~45 m||İzmir'in içme suyu; sazan ve kefal türleri yaşar.|İzmir's drinking water; carp and chub live here.|Avcılığa tamamen kapalıdır.|Fully closed to fishing.
 golcukode|lake|Gölcük Gölü (Ödemiş)|Lake Gölcük (Ödemiş)|=Gölcük|~8 m|sazan kadife kizilkanat|Bozdağ'da, 1.050 m yükseklikte.|On Bozdağ, at 1,050 m.||
-beydag|lake|Beydağ Barajı|Beydağ Reservoir|=Beydağ Baraj Gölü|~50 m|sazan tkefal havuz|Küçük Menderes üzerinde.|On the Küçük Menderes.||
+beydag|lake|Beydağ Barajı|Beydağ Reservoir|=Beydağ Baraj Gölü|su düşükken ~25 m/~25 m at low water|sazan tkefal havuz|Küçük Menderes üzerinde.|On the Küçük Menderes.||
 guzelhisar|lake|Güzelhisar Barajı|Güzelhisar Reservoir|=Güzelhisar Baraj Gölü|~70 m|sazan tkefal havuz|Aliağa'nın doğusunda.|East of Aliağa.|{DAM_TR}|{DAM_EN}
-demirkopru|lake|Demirköprü Barajı|Demirköprü Reservoir|=Demirköprü Baraj Gölü|~70 m|sudak sazan yayin havuz gumus|Gediz üzerinde; sudak ve sazan.|On the Gediz; zander and carp.||
+demirkopru|lake|Demirköprü Barajı|Demirköprü Reservoir|=Demirköprü Baraj Gölü|~60 m|sudak sazan yayin havuz gumus|Gediz üzerinde; sudak ve sazan.|On the Gediz; zander and carp.||
 marmarag|lake|Marmara Gölü|Lake Marmara|=Marmara Gölü|kurudu/dried||Son yıllarda büyük ölçüde kurudu.|Has largely dried up in recent years.||
 bafa|lake|Bafa Gölü|Lake Bafa|=Bafa Gölü|~20 m|kefal levrek yilan gumus|Eskiden denizin parçası; suyu acı.|Once part of the sea; brackish.|Tabiat parkıdır.|A nature park.
-koycegiz|lake|Köyceğiz Gölü|Lake Köyceğiz|=Köyceğiz Gölü|~25 m|kefal levrek yilan cipura sazan|Dalyan'la denize bağlı.|Linked to the sea through Dalyan.|Özel çevre koruma bölgesidir; dalyan kanallarında sınırlama vardır.|A special protection area; restrictions in the channels.
+koycegiz|lake|Köyceğiz Gölü|Lake Köyceğiz|=Köyceğiz Gölü|~32 m|kefal levrek yilan cipura sazan|Dalyan'la denize bağlı.|Linked to the sea through Dalyan.|Özel çevre koruma bölgesidir; dalyan kanallarında sınırlama vardır.|A special protection area; restrictions in the channels.
 oymapinar|lake|Oymapınar Barajı|Oymapınar Reservoir|=Oymapınar Baraj Gölü|~150 m|sazan alabalik gokkusagi tkefal|Kanyonda, soğuk ve turkuaz.|In a canyon, cold and turquoise.||
 manavgatb|lake|Manavgat Barajı|Manavgat Reservoir|=Manavgat Barajı ve Hidroelektrik Santrali|~25 m|gokkusagi alabalik kefal tkefal|Oymapınar'ın altında, soğuk su.|Below Oymapınar, cold water.||
-karacaoren1|lake|Karacaören I Barajı|Karacaören I Reservoir|=Karacaören I Baraj Gölü|~85 m|sazan havuz gokkusagi tkefal sudak|Aksu üzerinde; kafes çiftlikleri çevresinde alabalık.|On the Aksu; trout around the fish farms.||
+karacaoren1|lake|Karacaören I Barajı|Karacaören I Reservoir|=Karacaören I Baraj Gölü|~75 m|sazan havuz gokkusagi tkefal sudak|Aksu üzerinde; kafes çiftlikleri çevresinde alabalık.|On the Aksu; trout around the fish farms.||
 karacaoren2|lake|Karacaören II Barajı|Karacaören II Reservoir|=Karacaören-2 Baraj Gölü|~45 m|gokkusagi sazan tkefal|Birinci barajın altında, daha soğuk.|Below the first dam, colder.||
 alakir|lake|Alakır Barajı|Alakır Reservoir|=Alakır Baraj Gölü|~40 m|sazan tkefal gokkusagi|Kumluca'nın kuzeyinde.|North of Kumluca.||
-dim|lake|Dim Barajı|Dim Reservoir|=Dim Baraj Gölü|~120 m|gokkusagi alabalik tkefal|Alanya'nın üstünde, soğuk.|Above Alanya, cold.|{DAM_TR}|{DAM_EN}
+dim|lake|Dim Barajı|Dim Reservoir|=Dim Baraj Gölü|~115 m|gokkusagi alabalik tkefal|Alanya'nın üstünde, soğuk.|Above Alanya, cold.|{DAM_TR}|{DAM_EN}
 egirdir|lake|Eğirdir Gölü|Lake Eğirdir|=Eğirdir Gölü|~14 m|sudak sazan gumus havuz siraz|Sudağıyla ünlü, büyük tatlı su gölü.|A large freshwater lake famous for zander.|İçme suyu kaynağı: akaryakıtlı motor yasak bölgelere dikkat.|A source of drinking water: mind the zones without fuel engines.
 beysehir|lake|Beyşehir Gölü|Lake Beyşehir|=Beyşehir Gölü|~9 m|sudak sazan kadife turna havuz gumus tkefal|Türkiye'nin en büyük tatlı su gölü.|The country's largest freshwater lake.|Bir bölümü millî parktır.|Partly a national park.
 kovada|lake|Kovada Gölü|Lake Kovada|=Kovada Gölü|~7 m|sudak sazan havuz|Eğirdir'in sularını alır.|Receives water from Eğirdir.|Millî parktır.|A national park.
@@ -246,9 +320,9 @@ isikli|lake|Işıklı Gölü|Lake Işıklı|=Işıklı Gölü|~7 m|turna sazan k
 eber|lake|Eber Gölü|Lake Eber|=Eber Gölü|~3 m|turna sazan|Yüzen saz adaları.|Floating reed islands.||
 porsuk|lake|Porsuk Barajı|Porsuk Reservoir|=Porsuk Baraj Gölü|~45 m|sazan turna tkefal havuz|Eskişehir–Kütahya arasında.|Between Eskişehir and Kütahya.|{DAM_TR}|{DAM_EN}
 van|lake|Van Gölü|Lake Van|=Van Gölü|~450 m|incikefali|Sodalı; yalnızca inci kefali yaşar.|Soda lake; only the pearl mullet lives here.||
-hazar|lake|Hazar Gölü|Lake Hazar|=Hazar Gölü|~200 m|siraz sazan biyikli|Elazığ'da derin göl.|A deep lake in Elazığ.||
-cildir|lake|Çıldır Gölü|Lake Çıldır|=Çıldır Gölü|~40 m|sazan tkefal biyikli|Kışın buz altından avlanılır.|Fished through the ice in winter.||
-keban|lake|Keban Barajı|Keban Reservoir|=Keban Baraj Gölü|~160 m|sazan biyikli siraz tkefal gokkusagi|Fırat üzerinde.|On the Euphrates.||
+hazar|lake|Hazar Gölü|Lake Hazar|=Hazar Gölü|~205 m|siraz sazan biyikli|Elazığ'da derin göl.|A deep lake in Elazığ.||
+cildir|lake|Çıldır Gölü|Lake Çıldır|=Çıldır Gölü|~42 m|sazan tkefal biyikli|Kışın buz altından avlanılır.|Fished through the ice in winter.||
+keban|lake|Keban Barajı|Keban Reservoir|=Keban Baraj Gölü|~155 m|sazan biyikli siraz tkefal gokkusagi|Fırat üzerinde.|On the Euphrates.||
 ataturk|lake|Atatürk Barajı|Atatürk Reservoir|=Atatürk Baraj Gölü|~160 m|sazan yayin biyikli siraz havuz|Türkiye'nin en büyük baraj gölü.|The country's largest reservoir.||
 seyhan|lake|Seyhan Barajı|Seyhan Reservoir|=Seyhan Baraj Gölü|~45 m|sazan sudak yayin havuz tkefal|Adana kent merkezinde.|In the city of Adana.||
 """
@@ -327,20 +401,29 @@ def rows(s):
 
 def main():
     lakes = [e for f in sys.argv[1:] for e in json.loads(Path(f).read_text())["elements"] if "bounds" in e]
+    out = Path(__file__).resolve().parent.parent / "fishing.json"
+    old = {} if lakes else {w["id"]: w for w in json.loads(out.read_text(encoding="utf-8"))["waters"]}
+    active = {r[0]: r[1:] for r in rows(ACTIVE)}
+    when = dict(x.split(":") for x in WHEN.split())
     how = {r[0]: r[1:] for r in rows(HOW)}
     fish = {}
     for i, tr, en, la, sea, size, most, closed, best, deep in rows(FISH):
         bt, be, gt, ge, ht, he = how.pop(i)
         fish[i] = {"tr": tr, "en": en, "la": la, "sea": sea == "s", "size": size, "most": most, "closed": closed, "best": best, "deep": deep,
-                   "bait": [be, bt], "gear": [ge, gt], "how": [he, ht]}
-    assert not how, how.keys()
+                   "bait": [be, bt], "gear": [ge, gt], "how": [he, ht],
+                   "months": active[i][0], "months_at": dict(x.split(":") for x in active.pop(i)[1:]), "bottom": sea == "s" and i not in PELAGIC.split(), "when": when[i]}
+    assert not how and not active, (how.keys(), active.keys())
     waters = []
     for i, kind, tr, en, at, box, names, at_, ae, rt, re in ([*r[:5], *r[5:]] for r in rows(WATER)):
         w = {"id": i, "kind": kind, "tr": tr, "en": en, "fish": names.split(), "about": [ae, at_], "rules": [re, rt]}
         assert all(f in fish for f in w["fish"]), (i, names)
         if kind == "lake":
-            ring = outline(lakes, at[1:])
-            w["ring"] = [round(c, 4) for p in ring for c in p]
+            if lakes:
+                ring = outline(lakes, at[1:])
+                w["ring"] = [round(c, 4) for p in ring for c in p]
+            else:
+                w["ring"] = old[i]["ring"]
+                ring = list(zip(w["ring"][::2], w["ring"][1::2]))
             xs, ys = w["ring"][::2], w["ring"][1::2]
             w["lat"], w["lon"] = middle(ring)
             w["deep"] = box
@@ -349,7 +432,6 @@ def main():
             if box:
                 w["box"] = [float(x) for x in box.split(",")]
         waters.append(w)
-    out = Path(__file__).resolve().parent.parent / "fishing.json"
     out.write_text(json.dumps({"fish": fish, "waters": waters}, ensure_ascii=False, separators=(",", ":")))
     print(out, len(fish), "fish", len(waters), "waters", out.stat().st_size // 1024, "KB")
 

@@ -27,8 +27,13 @@ Formerly Plain Istanbul Map. Since 3.0 one app with three tabs. It keeps Plain I
   timetable are estimated from their length and marked `~`.
 - **My places.** `files/places.json` (`Places.kt`): name, note, icon, colour; a point, a stop or a place of the map. Export and
   import use the same file format as the desktop app.
-- **Fishing mode.** Sea depth (`depth.bin`, EMODnet) and a guide of fish, seas, lakes and spots (`fishing.json`). The guide is
-  general knowledge plus the amateur fishing communiqué's limits; it is not a legal reference.
+- **Fishing mode.** Depth of the sea (`depth.bin`, EMODnet) and of the lakes (`lakes.bin`, estimates), and a guide of fish, seas, lakes and
+  spots (`fishing.json`). Tapping the water lists its fish with how likely each is found today at that depth, in percent and colour. A fish's
+  page has a drawing with its marks numbered, and its year in twelve bars. The guide is general knowledge plus the amateur fishing
+  communiqué's limits; it is not a legal reference.
+- **Fishing advice** (`Advice.kt`, `Weather.kt`). Where to go, from when to when and for what, for each day of the week and on every water's
+  page: from the season, feeding hours, wind, rain, pressure and waves. The weather comes from Open-Meteo (CC BY 4.0) with one button, and
+  by itself once a day on Wi-Fi while fishing mode is on (can be switched off). It is asked for the waters' places, never the user's.
 - **Dolmuş.** `dolmus_<city>.db`, opened next to the city's own database (`Store`): İstanbul from İBB Open Data, a few lines in
   İzmir and Antalya from OpenStreetMap. No open data was found for Ankara and Kocaeli. No timetables exist.
 - **Cameras.** İBB's scenic and traffic cameras (`Cameras.kt`, `CamPlayer.kt`), always muted; only with the layer on.

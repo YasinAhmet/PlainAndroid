@@ -252,43 +252,15 @@ class TileRenderer(private val card: Int, private val store: Store, private val 
         cv.save()
         if (landBox != null) cv.clipRect(landBox)
         if (any) {
-            val px = IntArray((m - 1) * (m - 1)) { i -> val d = v[i / (m - 1) * m + i % (m - 1)]; if (d <= 0f) 0 else DepthGrid.COLORS[DepthGrid.band(d)] }
-            val small = Bitmap.createBitmap(px, m - 1, m - 1, Bitmap.Config.ARGB_8888)
-            cv.drawBitmap(small, null, RectF(0f, 0f, size.toFloat(), size.toFloat()), null)
-            small.recycle()
-            // contours: where a depth step runs through a square of samples
-            c.path.rewind()
-            val e = FloatArray(8)
-            for (y in 0 until m - 1) for (x in 0 until m - 1) {
-                val a = v[y * m + x]; val b = v[y * m + x + 1]; val d = v[(y + 1) * m + x + 1]; val f = v[(y + 1) * m + x]
-                if (a <= 0f || b <= 0f || d <= 0f || f <= 0f) continue
-                val lo = min(min(a, b), min(d, f)); val hi = max(max(a, b), max(d, f))
-                for (k in 1 until DepthGrid.STEPS.size) {
-                    val s = DepthGrid.STEPS[k]
-                    if (s <= lo) continue
-                    if (s > hi) break
-                    if (tz < 10 && s < 100f) continue
-                    var p = 0
-                    fun cross(u: Float, w: Float, x0: Int, y0: Int, x1: Int, y1: Int) {
-                        if ((u < s) == (w < s) || p >= 8) return
-                        val t = (s - u) / (w - u)
-                        e[p++] = (x0 + (x1 - x0) * t) * q; e[p++] = (y0 + (y1 - y0) * t) * q
-                    }
-                    cross(a, b, x, y, x + 1, y); cross(b, d, x + 1, y, x + 1, y + 1); cross(d, f, x + 1, y + 1, x, y + 1); cross(f, a, x, y + 1, x, y)
-                    if (p >= 4) { c.path.moveTo(e[0], e[1]); c.path.lineTo(e[2], e[3]) }
-                    if (p == 8) { c.path.moveTo(e[4], e[5]); c.path.lineTo(e[6], e[7]) }
-                }
-            }
-            c.edge.color = 0x55BFE9F5; c.edge.strokeWidth = density * 0.8f
-            cv.drawPath(c.path, c.edge)
+            paintDepth(cv, c, v, m, q, DepthGrid.STEPS, DepthGrid.COLORS, if (tz < 10) 100f else 0f)
         }
         for (p in list) if (p.f.rings != null && p.f.kind == K.LAND && store.hasLand) { fillArea(c.path, p.f, p); c.fill.color = NODATA; cv.drawPath(c.path, c.fill) }
         cv.restore()
         for (p in list) if (p.f.rings != null && p.f.kind == K.WATER) { fillArea(c.path, p.f, p); c.fill.color = 0xFF10405A.toInt(); cv.drawPath(c.path, c.fill) }
+        Style.lakes?.let { drawLakes(cv, c, it, list, tz, tx, ty) }
         if (!any || tz < 10) return
         // numbers in the open water, four to a tile
-        c.text.textSize = density * 9.5f; c.halo.textSize = c.text.textSize; c.text.typeface = Typeface.DEFAULT; c.halo.typeface = Typeface.DEFAULT
-        c.text.color = 0xFF9ED3E6.toInt()
+        depthText(c)
         val r = m / 14
         for (k in 0..3) {
             val x = m * (1 + 2 * (k and 1)) / 4; val y = m * (1 + 2 * (k shr 1)) / 4
@@ -297,6 +269,93 @@ class TileRenderer(private val card: Int, private val store: Store, private val 
             if (store.hasLand && land(Geo.mx(lons[x]), (ty + y * q.toDouble() / size) / n)) continue
             text(cv, c, DepthGrid.text(d), (x * q).toFloat(), (y * q).toFloat(), center = true)
         }
+    }
+
+    private fun depthText(c: Ctx) {
+        c.text.textSize = density * 9.5f; c.halo.textSize = c.text.textSize; c.text.typeface = Typeface.DEFAULT; c.halo.typeface = Typeface.DEFAULT
+        c.text.color = 0xFF9ED3E6.toInt()
+    }
+
+    /** The bands of [steps] in their colours and the lines between them, from [m]×[m] samples [q] pixels apart; no lines below [from] metres. */
+    private fun paintDepth(cv: Canvas, c: Ctx, v: FloatArray, m: Int, q: Int, steps: FloatArray, colors: IntArray, from: Float) {
+        val px = IntArray((m - 1) * (m - 1)) { i -> val d = v[i / (m - 1) * m + i % (m - 1)]; if (d <= 0f) 0 else colors[DepthGrid.band(d, steps)] }
+        val small = Bitmap.createBitmap(px, m - 1, m - 1, Bitmap.Config.ARGB_8888)
+        cv.drawBitmap(small, null, RectF(0f, 0f, size.toFloat(), size.toFloat()), null)
+        small.recycle()
+        // contours: where a depth step runs through a square of samples
+        c.path.rewind()
+        val e = FloatArray(8)
+        for (y in 0 until m - 1) for (x in 0 until m - 1) {
+            val a = v[y * m + x]; val b = v[y * m + x + 1]; val d = v[(y + 1) * m + x + 1]; val f = v[(y + 1) * m + x]
+            if (a <= 0f || b <= 0f || d <= 0f || f <= 0f) continue
+            val lo = min(min(a, b), min(d, f)); val hi = max(max(a, b), max(d, f))
+            for (k in 1 until steps.size) {
+                val s = steps[k]
+                if (s <= lo) continue
+                if (s > hi) break
+                if (s < from) continue
+                var p = 0
+                fun cross(u: Float, w: Float, x0: Int, y0: Int, x1: Int, y1: Int) {
+                    if ((u < s) == (w < s) || p >= 8) return
+                    val t = (s - u) / (w - u)
+                    e[p++] = (x0 + (x1 - x0) * t) * q; e[p++] = (y0 + (y1 - y0) * t) * q
+                }
+                cross(a, b, x, y, x + 1, y); cross(b, d, x + 1, y, x + 1, y + 1); cross(d, f, x + 1, y + 1, x, y + 1); cross(f, a, x, y + 1, x, y)
+                if (p >= 4) { c.path.moveTo(e[0], e[1]); c.path.lineTo(e[2], e[3]) }
+                if (p == 8) { c.path.moveTo(e[4], e[5]); c.path.lineTo(e[6], e[7]) }
+            }
+        }
+        c.edge.color = 0x55BFE9F5; c.edge.strokeWidth = density * 0.8f
+        cv.drawPath(c.path, c.edge)
+    }
+
+    /** The lakes with known depths, cut by the map's own shores. */
+    private fun drawLakes(cv: Canvas, c: Ctx, grid: LakeGrid, list: List<Placed>, tz: Int, tx: Int, ty: Int) {
+        val n = (1 shl tz).toDouble()
+        if (!grid.any(Geo.lat((ty + 1) / n), Geo.lon(tx / n), Geo.lat(ty / n), Geo.lon((tx + 1) / n))) return
+        val water = list.filter { it.f.rings != null && it.f.kind == K.WATER }
+        if (water.isEmpty()) return
+        val q = 4
+        val m = size / q + 1
+        val v = FloatArray(m * m)
+        val lons = DoubleArray(m) { Geo.lon((tx + it * q.toDouble() / size) / n) }
+        var any = false
+        for (y in 0 until m) {
+            val lat = Geo.lat((ty + y * q.toDouble() / size) / n)
+            for (x in 0 until m) { val d = grid.at(lat, lons[x]); v[y * m + x] = d; if (d > 0f) any = true }
+        }
+        if (!any) return
+        val all = Path()
+        for (p in water) { fillArea(c.path, p.f, p); all.addPath(c.path) }
+        cv.save()
+        cv.clipPath(all)
+        paintDepth(cv, c, v, m, q, LakeGrid.STEPS, LakeGrid.COLORS, 0f)
+        cv.restore()
+        if (tz < 11) return
+        depthText(c)
+        fun wet(x: Int, y: Int) = v[y * m + x] > 0f && water.any { inside(it, (x * q).toDouble(), (y * q).toDouble()) }
+        val rx = m / 13; val ry = m / 26
+        for (k in 0..3) {
+            val x = m * (1 + 2 * (k and 1)) / 4; val y = m * (1 + 2 * (k shr 1)) / 4
+            if (wet(x, y) && wet(x - rx, y) && wet(x + rx, y) && wet(x, y - ry) && wet(x, y + ry)) text(cv, c, DepthGrid.text(v[y * m + x]), (x * q).toFloat(), (y * q).toFloat(), center = true)
+        }
+    }
+
+    /** Is this pixel of the tile within an area (and not on one of its islands)? */
+    private fun inside(p: Placed, x: Double, y: Double): Boolean {
+        val f = p.f; val rings = f.rings!!
+        val u = (x - p.ox) / p.s; val w = (y - p.oy) / p.s
+        if (u < f.x0 || u > f.x1 || w < f.y0 || w > f.y1) return false
+        var on = false
+        for (r in rings.indices) {
+            val a = rings[r]; val b = if (r + 1 < rings.size) rings[r + 1] else f.xy.size
+            var j = b - 2
+            for (i in a until b step 2) {
+                if ((f.xy[i + 1] > w) != (f.xy[j + 1] > w) && u < (f.xy[j] - f.xy[i]) * (w - f.xy[i + 1]) / (f.xy[j + 1] - f.xy[i + 1]) + f.xy[i]) on = !on
+                j = i
+            }
+        }
+        return on
     }
 
     private fun fillArea(path: Path, f: Feature, p: Placed) {

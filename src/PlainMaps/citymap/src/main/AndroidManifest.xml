@@ -7,7 +7,7 @@
     <!-- Only while the location button is on and the app is on screen. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <!-- A sync keeps running with the screen off; nothing runs in the background otherwise. -->
+    <!-- A sync keeps running with the screen off; otherwise only the fishing weather is fetched in the background. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -55,5 +55,11 @@
             android:exported="false"
             android:foregroundServiceType="dataSync"
             android:process=":antalya" />
+
+        <!-- The fishing advice's weather, once a day on Wi-Fi while fishing mode is on (Weather.kt). -->
+        <service
+            android:name=".WeatherJob"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>

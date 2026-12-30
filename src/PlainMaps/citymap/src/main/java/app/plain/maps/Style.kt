@@ -18,6 +18,7 @@ object Style {
     /** Sea depth, lakes and fishing spots. */
     @Volatile var fishing = false
     @Volatile var depth: DepthGrid? = null
+    @Volatile var lakes: LakeGrid? = null
 
     fun load(p: SharedPreferences) {
         webWidth = p.getFloat("st_webW", 1f); webAlpha = p.getFloat("st_webA", 1f)

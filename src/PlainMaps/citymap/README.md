@@ -33,9 +33,9 @@ Everything that differs between the cities is in `City.kt`. Each app shows:
 
 ## Rules the app follows
 
-- **Offline.** Only the Sync button uses the network.
+- **Offline.** Only the Sync button uses the network, and the weather for fishing advice (its own button, and once a day while fishing mode is on).
 - **Wi-Fi only.** Every request is opened on the Wi-Fi network object itself, so mobile data is never used.
-- **No battery use when idle.** Nothing runs in the background. The map redraws only when something changes. GPS runs only while its button is on and the app is on screen. A sync runs as a foreground service (wake lock and Wi-Fi lock) only while it lasts.
+- **No battery use when idle.** Nothing runs in the background, except one short weather fetch a day on Wi-Fi while fishing mode is on (`WeatherJob`, can be switched off). The map redraws only when something changes. GPS runs only while its button is on and the app is on screen. A sync runs as a foreground service (wake lock and Wi-Fi lock) only while it lasts.
 - **A sync can be interrupted.** Finished steps are kept, and the next sync continues from there (within 3 days). The old data stays usable until the new data is complete.
 
 ## Where the data comes from: Istanbul

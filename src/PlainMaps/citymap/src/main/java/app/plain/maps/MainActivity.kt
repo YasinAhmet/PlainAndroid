@@ -57,8 +57,10 @@ class MainActivity : Activity() {
         object Mines : Screen() { override val ofCity get() = false }
         /** Fishing mode: a water (NaN = opened from a list, not by a tap), a fish, all waters. */
         class WaterS(val id: String, val lat: Double = Double.NaN, val lon: Double = Double.NaN, val depth: Float = 0f) : Screen() { override val ofCity get() = false }
-        class FishS(val id: String, val lat: Double, val lon: Double) : Screen() { override val ofCity get() = false }
+        class FishS(val id: String, val lat: Double, val lon: Double, val depth: Float = 0f) : Screen() { override val ofCity get() = false }
         object Waters : Screen() { override val ofCity get() = false }
+        /** What to try, [day]s from today. */
+        class Advise(var day: Int = 0) : Screen() { override val ofCity get() = false }
         class Cam(val spot: Cameras.Spot, var at: Int = 0, var ok: Boolean = false) : Screen() { override val ofCity get() = false }
     }
 
@@ -112,6 +114,7 @@ class MainActivity : Activity() {
     internal lateinit var map: MapView
     private val placePages = PlacePages(this)
     private val fishPages = FishPages(this)
+    internal val advicePages = AdvicePages(this)
     private val prefs get() = getSharedPreferences("app", MODE_PRIVATE)
     private lateinit var gps: Gps
     private val bg = Executors.newSingleThreadExecutor()
@@ -292,6 +295,11 @@ class MainActivity : Activity() {
         return true
     }
 
+    internal fun top() = stack.lastOrNull()
+
+    /** Is this place on the map of a downloaded city? */
+    fun onMap(lat: Double, lon: Double) = map.cardOf(lat, lon).let { it >= 0 && data[it].store.ready }
+
     /** The middle of the map. */
     fun here() = Geo.lat(map.cy) to Geo.lon(map.cx)
 
@@ -299,13 +307,15 @@ class MainActivity : Activity() {
         prefs.edit().putBoolean("l_fish", on).apply()
         fishBtn.visibility = if (on) View.VISIBLE else View.GONE
         inBg {
-            if (on) { Style.depth = DepthGrid.get(this); Fishing.get(this) }
+            if (on) { Style.depth = DepthGrid.get(this); Style.lakes = LakeGrid.get(this); Fishing.get(this) }
             main.post {
                 if (isDestroyed) return@post
                 Style.fishing = on
                 tiles.clear()
                 marksChanged()
-                if (!on && stack.lastOrNull().let { it is Screen.WaterS || it is Screen.FishS || it is Screen.Waters }) closeSheet()
+                if (!on && stack.lastOrNull().let { it is Screen.WaterS || it is Screen.FishS || it is Screen.Waters || it is Screen.Advise }) closeSheet()
+                Weather.schedule(this, on && Weather.auto(this))
+                if (on) advicePages.sync(false)
             }
         }
     }
@@ -328,7 +338,7 @@ class MainActivity : Activity() {
     private fun layers() {
         val sh = Sheet(this, C.ACCENT).header(tr("Map layers", "Harita katmanları"))
             .item(Ic.GRID, tr("All cities", "Tüm şehirler")) { closeSheet(); map.showAll() }
-            .toggle(Ic.MAP, tr("Fishing mode", "Balıkçılık modu"), Style.fishing, tr("Sea depth, lakes and spots; tap the water to see its fish", "Deniz derinliği, göller ve meralar; balıkları görmek için suya dokunun")) { setFishing(it) }
+            .toggle(Ic.MAP, tr("Fishing mode", "Balıkçılık modu"), Style.fishing, tr("Depth of the sea and lakes, spots; tap the water to see what bites now", "Deniz ve göl derinliği, meralar; şu an hangi balığın bulunduğunu görmek için suya dokunun")) { setFishing(it) }
             .toggle(Ic.VIDEO, tr("Cameras (İstanbul)", "Kameralar (İstanbul)"), prefs.getBoolean("l_cams", false), tr("İBB's live views and traffic cameras; uses the internet", "İBB'nin canlı manzaraları ve trafik kameraları; internet kullanır")) { on ->
                 prefs.edit().putBoolean("l_cams", on).apply()
                 if (on) loadCameras() else { cams = emptyList(); marksChanged(); if (stack.lastOrNull() is Screen.Cam) closeSheet() }
@@ -444,6 +454,7 @@ class MainActivity : Activity() {
         super.onStart()
         main.removeCallbacks(tick); tick.run()
         if (stack.lastOrNull() is Screen.Cam) render()
+        if (Style.fishing) advicePages.sync(false) // the day may have changed since
     }
 
     override fun onStop() {
@@ -708,7 +719,7 @@ class MainActivity : Activity() {
         val frac = when {
             expanded -> 0.70
             top is Screen.Settings || top is Screen.Welcome || top is Screen.Cam -> 0.50
-            top is Screen.Route || top is Screen.WaterS || top is Screen.FishS || top is Screen.Mines || top is Screen.Waters -> 0.44
+            top is Screen.Route || top is Screen.WaterS || top is Screen.FishS || top is Screen.Mines || top is Screen.Waters || top is Screen.Advise -> 0.44
             else -> 0.34
         }
         // plus the top row (search, settings), which used to sit at the top of the screen
@@ -816,6 +827,7 @@ class MainActivity : Activity() {
             is Screen.WaterS -> fishPages.water(s)
             is Screen.FishS -> fishPages.fish(s)
             is Screen.Waters -> fishPages.all()
+            is Screen.Advise -> advicePages.page(s)
             is Screen.Cam -> renderCam(s)
         }
     }
@@ -928,7 +940,7 @@ class MainActivity : Activity() {
     /** The lake or sea at a point, with its depth there. */
     private fun waterAt(lat: Double, lon: Double): Screen.WaterS? {
         val f = Fishing.get(this) ?: return null
-        f.lakeAt(lat, lon)?.let { return Screen.WaterS(it.id, lat, lon) }
+        f.lakeAt(lat, lon)?.let { return Screen.WaterS(it.id, lat, lon, Style.lakes?.at(lat, lon) ?: 0f) }
         val d = Style.depth?.at(lat, lon) ?: 0f
         if (d <= 0f || store.hasLand && renderer.land(Geo.mx(lon), Geo.my(lat))) return null
         return f.seaAt(lat, lon)?.let { Screen.WaterS(it.id, lat, lon, d) }
@@ -1395,7 +1407,7 @@ class MainActivity : Activity() {
                 for (p in own.take(8)) sheetBody.addView(row(text(p.glyph, 15f), p.name, tr("My place", "Yerim") + p.note.lines().first().let { if (it.isBlank()) "" else " · $it" }) { hideKeyboard(); search.clearFocus(); placePages.open(p) })
                 if (Style.fishing) Fishing.get(this)?.let { fg ->
                     for (w in fg.waters.filter { want in Text.norm(it.name) }.take(6)) sheetBody.addView(row(text(fishPages.glyph(w), 15f), w.name, tr("Fishing", "Balıkçılık")) { hideKeyboard(); search.clearFocus(); if (!w.sea) goTo(w.lat, w.lon, 12.5); show(Screen.WaterS(w.id)) })
-                    for (x in fg.fish.values.filter { want in Text.norm(it.name) }.take(6)) sheetBody.addView(row(text("🐟", 15f), x.name, x.latin) { hideKeyboard(); search.clearFocus(); val (la, lo) = here(); show(Screen.FishS(x.id, la, lo)) })
+                    for (x in fg.fish.values.filter { want in Text.norm(it.name) }.take(6)) sheetBody.addView(row(FishArt.Plate(this, x.id, true), x.name, x.latin) { hideKeyboard(); search.clearFocus(); val (la, lo) = here(); show(Screen.FishS(x.id, la, lo)) })
                 }
             }
             var lastKind = -1
