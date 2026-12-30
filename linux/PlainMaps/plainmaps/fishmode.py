@@ -222,8 +222,8 @@ class FishMode:
         self._replace(self.water, w, move)
 
     def _sources(self, *more):
-        return note(" ".join((*more, tr("Fish and gear: general knowledge. Sizes, limits and closed seasons: amateur fishing communiqué 6/2 (2024/21), shortened. Check the current communiqué and local bans before fishing.",
-                                       "Balık ve takım bilgileri genel bilgidir. Boy, limit ve yasak dönemleri 6/2 numaralı (2024/21) amatör balıkçılık tebliğinden kısaltılmıştır. Avlanmadan önce güncel tebliğe ve yerel yasaklara bakın."))), "sub")
+        return note(" ".join((*more, tr("Fish and gear: general knowledge. Sizes, limits and closed seasons: amateur fishing communiqué 6/2 (2024/21, 2026/26), shortened. Check the current communiqué and local bans before fishing.",
+                                       "Balık ve takım bilgileri genel bilgidir. Boy, limit ve yasak dönemleri 6/2 numaralı (2024/21, 2026/26) amatör balıkçılık tebliğinden kısaltılmıştır. Avlanmadan önce güncel tebliğe ve yerel yasaklara bakın."))), "sub")
 
     @staticmethod
     def _not_for_navigation():

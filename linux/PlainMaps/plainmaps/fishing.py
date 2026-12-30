@@ -35,7 +35,7 @@ class Fish:
         """((day, month), (day, month)) of the closed season, or None. The carps' depends on where: earlier in the warm south-west."""
         c = self.closed
         if c == "cyp":
-            c = "1.3-31.5" if lat is not None and early(lat, lon) else "15.3-15.6"
+            c = "15.3-15.6" if lat is None else carps(lat, lon)
         if not c or c == "X":
             return None
         return tuple(tuple(map(int, e.split("."))) for e in c.split("-"))
@@ -77,9 +77,15 @@ class Fish:
         return tr(f"{self.most} a day", f"günde {self.most}") if not self.most.isdigit() else tr(f"{self.most} fish a day", f"günde {self.most} adet") if self.most else ""
 
 
-def early(lat, lon):
-    """Provinces where the carps' closed season is 1 March – 31 May (the south-west, from İzmir to Antalya); roughly."""
-    return lat < 39.3 and lon < 31.3 or 36 <= lat <= 37.3 and lon < 32.6
+def carps(lat, lon):
+    """The carps' closed season by province, roughly (communiqué 6/2, table 6, as changed in 2026)."""
+    if lon > 40.9 and lat > 37.9:  # Van, Kars, Ardahan …
+        return "15.5-15.8"
+    if lon > 37.2 and lat > 37.25 or lon > 34.9 and lat > 38.6:  # Elazığ, Sivas, Samsun …
+        return "15.4-15.7"
+    if lat < 37.25 or lat < 39.3 and lon < 29.3 or lat < 38 and 34.7 <= lon <= 36.5 or 37.75 <= lat <= 38.4 and lon < 29.97:  # the south and west
+        return "1.3-31.5"
+    return "15.3-15.6"
 
 
 class Water:

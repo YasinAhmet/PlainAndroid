@@ -61,4 +61,13 @@ class FishScoreTest {
             for (a in 0..2) { assertTrue(id, p[a].first in 11f..319f); for (b in 0 until a) assertTrue("$id $a $b", p[a].second != p[b].second || kotlin.math.abs(p[a].first - p[b].first) >= 21.9f) }
         }
     }
+
+    @Test fun `closed season of the carps by province`() {
+        val g = Fishing(File(shared, "fishing.json").readText()); val carp = g.fish.getValue("sazan")
+        val of = mapOf("1.3-31.5" to "gumuldur golcukode beydag guzelhisar demirkopru marmarag bafa koycegiz oymapinar manavgatb alakir dim isikli seyhan",
+            "15.4-15.7" to "keban hazar ataturk", "15.5-15.8" to "van cildir").flatMap { (s, l) -> l.split(' ').map { it to s } }.toMap()
+        for (w in g.waters.filter { it.lake }) assertEquals(w.id, of[w.id] ?: "15.3-15.6", Fishing.season(carp, w.lat, w.lon))
+        assertEquals("1.2-14.3", g.fish.getValue("dil").closed); assertEquals("12 cm", g.fish.getValue("istavrit").size)
+        assertTrue(g.fish.getValue("palamut").swing > 20); assertEquals(0, g.fish.getValue("sazan").swing)
+    }
 }

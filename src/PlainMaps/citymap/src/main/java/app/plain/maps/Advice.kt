@@ -62,8 +62,9 @@ object Advice {
         if (!wind.isNaN()) x *= if (wind < 4) .95f else if (wind <= 20) 1f else if (wind <= 28) .8f else if (wind <= 36) .5f else .25f
         if (!rain.isNaN()) x *= if (rain < 1) 1f else if (rain < 3) .75f else .45f
         if (!temp.isNaN()) x *= if (temp < -3) .6f else if (temp < 2) .8f else if (temp > 33) .75f else 1f
+        // anglers swear by the pressure, but there is hardly any proof: it counts little
         val was = p.press.getOrNull(i - 6) ?: Float.NaN
-        if (!was.isNaN() && !p.press[i].isNaN()) (p.press[i] - was).let { x *= if (it < -6) .75f else if (it < -1) 1.1f else if (it > 5) .85f else 1f }
+        if (!was.isNaN() && !p.press[i].isNaN()) (p.press[i] - was).let { x *= if (it < -6) .9f else if (it < -1) 1.05f else if (it > 5) .95f else 1f }
         if (!wave.isNaN()) x *= when (f.waves) {
             '~' -> if (wave < .3) .8f else if (wave <= 1.2) 1.15f else .5f
             '-' -> if (wave <= .4) 1.1f else if (wave <= .8) .7f else .35f
@@ -115,9 +116,8 @@ object Advice {
             sky = Sky(int(r.maxOf { p.code[it] }), int(mean(p.temp)), int(mean(p.wind)), int(r.maxOf { p.gust[it] }), p.dir[mid], r.sumOf { (if (p.rain[it].isNaN()) 0f else p.rain[it]).toDouble() }.toFloat(), wave)
             val was = p.press.getOrNull(mid - 6) ?: Float.NaN
             if (!was.isNaN()) (p.press[mid] - was).let {
-                if (it < -6) tips.add(tr("Pressure is dropping fast: the weather is breaking, fish may stop feeding.", "Basınç hızla düşüyor: hava bozuyor, balık kesilebilir."))
-                else if (it < -1) tips.add(tr("Pressure is falling slowly: fish tend to feed well.", "Basınç yavaş yavaş düşüyor: balık genelde iştahlı olur."))
-                else if (it > 5) tips.add(tr("Pressure is rising fast: fish may be sluggish.", "Basınç hızla yükseliyor: balık durgun olabilir."))
+                if (it < -6) tips.add(tr("Pressure is dropping fast: the weather is breaking.", "Basınç hızla düşüyor: hava bozuyor."))
+                else if (it < -1) tips.add(tr("Pressure is falling slowly: many anglers take that for a good sign (unproven).", "Basınç yavaş yavaş düşüyor: balıkçılar iyiye yorar (kanıtlanmış değil)."))
             }
             if (sky.gust > 45 || sky.wind > 28) tips.add(tr("Strong wind: stay on the shore, find a sheltered side.", "Rüzgâr sert: tekneyle açılmayın, kuytu bir yer seçin."))
             if (wave != null && wave > 1.2) tips.add(tr("The sea is rough: keep off the rocks and moles.", "Deniz dalgalı: kayalık ve mendireklerden uzak durun."))

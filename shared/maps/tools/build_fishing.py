@@ -5,7 +5,8 @@
                                    without them the outlines already in fishing.json stay
 
 What is caught where, the gear and the lakes' depths are general knowledge, not measurements. Sizes, limits and closed seasons are
-from the amateur fishing communiqué 6/2 (no 2024/21, Resmî Gazete 11.08.2024/32629), tables 5, 6 and 7."""
+from the amateur fishing communiqué 6/2 (no 2024/21, Resmî Gazete 11.08.2024/32629), tables 5, 6 and 7, as changed by no 2026/26
+(16.09.2026/33372). The months below (ACTIVE) are a guess, corrected with what reached the fish markets (market.json, build_market.py)."""
 from math import cos, hypot, radians
 from pathlib import Path
 import json
@@ -16,7 +17,7 @@ import sys
 FISH = """
 lufer|Lüfer (çinekop, sarıkanat)|Bluefish|Pomatomus saltatrix|s|18 cm|5 kg||9-12|2-40
 palamut|Palamut (torik)|Atlantic bonito|Sarda sarda|s|25 cm|5 kg|1.4-14.8|9-12|2-50
-istavrit|İstavrit|Horse mackerel|Trachurus spp.|s|13 cm|5 kg||1-12|2-60
+istavrit|İstavrit|Horse mackerel|Trachurus spp.|s|12 cm|5 kg||1-12|2-60
 levrek|Levrek|European sea bass|Dicentrarchus labrax|s|25 cm|5 kg||10-4|0-15
 cipura|Çipura|Gilt-head bream|Sparus aurata|s|20 cm|5 kg||9-12|1-30
 karagoz|Karagöz|Two-banded bream|Diplodus vulgaris|s|18 cm|5 kg||9-5|1-40
@@ -35,7 +36,7 @@ hamsi|Hamsi|Anchovy|Engraulis encrasicolus|s||5 kg||11-2|2-60
 kolyoz|Kolyoz|Chub mackerel|Scomber japonicus|s|18 cm|5 kg||6-11|5-60
 uskumru|Uskumru|Atlantic mackerel|Scomber scombrus|s|20 cm|5 kg||11-4|5-80
 kalkan|Kalkan|Turbot|Scophthalmus spp.|s|45 cm|1|15.4-15.6|2-4|15-80
-dil|Dil balığı|Common sole|Solea solea|s|20 cm|5 kg|1.1-15.2|3-11|2-60
+dil|Dil balığı|Common sole|Solea solea|s|20 cm|5 kg|1.2-14.3|3-11|2-60
 pisi|Pisi|Dab / flounder|Pleuronectiformes|s|20 cm|5 kg||10-4|2-50
 kirlangic|Kırlangıç|Tub gurnard|Chelidonichthys lucerna|s|18 cm|5 kg||4-11|15-120
 iskorpit|İskorpit|Black scorpionfish|Scorpaena porcus|s||5 kg||1-12|2-60
@@ -199,17 +200,17 @@ balon|—|—|—|—|Zehirlidir (tetrodotoksin), pişirince de geçmez: yemeyin
 aslan|Karides, küçük jig|Shrimp, small jigs|Hafif dip takımı; eldiven, pense|Light bottom rig; gloves, pliers|İstilacı türdür. Dikenleri zehirli, eti dikenleri kesilince yenir.|Invasive. Venomous spines; edible once they are cut off.
 sazan|Mısır, hamur, boili, solucan|Sweetcorn, dough, boilies, worms|3,6 m 2,75–3 lb sazan kamışı, 0,28–0,35 misina, saç köstek (hair rig), No 4–8 iğne|3.6 m 2.75–3 lb carp rod, 0.28–0.35 line, hair rig, no. 4–8 hook|Aynı noktayı düzenli yemleyin; ilık, bulutlu günler ve alacakaranlık.|Bait one spot regularly; mild cloudy days and twilight.
 havuz|Solucan, mısır, hamur|Worms, corn, dough|4–6 m hafif kamış, 0,16–0,20 misina, No 8–12 iğne|4–6 m light rod, 0.16–0.20 line, no. 8–12 hook|Sazlık kenarında şamandıralı. İstilacıdır; başka suya taşımayın.|Float beside reeds. Invasive: never move it to other waters.
-turna|Kaşık, döner kaşık, 9–15 cm sahte, canlı yem balığı|Spoons, spinners, 9–15 cm lures, live bait|2,4 m 10–40 g spin, 0,14+ ip, çelik köstek|2.4 m 10–40 g spinning rod, 0.14+ braid, wire leader|Sazlık ağızlarında duraklayarak sarın; sonbahar en iyisi.|Stop-and-go along reed edges; best in autumn.
-sudak|7–12 cm silikon, küçük balık|7–12 cm soft baits, small fish|2,4 m 5–25 g spin, 0,12 ip, 0,28 florokarbon|2.4 m 5–25 g spinning rod, 0.12 braid, 0.28 fluorocarbon|Sert dipli kırılmalarda, dibe değdirerek; alacakaranlık ve gece.|Hop along hard drop-offs at dusk and at night.
+turna|Kaşık, döner kaşık, 9–15 cm sahte, ölü yem balığı (iç suda canlı balık yem yasak)|Spoons, spinners, 9–15 cm lures, dead bait (live fish are forbidden as bait inland)|2,4 m 10–40 g spin, 0,14+ ip, çelik köstek|2.4 m 10–40 g spinning rod, 0.14+ braid, wire leader|Sazlık ağızlarında duraklayarak sarın; sonbahar en iyisi.|Stop-and-go along reed edges; best in autumn.
+sudak|7–12 cm silikon, ölü küçük balık (canlısı yasak)|7–12 cm soft baits, small dead fish (live ones are forbidden)|2,4 m 5–25 g spin, 0,12 ip, 0,28 florokarbon|2.4 m 5–25 g spinning rod, 0.12 braid, 0.28 fluorocarbon|Sert dipli kırılmalarda, dibe değdirerek; alacakaranlık ve gece.|Hop along hard drop-offs at dusk and at night.
 tlevrek|Solucan, 3–5 cm silikon, küçük döner kaşık|Worms, 3–5 cm soft baits, small spinners|2,1 m 1–10 g hafif spin, 0,08–0,10 ip|2.1 m 1–10 g light rod, 0.08–0.10 braid|Batık dal ve iskele çevresinde sürü halinde.|Shoals around sunken branches and jetties.
-yayin|Canlı balık, solucan demeti, sülük|Live fish, bunches of worms, leeches|Güçlü kamış, 0,50+ misina, 4/0–8/0 iğne|Strong rod, 0.50+ line, 4/0–8/0 hooks|Sıcak yaz geceleri, derin çukur ve eski dere yataklarında.|Warm summer nights, deep holes and old river beds.
+yayin|Solucan demeti, sülük, ölü balık (canlısı yasak)|Bunches of worms, leeches, dead fish (live ones are forbidden)|Güçlü kamış, 0,50+ misina, 4/0–8/0 iğne|Strong rod, 0.50+ line, 4/0–8/0 hooks|Sıcak yaz geceleri, derin çukur ve eski dere yataklarında.|Warm summer nights, deep holes and old river beds.
 kadife|Solucan, mısır, ekmek|Worms, corn, bread|Hafif şamandıra, 0,18–0,22 misina, No 8–10 iğne|Light float, 0.18–0.22 line, no. 8–10 hook|Bitkili, durgun kenarlarda sabah erken.|Weedy still margins, early morning.
 kizilkanat|Ekmek, kurtçuk, solucan|Bread, maggots, worms|Hafif şamandıra, 0,14 misina, No 12–16 iğne|Light float, 0.14 line, no. 12–16 hook|Yüzeye yakın, sazlık önünde.|Near the surface in front of reeds.
 tkefal|Çekirge, ekmek, dut, küçük kaşık|Grasshoppers, bread, mulberries, small spinners|2,1–2,7 m hafif spin, 0,18 misina|2.1–2.7 m light spinning rod, 0.18 line|Akarsu ağızları ve gölgeli kıyılarda, sessizce.|Inflows and shaded banks, quietly.
 siraz|Hamur, solucan, yosun|Dough, worms, algae|Hafif dip takımı, 0,18–0,22 misina|Light bottom rig, 0.18–0.22 line|Taşlı dipte, akarsu girişlerinde.|Stony bottoms and inflows.
 biyikli|Solucan, peynir, hamur|Worms, cheese, dough|Dip takımı, 0,22–0,28 misina|Bottom rig, 0.22–0.28 line|Akıntılı, çakıllı kesimlerde.|Gravel with some current.
 gokkusagi|Alabalık hamuru, solucan, 2–5 g kaşık|Trout dough, worms, 2–5 g spoons|1,8–2,1 m UL kamış, 0,14–0,16 misina|1.8–2.1 m UL rod, 0.14–0.16 line|Soğuk aylarda yavaş sarın; barajda kafeslerden kaçanlar çevrede kalır.|Slow retrieve in the cold months; escapees stay near the fish farms.
-alabalik|Solucan, sinek, 1–4 g döner kaşık|Worms, flies, 1–4 g spinners|1,6–2 m UL ya da sinek takımı, iğne tırnağı ezik|1.6–2 m UL or fly gear, barbless hook|Akıntıya karşı yürüyün; tutup bırakın.|Walk upstream; catch and release.
+alabalik|Akarsuda yalnız yapay yem: sinek, 1–4 g döner kaşık; gölde solucan da olur|Rivers: artificial bait only, flies, 1–4 g spinners; in lakes worms too|1,6–2 m UL ya da sinek takımı, iğne tırnağı ezik|1.6–2 m UL or fly gear, barbless hook|Akıntıya karşı yürüyün; tutup bırakın.|Walk upstream; catch and release.
 gumus|Çok ince iğne, hamur|Tiny hooks, dough|Hafif kamış, No 16–18 iğne|Light rod, no. 16–18 hook|İskelelerde sürü halinde; iyi yem balığı.|Shoals at jetties; good bait.
 incikefali|Hamur, küçük kaşık|Dough, small spinners|Hafif kamış, 0,16 misina|Light rod, 0.16 line|Yalnızca Van Gölü havzasında yaşar; ilkbaharda derelere göçerken yasaktır.|Lives only in the Lake Van basin; closed during its spring run.
 yilan|—|—|—|—|Avlanması yasaktır. Takılırsa misinayı kesip bırakın.|May not be caught. Cut the line and release it.
@@ -221,12 +222,12 @@ DAM_TR = "İçme suyu barajı: akaryakıtlı motor yasak, su alma yapısına 300
 DAM_EN = "Drinking-water reservoir: no fuel engines, keep 300 m from the intake; the operator's protection rules apply too."
 WATER = f"""
 karadeniz|sea|Karadeniz|Black Sea|42.0,32.0|27.5,40.9,42,47|hamsi istavrit palamut lufer mezgit kalkan barbunya zargana kefal levrek iskorpit minekop pisi lipsoz|Tuzluluğu düşük; 150–200 m'nin altı oksijensizdir, balık üstte yaşar. Hamsi kışın, palamut ve lüfer sonbaharda.|Low salinity; below 150–200 m there is no oxygen, so fish live above. Anchovy in winter, bonito and bluefish in autumn.||
-bogaz|sea|İstanbul Boğazı|Bosphorus|41.12,29.07|28.965,40.99,29.17,41.25|lufer palamut istavrit levrek kefal zargana izmarit iskorpit kolyoz hamsi mezgit karagoz kalamar|Üstte Karadeniz'den, altta Marmara'dan akan iki akıntı. Göç balıkları eylül–aralıkta geçer.|Two currents: Black Sea water above, Marmara water below. Migrating fish pass from September to December.|Gemi trafiği ve akıntı güçlü; askerî ve yasak bölgelere yaklaşmayın.|Heavy shipping and strong currents; keep away from military and closed zones.
+bogaz|sea|İstanbul Boğazı|Bosphorus|41.12,29.07|28.965,40.99,29.17,41.25|lufer palamut istavrit levrek kefal zargana izmarit iskorpit kolyoz hamsi mezgit karagoz kalamar|Üstte Karadeniz'den, altta Marmara'dan akan iki akıntı. Göç balıkları eylül–aralıkta geçer.|Two currents: Black Sea water above, Marmara water below. Migrating fish pass from September to December.|Gemilerin trafik ayırım şeridinde avlanmak yasak (Eylül 2026). Akıntı güçlü; askerî ve yasak bölgelere yaklaşmayın.|Fishing in the ships' traffic lanes is forbidden (since September 2026). Strong currents; keep away from military and closed zones.
 marmara|sea|Marmara Denizi|Sea of Marmara|40.72,28.2|26.9,40.3,30.0,41.08|istavrit lufer palamut mezgit levrek kefal karagoz izmarit barbunya tekir dil zargana sardalya kirlangic iskorpit kalamar trakonya bakalyaro uskumru pisi lipsoz|Üst 20–25 m Karadeniz suyu, altı tuzlu Akdeniz suyu; kuzeydeki çukurlar 1.200 m'yi aşar. Lüfer ve palamut sonbaharda, mezgit kışın.|The top 20–25 m are Black Sea water, below it is salty Mediterranean water; the northern basins pass 1,200 m. Bluefish and bonito in autumn, whiting in winter.||
 izmit|sea|İzmit Körfezi|Gulf of İzmit|40.73,29.6|29.32,40.66,29.96,40.82|istavrit kefal mezgit izmarit levrek lufer zargana tekir|Sanayi ve liman trafiği yoğun; doğu ucu sığ ve durgundur.|Busy with industry and ports; the eastern end is shallow and still.|Osmangazi Köprüsü ayaklarına 500 m'den fazla yaklaşmak yasak. Kirli kesimlerden tutulan balığı yemeyin.|Keep 500 m from the Osmangazi Bridge piers. Don't eat fish from polluted stretches.
 gemlik|sea|Gemlik Körfezi|Gulf of Gemlik|40.4,28.9|28.6,40.33,29.2,40.52|istavrit mezgit karagoz tekir izmarit levrek lufer kalamar|Güney kıyısı çabuk derinleşir.|The south shore drops off quickly.||
 erdek|sea|Erdek ve Bandırma Körfezi|Erdek and Bandırma bays|40.4,27.8|27.4,40.3,28.15,40.55|cipura karagoz levrek istavrit tekir barbunya dil kalamar supya|Kumlu, erişteli sığlıklar; Kapıdağ'ın kuzeyi taşlık.|Sand and seagrass shallows; rocky north of Kapıdağ.||
-canakkale|sea|Çanakkale Boğazı|Dardanelles|40.15,26.4|26.13,39.98,26.95,40.5|lufer palamut kolyoz sardalya istavrit levrek cipura karagoz sinarit kalamar akya|Güçlü akıntı; Ege ve Marmara balıkları birlikte bulunur.|Strong current; Aegean and Marmara fish together.|Gemi trafiği yoğun; askerî yasak bölgeler var.|Heavy shipping; military zones.
+canakkale|sea|Çanakkale Boğazı|Dardanelles|40.15,26.4|26.13,39.98,26.95,40.5|lufer palamut kolyoz sardalya istavrit levrek cipura karagoz sinarit kalamar akya|Güçlü akıntı; Ege ve Marmara balıkları birlikte bulunur.|Strong current; Aegean and Marmara fish together.|Gemilerin trafik ayırım şeridinde ve 1915 Çanakkale Köprüsü çevresinde avlanmak yasak (Eylül 2026); askerî yasak bölgeler var.|Fishing in the ships' traffic lanes and around the 1915 Çanakkale Bridge is forbidden (since September 2026); military zones.
 saros|sea|Saros Körfezi|Gulf of Saros|40.5,26.5|25.9,40.3,26.95,40.75|cipura karagoz sargoz mercan sinarit levrek melanur barbunya kalamar supya sarikuyruk ahtapot bakalyaro lipsoz|Temiz, akıntıyla kendini yenileyen körfez; ortası 600 m'yi aşar.|Clean, current-flushed gulf; over 600 m deep in the middle.||
 ege|sea|Ege Denizi|Aegean Sea|38.6,26.2|25,36.6,28.3,40.75|cipura levrek karagoz sargoz mercan mirmir melanur barbunya tekir sardalya kolyoz kupes sinarit akya sarikuyruk lagos kalamar supya ahtapot iskorpit orfoz bakalyaro uskumru lipsoz|Girintili kıyı, erişte çayırları ve taşlıklar: tür çeşitliliği yüksek.|Indented coast, seagrass meadows and rocks: many species.||
 izmirk|sea|İzmir Körfezi|Gulf of İzmir|38.5,26.85|26.6,38.33,27.18,38.75|cipura levrek kefal sardalya kupes karagoz mirmir barbunya supya kalamar istavrit|Orta ve dış körfez balıkça zengin; Gediz ağzı sığ ve bulanık.|The middle and outer gulf are rich; shallow and murky off the Gediz mouth.|İç körfez (İnciraltı–Bostanlı hattının doğusu) avcılığa kapalıdır.|The inner bay (east of the İnciraltı–Bostanlı line) is closed to fishing.
@@ -271,7 +272,7 @@ m_manavgat|spot|Manavgat ağzı – Side|Manavgat mouth – Side|36.74,31.49||le
 m_alanya|spot|Alanya|Alanya|36.53,31.98||mercan lagos lambuka yaziliorkinos kupes sarikuyruk|Kale burnu ve açıkta lambuka.|The castle point; mahi-mahi offshore.||
 m_finike|spot|Finike – Kaş|Finike – Kaş|36.2,29.9||lagos sinarit sarikuyruk mercan lambuka orfoz|Derin, taşlık ve berrak.|Deep, rocky, clear.|Kaş–Kekova özel koruma bölgesinde ayrı kurallar vardır.|The Kaş–Kekova protected area has its own rules.
 sapanca|lake|Sapanca Gölü|Lake Sapanca|=Sapanca Gölü|~55 m|turna yayin sazan tlevrek kizilkanat kadife tkefal gumus havuz|Kuzey ve batıdaki sazlıklar turna ve sazan, derin orta kesim yayın verir.|Pike and carp along the northern and western reeds, catfish in the deep middle.|İSU su alma yapılarının 300 m çevresi kapalıdır; akaryakıtlı motor yasak.|Closed within 300 m of the water intakes; no fuel engines.
-iznik|lake|İznik Gölü|Lake İznik|=İznik Gölü|~80 m|gumus sazan yayin tkefal kizilkanat havuz|Türkiye'nin 5. büyük doğal gölü; gümüş balığı boldur.|The country's fifth-largest natural lake; full of sand smelt.||
+iznik|lake|İznik Gölü|Lake İznik|=İznik Gölü|65–80 m|gumus sazan yayin tkefal kizilkanat havuz|Türkiye'nin 5. büyük doğal gölü; gümüş balığı boldur.|The country's fifth-largest natural lake; full of sand smelt.||
 uluabat|lake|Uluabat Gölü|Lake Uluabat|=Uluabat Gölü|~3 m|turna sazan yayin kizilkanat havuz kadife|Çok sığ ve bulanık; ilkbaharda su yükselince sazlıklar.|Very shallow and murky; the reeds when the water rises in spring.|Ramsar alanı: kuş üreme bölgelerine girmeyin.|Ramsar site: stay out of the bird breeding areas.
 manyas|lake|Manyas (Kuş) Gölü|Lake Manyas (Kuş)|=Manyas Kuşgölü|~4 m|sazan turna yayin havuz kizilkanat|Sığ, besince zengin.|Shallow and rich.|Kuş Cenneti millî parkında avlanılmaz.|No fishing in the Kuşcenneti national park.
 bcekmece|lake|Büyükçekmece Gölü|Lake Büyükçekmece|=Büyükçekmece Gölü|~8 m|sazan turna sudak kizilkanat havuz kefal|Bentle denizden ayrılmış sığ göl.|Shallow lake cut off from the sea by a dam.|{DAM_TR}|{DAM_EN}
@@ -315,8 +316,8 @@ egirdir|lake|Eğirdir Gölü|Lake Eğirdir|=Eğirdir Gölü|~14 m|sudak sazan gu
 beysehir|lake|Beyşehir Gölü|Lake Beyşehir|=Beyşehir Gölü|~9 m|sudak sazan kadife turna havuz gumus tkefal|Türkiye'nin en büyük tatlı su gölü.|The country's largest freshwater lake.|Bir bölümü millî parktır.|Partly a national park.
 kovada|lake|Kovada Gölü|Lake Kovada|=Kovada Gölü|~7 m|sudak sazan havuz|Eğirdir'in sularını alır.|Receives water from Eğirdir.|Millî parktır.|A national park.
 burdur|lake|Burdur Gölü|Lake Burdur|=Burdur Gölü|~60 m||Tuzlu ve sodalı; yalnızca küçük, korunan dişli sazancık yaşar.|Salty and alkaline; only a small protected killifish lives here.|Avlanacak balık yoktur.|Nothing to fish for.
-salda|lake|Salda Gölü|Lake Salda|=Salda Gölü|~184 m||Türkiye'nin en derin göllerinden; suyu magnezyumlu.|One of the country's deepest lakes, rich in magnesium.|Özel çevre koruma bölgesidir.|A special protection area.
-isikli|lake|Işıklı Gölü|Lake Işıklı|=Işıklı Gölü|~7 m|turna sazan kadife kizilkanat tkefal|Sazlıklı; turnasıyla bilinir.|Reedy; known for pike.||
+salda|lake|Salda Gölü|Lake Salda|=Salda Gölü|~184 m||Türkiye'nin en derin göllerinden; suyu magnezyumlu.|One of the country's deepest lakes, rich in magnesium.|Avcılığa tamamen kapalıdır; özel çevre koruma bölgesidir.|Fully closed to fishing; a special protection area.
+isikli|lake|Işıklı Gölü|Lake Işıklı|=Işıklı Gölü|~7 m|turna sazan kadife kizilkanat tkefal|Sazlıklı; turnasıyla bilinir.|Reedy; known for pike.|Yüzer adalara çıkarak avlanmak yasaktır.|Fishing from the floating islands is forbidden.
 eber|lake|Eber Gölü|Lake Eber|=Eber Gölü|~3 m|turna sazan|Yüzen saz adaları.|Floating reed islands.||
 porsuk|lake|Porsuk Barajı|Porsuk Reservoir|=Porsuk Baraj Gölü|~45 m|sazan turna tkefal havuz|Eskişehir–Kütahya arasında.|Between Eskişehir and Kütahya.|{DAM_TR}|{DAM_EN}
 van|lake|Van Gölü|Lake Van|=Van Gölü|~450 m|incikefali|Sodalı; yalnızca inci kefali yaşar.|Soda lake; only the pearl mullet lives here.||
@@ -326,6 +327,47 @@ keban|lake|Keban Barajı|Keban Reservoir|=Keban Baraj Gölü|~155 m|sazan biyikl
 ataturk|lake|Atatürk Barajı|Atatürk Reservoir|=Atatürk Baraj Gölü|~160 m|sazan yayin biyikli siraz havuz|Türkiye'nin en büyük baraj gölü.|The country's largest reservoir.||
 seyhan|lake|Seyhan Barajı|Seyhan Reservoir|=Seyhan Baraj Gölü|~45 m|sazan sudak yayin havuz tkefal|Adana kent merkezinde.|In the city of Adana.||
 """
+
+
+# seas whose months the İzmir market corrects; the others take İstanbul's. Without numbers of their own the south's are the Aegean's
+AEGEAN = ("ege", "akdeniz", "antalyak")
+# the pelagic and trawled fish: hardly landed from mid-April to August, when the big boats must stay in port, whether there are any or not
+SHUT = "lufer palamut istavrit hamsi sardalya kolyoz mezgit tekir barbunya bakalyaro kirlangic kalamar supya".split()
+# trap nets on the Bosphorus shore caught bluefish all through April–June 2019 (11 and 30 % of the catch; İstanbul University thesis 61077)
+SPRING = {"lufer": {"bogaz": {4: 4, 5: 5, 6: 4}}}
+
+
+def corrected(i, own, at, market):
+    """The guessed months (and the seas' own), each moved towards the market's numbers as far as those deserve."""
+    e = market.get(i, {})
+    def mix(months, seen, weight, skip=()):
+        # the root: a tenth of the catch does not mean a tenth of the chance to find one
+        v = [int(c) if m in skip else (1 - weight) * int(c) + weight * 9 * x ** .5 for m, (c, x) in enumerate(zip(months, seen))]
+        top = max(map(int, months)) / max(v)
+        return "".join(str(min(9, round(x * top))) for x in v)
+    new, seas = own, dict(at)
+    if "istanbul" in e and e["years"] >= .6:  # else the single years disagree too much
+        w, skip = .6 * e["years"], range(4, 8) if i in SHUT else ()
+        new = mix(own, e["istanbul"], w, skip)
+        seas = {k: v if k in AEGEAN or k == "canakkale" else mix(v, e["istanbul"], w, skip) for k, v in seas.items()}
+    if "izmir" in e:
+        for k in AEGEAN:
+            seas[k] = mix(at.get(k, at.get("ege", own)), e["izmir"], .5)
+    elif new != own:
+        for k in AEGEAN:
+            seas.setdefault(k, own)
+    for k, v in SPRING.get(i, {}).items():
+        seas[k] = "".join(str(max(int(c), v.get(m + 1, 0))) for m, c in enumerate(seas[k]))
+    return new, {k: v for k, v in seas.items() if v != new}
+
+
+def best(months):
+    """The longest run of months at least three quarters as good as the best: "9-12"."""
+    v = [int(c) * 4 >= max(map(int, months)) * 3 for c in months]
+    if sum(v) > 10:
+        return "1-12"
+    n, a = max((next(n for n in range(12) if not v[(a + n) % 12]), -a) for a in range(12))
+    return f"{1 - a}-{(n - a - 1) % 12 + 1}"
 
 
 def outline(lakes, want):
@@ -406,12 +448,24 @@ def main():
     active = {r[0]: r[1:] for r in rows(ACTIVE)}
     when = dict(x.split(":") for x in WHEN.split())
     how = {r[0]: r[1:] for r in rows(HOW)}
+    market = json.loads((Path(__file__).parent / "market.json").read_text())
     fish = {}
-    for i, tr, en, la, sea, size, most, closed, best, deep in rows(FISH):
+    for i, tr, en, la, sea, size, most, closed, good, deep in rows(FISH):
         bt, be, gt, ge, ht, he = how.pop(i)
-        fish[i] = {"tr": tr, "en": en, "la": la, "sea": sea == "s", "size": size, "most": most, "closed": closed, "best": best, "deep": deep,
+        own, at = active[i][0], dict(x.split(":") for x in active.pop(i)[1:])
+        months, seas = corrected(i, own, at, market) if i in market else (own, at)
+        if months != own:
+            best_ = best(months)
+        else:
+            best_ = good
+        if months != own or best_ != good:
+            print(f"  {i}: {own} → {months}, {good} → {best_}", seas.get("ege", ""))
+        e = market.get(i, {})
+        fish[i] = {"tr": tr, "en": en, "la": la, "sea": sea == "s", "size": size, "most": most, "closed": closed, "best": best_, "deep": deep,
                    "bait": [be, bt], "gear": [ge, gt], "how": [he, ht],
-                   "months": active[i][0], "months_at": dict(x.split(":") for x in active.pop(i)[1:]), "bottom": sea == "s" and i not in PELAGIC.split(), "when": when[i]}
+                   "months": months, "months_at": seas, "bottom": sea == "s" and i not in PELAGIC.split(), "when": when[i]}
+        if e.get("swing", 0) >= 8 and e["tonnes"] > 300:  # the catch, not only the fishing, changes from year to year
+            fish[i]["swing"] = round(e["swing"])
     assert not how and not active, (how.keys(), active.keys())
     waters = []
     for i, kind, tr, en, at, box, names, at_, ae, rt, re in ([*r[:5], *r[5:]] for r in rows(WATER)):

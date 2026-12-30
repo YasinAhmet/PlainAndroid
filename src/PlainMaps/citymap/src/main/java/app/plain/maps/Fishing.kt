@@ -19,6 +19,8 @@ class Fishing(json: String) {
         val bottom: Boolean,
         /** When it feeds: 'd'awn and dusk, 'n'ight, 'g' daytime, 'a'ny time; and '~' if it likes a moving sea, '-' a calm one. */
         val time: Char, val waves: Char,
+        /** How many times the worst year's catch the best one's was, where that is much; else 0. */
+        val swing: Int,
     )
 
     class Water(
@@ -54,7 +56,7 @@ class Fishing(json: String) {
             m[k] = Fish(k, name(it), it.getString("la"), it.getBoolean("sea"), it.getString("size"), it.getString("most"), it.getString("closed"),
                 it.getString("best"), it.getString("deep"), two(it.getJSONArray("bait")), two(it.getJSONArray("gear")), two(it.getJSONArray("how")),
                 it.getString("months"), it.getJSONObject("months_at").let { a -> a.keys().asSequence().associateWith { n -> a.getString(n) } }, it.getBoolean("bottom"),
-                it.getString("when")[0], it.getString("when").getOrElse(1) { ' ' })
+                it.getString("when")[0], it.getString("when").getOrElse(1) { ' ' }, it.optInt("swing"))
         }
         fish = m
         val w = o.getJSONArray("waters")
@@ -124,9 +126,13 @@ class Fishing(json: String) {
 
         fun word(chance: Int) = when { chance >= 70 -> tr("very good", "çok iyi"); chance >= 45 -> tr("good", "iyi"); chance >= 20 -> tr("poor", "zayıf"); else -> tr("hardly any", "yok gibi") }
 
-        /** The closed season's dates at a place: the carp family's differ by province (table 6 of the communiqué). */
-        fun season(f: Fish, lat: Double, lon: Double): String =
-            if (f.closed != "cyp") f.closed else if (lat < 37.6 || lat < 39.3 && lon < 29.0) "1.3-31.5" else "15.3-15.6"
+        /** The closed season's dates at a place: the carp family's differ by province (table 6 of the communiqué as changed in 2026), roughly. */
+        fun season(f: Fish, lat: Double, lon: Double): String = if (f.closed != "cyp") f.closed else when {
+            lon > 40.9 && lat > 37.9 -> "15.5-15.8"  // Van, Kars, Ardahan …
+            lon > 37.2 && lat > 37.25 || lon > 34.9 && lat > 38.6 -> "15.4-15.7"  // Elazığ, Sivas, Samsun …
+            lat < 37.25 || lat < 39.3 && lon < 29.3 || lat < 38.0 && lon in 34.7..36.5 || lat in 37.75..38.4 && lon < 29.97 -> "1.3-31.5"  // the south and west
+            else -> "15.3-15.6"
+        }
 
         /** Is [day].[month] within "15.4-15.6" or "15.12-31.3" (both ends count)? */
         fun closedOn(season: String, day: Int, month: Int): Boolean {

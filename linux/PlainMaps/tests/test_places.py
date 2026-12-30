@@ -194,10 +194,23 @@ class Guide(unittest.TestCase):
         izmir, sapanca = (38.4, 27.1), (40.7, 30.2)
         self.assertEqual([f("cyp").closed_now(*p, day=(5, 3)) for p in (izmir, sapanca)], [True, False])
         self.assertEqual([f("cyp").closed_now(*p, day=(10, 6)) for p in (izmir, sapanca)], [False, True])
+        keban, van, isikli = (38.8, 39.0), (38.6, 42.9), (38.2, 29.9)
+        self.assertEqual([f("cyp").season_text(*p)[:2] for p in (keban, van, isikli, sapanca)], ["15", "15", "1 ", "15"])
+        self.assertEqual([f("cyp").closed_now(*p, day=(1, 7)) for p in (keban, van, isikli, sapanca)], [True, True, False, False])
+        self.assertEqual([f("cyp").closed_now(*p, day=(1, 5)) for p in (keban, van, isikli, sapanca)], [True, False, True, True])
         self.assertEqual([f("", "10-3").in_season(m) for m in (9, 10, 1, 3, 4)], [False, True, True, True, False])
         self.assertEqual(f("").most_text(), "1 fish a day")
         for x in self.g.fish.values():
             x.season_text(), x.best_text(), x.closed_now(), x.in_season()
+
+    def test_carps_by_province(self):
+        """Every lake of the guide against table 6 of the communiqué (as changed by 2026/26)."""
+        special = {"1.3-31.5": "gumuldur golcukode beydag guzelhisar demirkopru marmarag bafa koycegiz oymapinar manavgatb alakir dim isikli seyhan",
+                   "15.4-15.7": "keban hazar ataturk", "15.5-15.8": "van cildir"}
+        of = {i: s for s, l in special.items() for i in l.split()}
+        for w in self.g.waters:
+            if w.kind == "lake":
+                self.assertEqual(fishing.carps(w.lat, w.lon), of.get(w.id, "15.3-15.6"), w.id)
 
     def test_order(self):
         w = next(w for w in self.g.waters if w.id == "marmara")

@@ -6,7 +6,8 @@
 No open survey of these lakes' beds exists, so nearly all of this is an ESTIMATE, made the way GLOBathy does it (Khazaei et al. 2022, after
 Hollister and Milstead 2010): the bed falls with the distance to the shore to the lake's known greatest depth, and as steeply as its mean depth
 asks for. A reservoir is besides deepest at its dam. The dam is where the land just outside the shore lies lowest.
-Two valleys were flooded only after the Shuttle measured them (February 2000), so their beds are measured: MEASURED.
+Two valleys were flooded only after the Shuttle measured them (February 2000), so their beds are measured: MEASURED. Estimated like the others
+from their greatest and mean depth, they come out wrong by 21 % (Beydağ, 2 m) and 23 % (Dim, 12 m) of the mean depth on average.
 
 Format (little endian): "PML1", u16 lakes, then per lake f32 west, f32 north, f32 degrees per cell across and down, u16 columns, u16 rows,
 u8 measured, u32 offset, u32 length. The cells are packed like depth.bin's (build_depth.py): depth = v² / 20 metres, 0 is outside.
@@ -31,6 +32,7 @@ HERE = Path(__file__).resolve().parent.parent
 # id | greatest depth | mean depth | n(atural) or d(am) | deeper towards the east, the south (-1 … 1)
 # Lakes: published surveys and reference works. Reservoirs: the dam's height above the river less some metres, mean = volume / area,
 # both checked against the terrain below the dam; the water stands lower in dry years.
+# Demirköprü and Seyhan: the map shows them at low water, 17 of 48 and 37 of 68 km², so the full lake's mean depth does not fit them.
 LAKES = """
 sapanca|54|30|n|0,.2
 iznik|80|38|n|0,.5
@@ -39,37 +41,37 @@ manyas|4|2|n
 bcekmece|8.5|4.5|n|0,.3
 kcekmece|20|9|n
 terkos|11|5|n
-omerli|46|12.5|d
-darlik|48|17|d
+omerli|46|16.7|d
+darlik|48|19|d
 alibey|22|8|d
 sazlidere|21|7.7|d
 elmali|28|9|d
 yuvacik|88|28|d
-poyrazlar|8|3.5|n
+poyrazlar|8|3|n
 taskisigi|5|2.5|n
 abant|18|8|n
 mogan|4|2.8|n
-eymir|5.5|3.3|n
+eymir|5.5|3.8|n
 kurtbogazi|42|15|d
 camlidere|98|38|d
 asartepe|32|11|d
 sariyar|78|23|d
 gokcekaya|110|45|d
-hirfanli|62|21|d
+hirfanli|62|22.7|d
 kesikkopru|42|14|d
 kapulukaya|44|13.5|d
 tuz|.8|.4|n
 gumuldur|44|13|d
 golcukode|8|4|n
 beydag|0|0|d
-guzelhisar|70|25|d
+guzelhisar|70|27|d
 demirkopru|60|19|d
 bafa|21|10|n
 koycegiz|32|14|n
 oymapinar|150|62|d
 manavgatb|26|10|d
 karacaoren1|75|26|d
-karacaoren2|44|19|d
+karacaoren2|44|20.5|d
 alakir|40|17|d
 dim|0|0|d
 egirdir|13|7|n

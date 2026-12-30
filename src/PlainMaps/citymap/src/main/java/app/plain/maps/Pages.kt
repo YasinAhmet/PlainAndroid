@@ -241,6 +241,7 @@ class FishPages(private val a: MainActivity) {
             addView(if (shut) badge("⛔", tr("closed", "yasak"), C.RED) else badge(percent(n), Fishing.word(n) + tr(" now", ""), Fishing.color(n)))
         })
         v.add(FishArt.Months(a, IntArray(12) { Fishing.chance(x, 15, it + 1, near) }, BooleanArray(12) { Fishing.closedOn(season, 15, it + 1) }, day.second))
+        if (x.swing > 0) v.add(a.note(tr("Changes a lot from year to year: between 2014 and 2025 the best year brought ${x.swing} times as much to İstanbul's fish market as the worst.", "Yıldan yıla çok değişir: 2014–2025 arasında İstanbul balık haline en iyi yılda en kötü yılın ${x.swing} katı geldi.")))
         if (!shut && Fishing.depthFit(x, s.depth) < .6f) v.add(a.note(tr("The month is counted together with the depth you tapped (${DepthGrid.text(s.depth)}), which does not suit it.", "Yüzdede dokunduğunuz yerin derinliği de (${DepthGrid.text(s.depth)}) hesaba katıldı; bu balık için uygun değil.")))
         fun info(k: String, value: String, color: Int = C.TEXT) {
             if (value.isBlank()) return
@@ -293,8 +294,8 @@ class FishPages(private val a: MainActivity) {
     }
 
     private fun source() = a.note(tr(
-        "Sizes, limits and closed seasons: amateur fishing communiqué 6/2 (no. 2024/21, Official Gazette of 11 August 2024). Rules change: check the current communiqué before you fish. " +
+        "Sizes, limits and closed seasons: amateur fishing communiqué 6/2 (no. 2024/21, changed by 2026/26 on 16 September 2026). Rules change: check the current communiqué before you fish. " +
             "Which fish live where, months, percentages and gear are general knowledge, not a survey. Lake depths are estimates; sea depth: EMODnet Bathymetry. Not for navigation. The fish are drawings: don't rely on them alone to tell venomous or protected species.",
-        "Boy, adet ve yasak dönemler: 6/2 numaralı Amatör Amaçlı Su Ürünleri Avcılığı Tebliği (2024/21, Resmî Gazete 11.08.2024). Kurallar değişir; ava çıkmadan güncel tebliğe bakın. " +
+        "Boy, adet ve yasak dönemler: 6/2 numaralı Amatör Amaçlı Su Ürünleri Avcılığı Tebliği (2024/21; 16.09.2026 tarihli 2026/26 değişikliğiyle). Kurallar değişir; ava çıkmadan güncel tebliğe bakın. " +
             "Hangi balığın nerede olduğu, aylar, yüzdeler ve ekipman genel bilgidir, ölçüm değildir. Göl derinlikleri tahmindir; deniz derinliği: EMODnet Bathymetry. Seyir için kullanılmaz. Balık görselleri çizimdir: zehirli ya da korunan türleri ayırırken yalnızca onlara güvenmeyin."))
 }
