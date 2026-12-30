@@ -54,7 +54,7 @@ class Fish:
     @property
     def both(self):
         """Both names side by side, the app's language first."""
-        return f"{self.name} · {tr(*self.names[::-1])}"
+        return " · ".join(dict.fromkeys((self.name, tr(*self.names[::-1]))))
 
     @property
     def forbidden(self):
@@ -159,7 +159,7 @@ class Article:
 
     @property
     def both(self):
-        return f"{self.name} · {tr(*self.names[::-1])}"
+        return " · ".join(dict.fromkeys((self.name, tr(*self.names[::-1]))))
 
 
 def carps(lat, lon):

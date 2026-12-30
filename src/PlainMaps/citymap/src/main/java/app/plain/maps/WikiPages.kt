@@ -130,7 +130,7 @@ class WikiPages(private val a: MainActivity) {
 
     private fun article(x: Fishing.Article) {
         val kind = when (x.kind) { "bait" -> tr("Bait", "Yem"); "lure" -> tr("Lure", "Yapay yem"); "rig" -> tr("Rig", "Takım"); else -> tr("Skill", "Teknik") }
-        a.header(android.text.SpannableString("${x.name} · ${x.other}").apply { setSpan(android.text.style.ForegroundColorSpan(C.DIM), x.name.length, length, 0) }, kind, lines = 2)
+        a.header(android.text.SpannableString(if (x.name == x.other) x.name else "${x.name} · ${x.other}").apply { setSpan(android.text.style.ForegroundColorSpan(C.DIM), x.name.length, length, 0) }, kind, lines = 2)
         val (steps, keep) = when (x.kind) {
             "bait" -> tr("Putting it on the hook", "İğneye nasıl takılır?") to tr("Finding and keeping it", "Bulma ve saklama")
             "lure" -> tr("Tying and working it", "Nasıl bağlanır ve oynatılır?") to tr("Choosing one", "Seçerken")

@@ -1414,7 +1414,7 @@ def igne(cv):
             e = c.text_extents(t); c.move_to(x + 30 * k + 14 - e.width / 2, 140); c.show_text(t)
         b, m = kit.mask(cv, word)
         cv.over(b, np.zeros(3, np.float32) + rgb("2B2F33"), m)
-    return [(330, 45, "Göz: misina buraya", "Eye: the line goes here"), (330, 250, "Sap", "Shank"), (430, 535, "Kıvrım", "Bend"), (522, 330, "Tırnak: ezilirse balık kolay bırakılır", "Barb: flatten it for easy release"), (790, 60, "Numara büyüdükçe iğne küçülür; 1/0'dan sonra büyür", "Higher number, smaller hook; from 1/0 it grows")]
+    return [(330, 45, "Göz: misina buraya", "Eye: the line goes here"), (330, 250, "Sap", "Shank"), (430, 535, "Kıvrım", "Bend"), (522, 330, "Tırnak: ezilirse balık kolay bırakılır", "Barb: flatten it for easy release"), (882, 235, "Numara büyüdükçe iğne küçülür; 1/0'dan sonra büyür", "Higher number, smaller hook; from 1/0 it grows")]
 
 
 # ---- the bread rigs of the grey mullet, and what else hangs between rod and fish

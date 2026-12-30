@@ -15,6 +15,9 @@ import android.view.View
 import app.plain.lang.tr
 import org.json.JSONObject
 import java.util.concurrent.Executors
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
 
 /** The fish's pictures and what to look at in them (shared/maps/fish, drawn by tools/build_fish_art.py). */
 object FishArt {
@@ -53,12 +56,13 @@ object FishArt {
     fun marks(ctx: Context, id: String): List<Mark> {
         val l = tr("en", "tr")
         if (baits == null || baitLang != l) baits = try {
-            val o = JSONObject(ctx.assets.open("fish/baits.json").use { it.readBytes().toString(Charsets.UTF_8) })
-            o.keys().asSequence().associateWith { marks(o.getJSONArray(it)) }
+            marks(ctx.assets.open("fish/baits.json").use { it.readBytes().toString(Charsets.UTF_8) })
         } catch (_: Exception) { emptyMap() }
         baitLang = l
         return baits!![id] ?: emptyList()
     }
+
+    fun marks(json: String): Map<String, List<Mark>> = JSONObject(json).let { o -> o.keys().asSequence().associateWith { marks(o.getJSONArray(it)) } }
 
     private fun marks(m: org.json.JSONArray) = List(m.length()) { i -> m.getJSONArray(i).let { Mark(it.getDouble(0).toFloat(), it.getDouble(1).toFloat(), tr(it.getString(2), it.getString(3))) } }
 
@@ -75,7 +79,10 @@ object FishArt {
         }
     }
 
-    /** Where the marks' numbers go: along the upper or lower edge, whichever is nearer, at least [gap] apart. */
+    /**
+     * Where the marks' numbers go: along the upper or lower edge, whichever is nearer, at least [gap] apart. A number that would cover
+     * a mark there goes beside its own, to the clearest place around it.
+     */
     fun numbers(marks: List<Mark>, w: Float, h: Float, gap: Float): List<Pair<Float, Float>> {
         val x = FloatArray(marks.size) { marks[it].x * w }
         for (up in listOf(true, false)) {
@@ -83,7 +90,32 @@ object FishArt {
             for (k in l.indices) x[l[k]] = maxOf(x[l[k]], if (k == 0) gap * .6f else x[l[k - 1]] + gap)
             for (k in l.indices.reversed()) x[l[k]] = minOf(x[l[k]], if (k == l.size - 1) w - gap * .6f else x[l[k + 1]] - gap)
         }
-        return marks.indices.map { x[it] to if (marks[it].y < .5f) gap * .6f else h - gap * .6f }
+        val at = marks.indices.map { x[it] to if (marks[it].y < .5f) gap * .6f else h - gap * .6f }.toMutableList()
+        val dots = marks.map { it.x * w to it.y * h }
+        for (i in at.indices.filter { i -> dots.any { dist(at[i], it) < gap * .6f } }) {
+            val m = gap * .6f; var best = -1f; val own = dots[i]
+            for (r in floatArrayOf(1.5f, 2.1f)) for (turn in AROUND) {
+                val a = Math.toRadians(turn.toDouble())
+                val q = own.first + r * gap * cos(a).toFloat() to own.second + r * gap * sin(a).toFloat() * if (own.second > h / 2) -1 else 1
+                if (q.first !in m..w - m || q.second !in m..h - m) continue
+                // how much room there is to the other marks and numbers, and beside the line to the mark
+                var room = 1.6f * gap
+                for (k in marks.indices) if (k != i) room = minOf(room, dist(q, at[k]), dist(q, dots[k]), 2 * aside(dots[k], q, own))
+                if (room > best + .01f * gap) { best = room; at[i] = q }
+            }
+        }
+        return at
+    }
+
+    private val AROUND = intArrayOf(35, 145, 0, 180, 60, 120, 90) // degrees up from the ground (down from the surface), the best first
+
+    private fun dist(a: Pair<Float, Float>, b: Pair<Float, Float>) = hypot(a.first - b.first, a.second - b.second)
+
+    /** How far [p] is from the line between [a] and [b]. */
+    private fun aside(p: Pair<Float, Float>, a: Pair<Float, Float>, b: Pair<Float, Float>): Float {
+        val x = b.first - a.first; val y = b.second - a.second
+        val t = (((p.first - a.first) * x + (p.second - a.second) * y) / (x * x + y * y)).coerceIn(0f, 1f)
+        return dist(p, a.first + t * x to a.second + t * y)
     }
 
     /** A fish on its light plate; with numbers where the marks are if [marks] are given. */

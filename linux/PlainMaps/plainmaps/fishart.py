@@ -1,4 +1,5 @@
 """What the fishing pages are drawn with: the pictures (shared/maps/fish), how likely a fish is, and its year in twelve bars."""
+import math
 from collections import OrderedDict
 
 from gi.repository import Gdk, GLib, Graphene, Gsk, Gtk, Pango
@@ -43,7 +44,8 @@ def picture(name, width, then):
 
 
 def numbers(points, w, h, gap):
-    """Where the marks' numbers go: along the upper or lower edge, whichever is nearer, at least [gap] apart."""
+    """Where the marks' numbers go: along the upper or lower edge, whichever is nearer, at least [gap] apart. A number that would cover
+    a mark there goes beside its own, to the clearest place around it."""
     x = [p[0] * w for p in points]
     for up in (True, False):
         l = sorted((i for i, p in enumerate(points) if (p[1] < .5) == up), key=lambda i: x[i])
@@ -51,7 +53,35 @@ def numbers(points, w, h, gap):
             x[i] = max(x[i], x[l[k - 1]] + gap if k else gap * .6)
         for k in range(len(l) - 1, -1, -1):
             x[l[k]] = min(x[l[k]], x[l[k + 1]] - gap if k < len(l) - 1 else w - gap * .6)
-    return [(x[i], gap * .6 if p[1] < .5 else h - gap * .6) for i, p in enumerate(points)]
+    at = [(x[i], gap * .6 if p[1] < .5 else h - gap * .6) for i, p in enumerate(points)]
+    dots = [(p[0] * w, p[1] * h) for p in points]
+    for i in [i for i, a in enumerate(at) if any(math.dist(a, d) < gap * .6 for d in dots)]:
+        (dx, dy), m = dots[i], gap * .6
+        best = None
+        for r in (1.5, 2.1):
+            for turn in AROUND:
+                a = math.radians(turn)
+                q = (dx + r * gap * math.cos(a), dy + r * gap * math.sin(a) * (-1 if dy > h / 2 else 1))
+                if not (m <= q[0] <= w - m and m <= q[1] <= h - m):
+                    continue
+                # how much room there is to the other marks and numbers, and beside the line to the mark
+                room = min([math.dist(q, o) for k, o in enumerate(at) if k != i] + [math.dist(q, o) for k, o in enumerate(dots) if k != i]
+                           + [2 * _aside(o, q, dots[i]) for k, o in enumerate(dots) if k != i] + [1.6 * gap])
+                if best is None or room > best[0] + .01 * gap:
+                    best = room, q
+        if best:
+            at[i] = best[1]
+    return at
+
+
+AROUND = (35, 145, 0, 180, 60, 120, 90)  # degrees up from the ground (down from the surface), the best first
+
+
+def _aside(p, a, b):
+    """How far p is from the line between a and b."""
+    x, y = b[0] - a[0], b[1] - a[1]
+    t = max(0, min(1, ((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (x * x + y * y)))
+    return math.dist(p, (a[0] + t * x, a[1] + t * y))
 
 
 class Plate(Gtk.Widget):
