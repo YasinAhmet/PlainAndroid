@@ -329,14 +329,20 @@ def best(hits, text):
     return there[0] if there else hits[0] if hits else None
 
 
-def places_in(stores, terms, box, limit=3000):
-    """Places in a box whose name has any of these words ("şok" must not match "sokak")."""
-    out = []
+def pack(stores, terms, near, cats=None, limit=1500):
+    """Places whose name or brand has any of these words as a whole ("şok" must not match "sokak"), the nearest first."""
+    terms, (la, lo), out = [n for t in terms if (n := norm(t))], near, []
+    if not terms:
+        return out
+    k = cos(radians(la)) ** 2
+    only = f" AND cat IN ({','.join(map(str, cats))})" if cats is not None else ""
     for s in stores:
-        for r in s.q(_PLACE + " WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ? AND (" + " OR ".join(["' '||norm||' ' LIKE ?"] * len(terms)) + ") LIMIT ?",
-                     box[1], box[3], box[0], box[2], *(f"% {norm(t)} %" for t in terms), limit):
-            out.append(Place(s, *r))
-    return out
+        for r in s.q(f"{_PLACE} WHERE ({' OR '.join(["' '||norm||' ' LIKE ?"] * len(terms))}){only} ORDER BY (lat-?)*(lat-?)+(lon-?)*(lon-?)*? LIMIT ?", *(f"% {t} %" for t in terms), la, la, lo, lo, k, limit):
+            p = Place(s, *r)
+            h = Hit("place", s, p.id, p.title, p.label, p.lat, p.lon, osm.CAT_COLORS[p.cat])
+            h.dist = geo.dist(la, lo, p.lat, p.lon)
+            out.append(h)
+    return sorted(out, key=lambda h: h.dist)[:limit]
 
 
 def open_all():

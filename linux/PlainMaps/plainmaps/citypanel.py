@@ -11,7 +11,7 @@ from .journeypanel import JourneyPages
 from .lang import tr
 from .mapview import Dot, Line
 from .text import norm
-from .widgets import badge, bar, bg, button, dot, dropdown, label, note, row, section, spinner
+from .widgets import badge, bar, bg, button, dot, dropdown, label, note, row, section
 
 _TR = {"Restaurant": "Restoran", "Cafe": "Kafe", "Fast food": "Hızlı yemek", "Bar": "Bar", "Pub": "Pub", "Pharmacy": "Eczane", "Hospital": "Hastane", "Clinic": "Klinik",
        "Doctors": "Doktor", "Dentist": "Diş hekimi", "Veterinary": "Veteriner", "Bank": "Banka", "Atm": "ATM", "Fuel": "Akaryakıt", "Taxi": "Taksi", "Bus station": "Otogar",
@@ -25,7 +25,7 @@ _TR.update(MORE_TR)
 _INFO = (("opening_hours", "Hours", "Saatler"), ("phone", "Phone", "Telefon"), ("contact:phone", "Phone", "Telefon"), ("website", "Website", "Web sitesi"),
          ("contact:website", "Website", "Web sitesi"), ("email", "E-mail", "E-posta"), ("cuisine", "Cuisine", "Mutfak"), ("operator", "Operator", "İşletmeci"),
          ("brand", "Brand", "Marka"), ("wheelchair", "Wheelchair", "Tekerlekli sandalye"), ("internet_access", "Internet", "İnternet"),
-         ("source", "Source", "Kaynak"), ("religion", "Religion", "Din"), ("denomination", "Denomination", "Mezhep"), ("description", "Description", "Açıklama"), ("population", "Population", "Nüfus"))
+         ("name:en", "Name in English", "İngilizce adı"), ("source", "Source", "Kaynak"), ("religion", "Religion", "Din"), ("denomination", "Denomination", "Mezhep"), ("description", "Description", "Açıklama"), ("population", "Population", "Nüfus"))
 
 
 def kind(s):
@@ -87,6 +87,7 @@ class CityPanel(JourneyPages):
                 p.add(row(f["name"], f["lines"].replace(">", " › "), dot(style.ACCENT), rm, lambda f=f: self.open_fav(f)))
         self.win.places.home(p)
         if self.stores:
+            self.win.finders["map"].packs.home(p)
             live = [s for s in self.stores if s.meta.get("live_at")]
             p.add(note(tr("Click a stop, a place or anywhere on the map. Right-click for a journey from or to there.",
                           "Bir durağa, bir yere ya da haritada herhangi bir noktaya tıklayın. Oradan ya da oraya yolculuk için sağ tıklayın.")))
@@ -141,10 +142,15 @@ class CityPanel(JourneyPages):
         def copy():
             Gdk.Display.get_default().get_clipboard().set(f"{lat:.6f}, {lon:.6f}")
             self.win.toast(tr("Coordinates copied", "Koordinatlar kopyalandı"))
+
+        def link():
+            Gdk.Display.get_default().get_clipboard().set(f"https://www.openstreetmap.org/?mlat={lat:.6f}&mlon={lon:.6f}#map=17/{lat:.6f}/{lon:.6f}")
+            self.win.toast(tr("Link copied", "Bağlantı kopyalandı"))
         return bar(button(tr("From here", "Buradan"), lambda: self.set_end("a", lat, lon, name)) if self.stores else None,
                    button(tr("To here", "Buraya"), lambda: self.set_end("b", lat, lon, name)) if self.stores else None,
                    self.win.places.button(lat, lon, name, ref),
-                   button(icon="edit-copy-symbolic", tip=tr("Copy coordinates", "Koordinatları kopyala"), on_click=copy))
+                   button(icon="edit-copy-symbolic", tip=tr("Copy coordinates", "Koordinatları kopyala"), on_click=copy),
+                   button(icon="insert-link-symbolic", tip=tr("Copy a map link", "Harita bağlantısını kopyala"), on_click=link))
 
     # ---------------------------------------------------------------- any point
     def point(self, lat, lon, name=None, more=None, move=False):
@@ -157,7 +163,8 @@ class CityPanel(JourneyPages):
         p.head(name or tr("Around here", "Burada"), more or f"{lat:.5f}, {lon:.5f} · {geo.plus_code(lat, lon)}")
         self.view.set_mark(lat, lon)
         here = [s for s in self.stores if geo.inside(s.area, lat, lon)]
-        self.view.overlay(circle=(lat, lon, 400) if here else None)
+        far = self.win.settings["near"]
+        self.view.overlay(circle=(lat, lon, far) if here else None)
         p.fill(self._actions(lat, lon, name), self.win.places.card(lat, lon))
         if not here:
             c = self.win.city_at(lat, lon)
@@ -165,27 +172,27 @@ class CityPanel(JourneyPages):
                 p.add(note(tr(f"Download {c.label} to see the stops, lines and places here.", f"Buradaki duraklar, hatlar ve yerler için {c.label} şehrini indirin.")), self._cities_button())
             return
         t = p.token
+        g = Adw.ToggleGroup(css_classes=["flat", "kinds"], homogeneous=True, margin_top=6, tooltip_text=tr("How far to look for lines and stops", "Hat ve duraklara ne kadar uzağa bakılsın"))
+        for m in (100, 200, 300, 400):
+            g.add(Adw.Toggle(name=str(m), label=f"{m} m"))
+        g.set_active_name(str(far))
+        g.connect("notify::active-name", lambda *_: (self.win.settings.__setitem__("near", int(g.get_active_name())), GLib.idle_add(lambda: p.again() and False)))
+        p.add(g)
 
         def load():
-            stops, lines, places = [], {}, []
+            stops, lines, places = [], self.lines_near(here, lat, lon, far), []
             for s in here:
-                near = s.stops_near(lat, lon, 400, 120, True)
-                stops += [x for x in near if x[1].name != HAIL]
-                by = {x.id: d for d, x in near}
-                for st, v, i in s.serving(by) if by else ():
-                    v = s.variant(v)
-                    if v and ((k := (v.mode, v.ref)) not in lines or by[st] < lines[k][0]):
-                        lines[k] = by[st], s, v, st
+                stops += [x for x in s.stops_near(lat, lon, far, 120, True) if x[1].name != HAIL]
                 places += s.places_near(lat, lon, 250, 30)
-            return sorted(stops, key=lambda x: x[0]), sorted(lines.values(), key=lambda x: (x[2].mode in (Mode.BUS, Mode.DOLMUS), x[0])), sorted(places, key=lambda x: x[0])
+            return sorted(stops, key=lambda x: x[0]), lines, sorted(places, key=lambda x: x[0])
 
         def done(r, err):
             if t != p.token:
                 return
             stops, lines, places = r or ([], [], [])
             if lines:
-                p.add(section(tr("Lines within 400 m", "400 m içindeki hatlar")))
-                p.add(bar(*(self._chip(s, v, st) for _, s, v, st in lines[:60]), spacing=4))
+                self._web(lines, (lat, lon, far))
+                p.add(*self._line_rows(lines, far))
             seen = set()
             if stops:
                 p.add(section(tr("Stops", "Duraklar")))
@@ -200,6 +207,51 @@ class CityPanel(JourneyPages):
             if err or not (lines or stops or places):
                 p.add(note(err or tr("No stops or places close by.", "Yakında durak ya da yer yok.")))
         bg(load, done)
+
+    def lines_near(self, stores, lat, lon, r):
+        """[(metres, store, variant, stop, next departures, how many are known)] of every line and direction within [r], from its nearest stop. Off the main thread."""
+        now, day = day_now()
+        out = []
+        for s in stores:
+            by = {x.id: (d, x) for d, x in s.stops_near(lat, lon, r, 120, True)}
+            found = {}
+            for st, v, i in s.serving(by) if by else ():
+                v = s.variant(v)
+                if v and (i < len(v.stops) - 1 or v.mode not in (*Mode.BUSES, Mode.DOLMUS)):  # else it ends here
+                    found.setdefault((v.line, v.head), []).append((by[st][0], st, v, i))
+            for l in found.values():
+                d, st, v, _ = min(l, key=lambda x: (x[0], -x[2].ntrips))
+                at = {t for _, q, w, i in l if q == st and w.ntrips for t in Times.next(s.trips(w.id), w.dists, i, now, day, 4)}
+                out.append((d, s, v, by[st][1], sorted(at)[:4], any(w.ntrips for _, q, w, _ in l if q == st)))
+        return sorted(out, key=lambda x: (x[2].mode in (Mode.BUS, Mode.DOLMUS), x[0], len(x[2].ref), x[2].ref))
+
+    @staticmethod
+    def departures(at, now, shown=3):
+        """The first [shown] of [at], which was asked for one more: without that one the last of them is the day's last."""
+        return " · ".join(Times.mins(t, now) + (tr(" (last)", " (son)") if i == len(at) - 1 and len(at) <= shown else "") for i, t in enumerate(at[:shown]))
+
+    def _leaves(self, v, at, known, now):
+        return self.departures(at, now) if at else tr("leaves when full", "dolunca kalkar") if v.anywhere else tr("no timetable offline", "çevrimdışı saat yok") if not known else tr("no more today", "bugün sefer kalmadı")
+
+    def _line_rows(self, lines, r):
+        now, more = day_now()[0], Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+
+        def one(x):
+            d, s, v, st, at, known = x
+            return row("→ " + (v.head or v.name), f"{self._leaves(v, at, known, now)}\n{st.name if st.name != HAIL else s.where(st)}, {geo.fmt(d)}", badge(v.ref, v.color), None, lambda: self.p.show(self.line, s, v.id, st.id))
+        out = [section(tr(f"Lines within {r} m ({len(lines)})", f"{r} m içindeki hatlar ({len(lines)})")), *(one(x) for x in lines[:10])]
+        if len(lines) > 10:
+            b = button(tr(f"{len(lines) - 10} more…", f"{len(lines) - 10} tane daha…"), css=("flat",))
+            b.connect("clicked", lambda *_: (b.set_visible(False), [more.append(one(x)) for x in lines[10:80]]))
+            out += [b, more]
+        return out
+
+    def _web(self, lines, circle=None):
+        """Draws the nearest lines."""
+        seen = {}
+        for _, s, v, *_ in lines:
+            seen.setdefault((s, v.line), v)
+        self.view.overlay([Line(s.geometry(v), v.color, 2.5, casing=False, alpha=0.55) for (s, _), v in list(seen.items())[:12]], circle=circle)
 
     def _chip(self, s, v, stop=None):
         b = Gtk.Button(child=badge(v.ref, v.color), css_classes=["flat", "chip"], tooltip_text=v.name or v.head)
@@ -240,9 +292,9 @@ class CityPanel(JourneyPages):
             m[1].update(at)
         p.add(section(tr("Departures", "Kalkışlar")))
         for v, at in merged.values():
-            at = sorted(at)[:3]
+            at = sorted(at)[:4]
             if at:
-                sub = " · ".join(Times.mins(t, now) for t in at)
+                sub = self.departures(at, now)
             else:
                 sub = tr("leaves when full, no published times", "dolunca kalkar, yayımlanmış saati yok") if v.anywhere else tr("no timetable offline", "çevrimdışı saat yok") if not v.ntrips else tr("no more today", "bugün sefer kalmadı")
             warn = Gtk.Image(icon_name="dialog-warning-symbolic", css_classes=["warn"], tooltip_text=tr("Has an announcement", "Duyurusu var")) if self._noticed(s, v.ref) else None
@@ -402,7 +454,8 @@ class CityPanel(JourneyPages):
                 p.add(row(v, tr(en, t)))
         t = p.token
 
-        def done(near, err):
+        def done(r, err):
+            near, lines = r or ((), ())
             if t == p.token and near:
                 p.add(section(tr("Nearest stops", "En yakın duraklar")))
                 names = set()
@@ -410,7 +463,10 @@ class CityPanel(JourneyPages):
                     if y.name not in names and len(names) < 5:
                         names.add(y.name)
                         p.add(row(y.name, mode_name(y.mode), dot(mode_color(y.mode)), label(geo.fmt(d), "sub"), lambda y=y: p.show(self.stop, s, y.id, True)))
-        bg(lambda: s.stops_near(x.lat, x.lon, 700, 20), done)
+            if t == p.token and lines:
+                p.add(*self._line_rows(lines, 400))
+        town = x.cat == osm.SETTLEMENT
+        bg(lambda: (s.stops_near(x.lat, x.lon, 700, 20), () if town else self.lines_near([s], x.lat, x.lon, 400)), done)
 
     # ---------------------------------------------------------------- cities to download
     def city_list(self):
@@ -422,6 +478,9 @@ class CityPanel(JourneyPages):
         lack = [c for c in cities.ALL if c.id in have and not have[c.id].more and not jobs.state(c)]
         if len(lack) > 1:
             p.add(bar(button(tr("Add more places to all", "Hepsine ek yer getir"), lambda: [jobs.start(c, "overture") for c in lack], "list-add-symbolic", tip=tr("From Overture Maps, without downloading the maps again", "Overture Maps'ten; haritaları yeniden indirmez"))))
+        if len(have) > 1:
+            areas = [s.area for s in self.stores]
+            p.add(bar(button(tr("Show all on the map", "Hepsini haritada göster"), lambda: self.view.fit((min(a[0] for a in areas), min(a[1] for a in areas), max(a[2] for a in areas), max(a[3] for a in areas)), 12), "zoom-fit-best-symbolic", css=("flat",))))
         for c in cities.ALL:
             s, state = have.get(c.id), jobs.state(c)
             v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5, css_classes=["card-row"], margin_top=8)

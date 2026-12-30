@@ -110,7 +110,7 @@ class PlacePages(private val a: MainActivity) {
         a.header(p.name, tr("My place · ", "Yerim · ") + Places.iconName(p.icon))
         a.map.circle = null; a.map.lines = emptyList()
         a.map.dots = emptyList()
-        val head = arrayOf(noteCard(p), a.routeButtons(Pt(p.lat, p.lon, p.name)),
+        val head = arrayOf(noteCard(p), a.routeButtons(Pt(p.lat, p.lon, p.name)), a.coordinates(p.lat, p.lon),
             LinearLayout(a).apply {
                 setPadding(0, 0, 0, a.dp(4))
                 addView(a.button(tr("Edit", "Düzenle")) { edit(p, p.lat, p.lon, p.name, p.ref) }, lpL(WRAP, WRAP).apply { rightMargin = a.dp(8) })
@@ -173,7 +173,9 @@ class FishPages(private val a: MainActivity) {
         val w = f?.water(s.id) ?: return a.closeSheet()
         val lat = if (s.lat.isNaN()) w.lat else s.lat; val lon = if (s.lon.isNaN()) w.lon else s.lon
         val kind = when (w.kind) { "sea" -> tr("Sea", "Deniz"); "lake" -> tr("Lake", "Göl"); else -> tr("Fishing spot", "Mera") }
-        a.header(w.name, listOfNotNull(kind, if (s.depth > 0) tr("about ${DepthGrid.text(s.depth)} deep here", "burada yaklaşık ${DepthGrid.text(s.depth)} derin") else null,
+        // a spot's own depth is only told, not counted: one casts from there into deeper water
+        val spot = if (w.spot && s.depth <= 0) Style.depth?.at(w.lat, w.lon)?.takeIf { it >= 2 } else null
+        a.header(w.name, listOfNotNull(kind, spot?.let { tr("about ${DepthGrid.text(it)} deep there", "orada yaklaşık ${DepthGrid.text(it)} derin") }, if (s.depth > 0) tr("about ${DepthGrid.text(s.depth)} deep here", "burada yaklaşık ${DepthGrid.text(s.depth)} derin") else null,
             if (w.lake && w.deep.isNotEmpty()) (if ('/' in w.deep) tr(w.deep.substringAfter('/'), w.deep.substringBefore('/')) else tr("deepest ${w.deep}", "en derin ${w.deep}")) else null).joinToString(" · "))
         a.map.circle = null; a.map.lines = emptyList()
         a.map.dots = if (s.lat.isNaN()) emptyList() else listOf(MapView.Dot(Geo.mx(lon), Geo.my(lat), C.HIGHLIGHT, 4.5f, 0xFF000000.toInt()))
@@ -182,6 +184,9 @@ class FishPages(private val a: MainActivity) {
         if (w.about.isNotBlank()) v.add(a.note(w.about, C.TEXT))
         v.addAll(a.advicePages.of(w))
         if (s.depth > 0 && w.lake && Style.lakes?.measured(lat, lon) != true) v.add(a.note(tr("The lake's depth is an estimate from its shape and its known greatest depth.", "Göl derinliği, gölün biçiminden ve bilinen en derin yerinden hesaplanan bir tahmindir.")))
+        if (w.sea && !s.lat.isNaN()) f!!.near(lat, lon).filter { it.spot && Geo.dist(lat, lon, it.lat, it.lon) < 15_000 }.take(3).let { l ->
+            if (l.isNotEmpty()) { v.add(title(tr("Spots close by", "Yakındaki meralar"))); for (x in l) v.add(waterRow(x, lat, lon)) }
+        }
         // what is found now comes first
         val near = around(w, lat, lon)
         val l = w.fish.map { it to chance(it, near, s.depth) }.sortedByDescending { it.second }
@@ -316,6 +321,17 @@ class FishPages(private val a: MainActivity) {
         v.add(a.advicePages.link())
         v.add(a.row(a.text("📖", 16f).apply { gravity = Gravity.CENTER; background = a.outlineOval(C.ACCENT) }, tr("Fishing guide", "Balıkçılık rehberi"),
             tr("${g.fish.size} fish, ${g.wiki.size} articles: baits and how to hook them, lures, rigs, skills", "${g.fish.size} balık, ${g.wiki.size} madde: yemler ve nasıl takıldıkları, yapay yemler, takımlar, teknikler"), leadSize = a.dp(34)) { a.show(Screen.Wiki("guide")) })
+        val around = g.around(lat, lon)
+        val best = g.fish.values.map { it to chance(it, around) }.filter { it.second >= 70 && !closed(it.first, lat, lon) }.sortedByDescending { it.second }
+        if (best.isNotEmpty()) {
+            v.add(title(tr("At their best now", "Şu an en iyi zamanı olanlar") + " · ${best.size}"))
+            for ((x, n) in best.take(4)) v.add(row(x, n, lat, lon, 0f))
+            if (best.size > 4) {
+                val more = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+                more.addView(a.button(tr("${best.size - 4} more", "${best.size - 4} tane daha")) { more.removeAllViews(); for ((x, n) in best.drop(4)) more.addView(row(x, n, lat, lon, 0f)) }, lpL(WRAP, WRAP))
+                v.add(more)
+            }
+        }
         v.add(title(tr("Seas", "Denizler"))); for (w in g.waters.filter { it.sea }) v.add(waterRow(w, lat, lon))
         v.add(title(tr("Spots, nearest first", "Meralar, en yakından"))); for (w in near.filter { it.spot }) v.add(waterRow(w, lat, lon))
         v.add(title(tr("Lakes, nearest first", "Göller, en yakından"))); for (w in near.filter { it.lake }) v.add(waterRow(w, lat, lon))

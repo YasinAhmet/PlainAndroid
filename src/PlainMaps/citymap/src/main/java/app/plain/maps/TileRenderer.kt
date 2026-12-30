@@ -35,7 +35,7 @@ class TileRenderer(private val card: Int, private val store: Store, private val 
     }
 
     /** Forgets this city's cells. */
-    fun clear() { for (k in cells.snapshot().keys) if ((k ushr 58).toInt() == card) cells.remove(k) }
+    fun clear() { piers = null; for (k in cells.snapshot().keys) if ((k ushr 58).toInt() == card) cells.remove(k) }
 
     private fun cell(lvl: Int, x: Int, y: Int): List<Feature> {
         val k = (card.toLong() shl 58) or (lvl.toLong() shl 56) or (x.toLong() shl 28) or y.toLong()
@@ -99,13 +99,21 @@ class TileRenderer(private val card: Int, private val store: Store, private val 
         else -> 0xFF44503F.toInt()
     }
 
+    /** The stations that are ferry piers. */
+    @Volatile private var piers: Set<Long>? = null
+    private fun pier(f: Feature) = f.ref in (piers ?: store.piers().also { piers = it })
+
     /** Is this kind drawn at tile zoom tz? */
     private fun visible(f: Feature, tz: Int): Boolean = when (f.kind) {
-        K.PATH, K.SERVICE -> tz >= 15
-        K.RAILWAY -> tz >= 12
-        K.STOP -> tz >= 15 && (f.color == 0 || Style.dolmus)
-        K.STATION -> tz >= 12
-        K.POI -> tz >= 17
+        K.PATH -> tz >= 15 && Style.shows("paths")
+        K.SERVICE -> tz >= 15
+        K.BUS -> Style.shows("bus")
+        K.RAIL -> Style.shows("rail")
+        K.FERRY -> Style.shows("ferry")
+        K.RAILWAY -> tz >= 12 && Style.shows("rail")
+        K.STOP -> tz >= 15 && Style.shows("stops") && (f.color == 0 || Style.dolmus)
+        K.STATION -> tz >= 12 && (Style.shows("rail") && Style.shows("ferry") || Style.shows(if (pier(f)) "ferry" else "rail"))
+        K.POI -> tz >= 17 && Style.shows("places")
         K.PLACE -> false // names are drawn by the view (Label)
         K.DOLMUS -> Style.dolmus && tz >= 10
         else -> true
@@ -223,7 +231,7 @@ class TileRenderer(private val card: Int, private val store: Store, private val 
                             c.line.color = roadColor(f.kind)
                             c.line.strokeWidth = roadWidth(f.kind, tz)
                             cv.drawPath(c.path, c.line)
-                            if (f.name != null && tz >= 16 && f.kind >= K.MINOR) labels.add(p)
+                            if (f.name != null && tz >= 16 && f.kind >= K.MINOR && Style.shows("streets")) labels.add(p)
                         }
                     }
                 }

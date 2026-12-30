@@ -3,7 +3,9 @@ package app.plain.maps
 import kotlin.math.min
 
 /** A name on the map, drawn by [MapView] at one size at every zoom (names inside the tiles grew and shrank with them). */
-class Label(val x: Double, val y: Double, val name: String, /** 1 city, 2 town/district, 3 neighbourhood, 4 quarter/village, 5+ smaller; [STATION]. */ val rank: Int) {
+class Label(val x: Double, val y: Double, val name: String, /** 1 city, 2 town/district, 3 neighbourhood, 4 quarter/village, 5+ smaller; [STATION]. */ val rank: Int, val pier: Boolean = false) {
+    val shown get() = Style.shows(if (rank != STATION) "towns" else if (pier) "ferry" else "rail")
+
     companion object {
         const val STATION = 20
 
@@ -24,7 +26,7 @@ class Label(val x: Double, val y: Double, val name: String, /** 1 city, 2 town/d
             val out = ArrayList<Int>()
             val x0 = all.minOfOrNull { it.x } ?: 0.0; val y0 = all.minOfOrNull { it.y } ?: 0.0
             val said = HashMap<String, MutableList<FloatArray>>()
-            for (i in all.indices.filter { z >= from(all[it].rank) && z <= until(all[it].rank) }.sortedBy { order(all[it].rank) }) {
+            for (i in all.indices.filter { all[it].shown && z >= from(all[it].rank) && z <= until(all[it].rank) }.sortedBy { order(all[it].rank) }) {
                 val l = all[i]
                 val x = ((l.x - x0) * world).toFloat(); val y = ((l.y - y0) * world).toFloat()
                 // the same name again next to it (two platforms, a station and its quarter)

@@ -9,7 +9,7 @@ import json
 import threading
 
 from . import codec, geo
-from .db import DOLMUS_VAR0, HAIL, Mode, mode_color
+from .db import HAIL, Mode, mode_color
 from .lang import tr
 from .native import lib
 from .store import shared

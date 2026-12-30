@@ -360,6 +360,17 @@ class MainActivity : Activity() {
                 if (stack.lastOrNull() is Screen.Route) render()
             }
             .toggle(Ic.EYE, tr("Names", "Yer adları"), Style.names) { Style.names = it; Style.save(prefs); map.invalidate() }
+            .item(Ic.MAP, tr("What the map shows…", "Haritada görünenler…"), sub = Style.KINDS.filter { !Style.shows(it.first) }.joinToString(", ") { it.second }.let { if (it.isEmpty()) tr("Everything", "Hepsi") else tr("Hidden: $it", "Gizli: $it") }) { kinds() }
+        sh.show()
+    }
+
+    /** Each kind of thing on the map, on or off. */
+    private fun kinds() {
+        val sh = Sheet(this, C.ACCENT).header(tr("What the map shows", "Haritada görünenler"), tr("Searching and journeys still know what is hidden", "Gizlenenler aramada ve rotalarda yine bulunur"))
+        for ((id, name) in Style.KINDS) sh.toggle(null, name, Style.shows(id)) { on ->
+            Style.hidden = if (on) Style.hidden - id else Style.hidden + id
+            Style.save(prefs); tiles.clear(); map.namesChanged()
+        }
         sh.show()
     }
 
@@ -696,7 +707,7 @@ class MainActivity : Activity() {
 
         map.onTap = { lat, lon, _, _ -> mapTap(lat, lon) }
         map.onHold = { lat, lon, r -> mapHold(lat, lon, r) }
-        map.onUserMove = { updateGpsBtn() }
+        map.onUserMove = { updateGpsBtn(); searchHere?.let { b -> if (b.visibility != View.VISIBLE && movedAway()) b.visibility = View.VISIBLE } }
     }
 
     private var navBottom = 0
@@ -961,8 +972,10 @@ class MainActivity : Activity() {
         val t = ++token
         class Hit(val stop: Pair<Store.StopR, Double>?, val poi: Pair<Store.PoiR, Double>?, val water: Screen.WaterS?)
         load(t, {
-            val stop = if (z >= 14.5) store.stopsNear(lat, lon, tol, 1).firstOrNull() else null
-            val poi = if (z >= 16.5) store.poisNear(lat, lon, tol * 0.9, 1).firstOrNull() else null
+            // what is hidden was not meant
+            val stop = if (z >= 14.5) store.stopsNear(lat, lon, tol, 12).firstOrNull { (s, _) -> when (s.mode) {
+                Mode.BUS -> Style.shows("stops"); Mode.DOLMUS -> Style.dolmus && Style.shows("stops"); Mode.FERRY -> Style.shows("ferry"); else -> Style.shows("rail") } } else null
+            val poi = if (z >= 16.5 && Style.shows("places")) store.poisNear(lat, lon, tol * 0.9, 1).firstOrNull() else null
             Hit(stop, poi, if (Style.fishing) waterAt(lat, lon) else null)
         }) { h ->
             val stop = h.stop; val poi = h.poi
@@ -1084,6 +1097,19 @@ class MainActivity : Activity() {
         return next.take(shown).mapIndexed { i, t -> (if (stack.lastOrNull().let { it is Screen.Route || it is Screen.Legs }) mins(t, now) else Times.mins(t, now)) + if (i == last) tr(" (last)", " (son)") else "" }.joinToString(", ")
     }
 
+    /** A place's coordinates and plus code; a tap copies the coordinates. */
+    internal fun coordinates(lat: Double, lon: Double): View {
+        val s = String.format(java.util.Locale.US, "%.5f, %.5f", lat, lon)
+        return text("$s · ${Geo.plusCode(lat, lon)}  ⧉", 12.5f, C.DIM).apply {
+            setPadding(dp(6), dp(6), dp(6), dp(6)); background = ripple(null)
+            contentDescription = tr("Copy coordinates $s", "Koordinatları kopyala $s")
+            setOnClickListener {
+                getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText(s, s))
+                if (Build.VERSION.SDK_INT < 33) toast(tr("Coordinates copied", "Koordinatlar kopyalandı")) // newer ones say so themselves
+            }
+        }
+    }
+
     private fun showWeb(rows: List<Near>, focusX: Double, focusY: Double) {
         val lines = ArrayList<MapView.Line>()
         rows.forEachIndexed { i, r -> if (r.geom.isNotEmpty()) lines.add(MapView.Line(r.geom, lineColor(r.v, i), 2.4f, casing = false)) }
@@ -1103,7 +1129,7 @@ class MainActivity : Activity() {
             showWeb(rows, Geo.mx(s.lon), Geo.my(s.lat))
             header(tr("Lines near here", "Yakındaki hatlar"), tr("${rows.size} lines and directions within ${Fmt.dist(s.r)}",
                 "${Fmt.dist(s.r)} içinde ${rows.size} hat ve yön"))
-            body(routeButtons(Pt(s.lat, s.lon, rows.firstOrNull()?.stop?.name?.let { tr("Near $it", "$it yakını") } ?: tr("Point on map", "Haritada nokta"))), *nearRows(rows, n.sec, s.lat, s.lon).toTypedArray())
+            body(routeButtons(Pt(s.lat, s.lon, rows.firstOrNull()?.stop?.name?.let { tr("Near $it", "$it yakını") } ?: tr("Point on map", "Haritada nokta"))), coordinates(s.lat, s.lon), *nearRows(rows, n.sec, s.lat, s.lon).toTypedArray())
         }
     }
 
@@ -1393,6 +1419,7 @@ class MainActivity : Activity() {
         found = emptyList()
         val near = Geo.lat(map.cy) to Geo.lon(map.cx)
         val view = map.visibleNorm()
+        searchedAt = view
         // the visible part as lat0, lon0, lat1, lon1
         val box = doubleArrayOf(Geo.lat(view[3]), Geo.lon(view[0]), Geo.lat(view[1]), Geo.lon(view[2]))
         val kinds = if (pack != null) Store.Kinds.PLACES else searchKinds
@@ -1441,12 +1468,26 @@ class MainActivity : Activity() {
             body(*views.toTypedArray())
             // the rows themselves fill in as the list scrolls: thousands of views at once would stall the sheet
             if (pack == null) {
+                OnlineSearch.coordinates(s.q)?.let { (la, lo) ->
+                    sheetBody.addView(row(text("⌖", 17f), String.format(java.util.Locale.US, "%.5f, %.5f", la, lo), if (onMap(la, lo)) tr("Go to these coordinates", "Bu koordinatlara git") else tr("Not on a downloaded map", "İndirilen haritaların dışında")) {
+                        hideKeyboard(); search.clearFocus(); if (goTo(la, lo, 16.0)) show(Screen.Area(la, lo, 400.0))
+                    })
+                }
+                online?.takeIf { it.q == s.q && it.city == City.id }?.let { o ->
+                    sheetBody.addView(text(tr("From OpenStreetMap", "OpenStreetMap'ten") + (o.found?.let { " · ${it.size}" } ?: ""), 13f, C.DIM, bold = true).apply { setPadding(dp(6), dp(10), dp(6), dp(2)) })
+                    if (o.found == null) sheetBody.addView(note(o.error ?: tr("Asking OpenStreetMap…", "OpenStreetMap'e soruluyor…")))
+                    else if (o.found!!.isEmpty()) sheetBody.addView(note(tr("Nothing found there either.", "Orada da sonuç yok.")))
+                    for (x in o.found ?: emptyList()) {
+                        glowDots.add(MapView.Dot(Geo.mx(x.lon), Geo.my(x.lat), C.ACCENT, 4.5f, 0xFF000000.toInt(), glow = true))
+                        sheetBody.addView(row(View(this).apply { background = oval(C.ACCENT) }, x.name, x.more, leadSize = dp(12)) { hideKeyboard(); search.clearFocus(); if (goTo(x.lat, x.lon, 16.5)) show(Screen.Area(x.lat, x.lon, 400.0)) else toast(tr("Not on a downloaded map", "İndirilen haritaların dışında")) })
+                    }
+                }
                 val want = Text.norm(s.q)
                 val own = Places.get(this).all.filter { want in Text.norm(it.name + " " + it.note) }
                 for (p in own.take(8)) sheetBody.addView(row(text(p.glyph, 15f), p.name, tr("My place", "Yerim") + p.note.lines().first().let { if (it.isBlank()) "" else " · $it" }) { hideKeyboard(); search.clearFocus(); placePages.open(p) })
                 if (Style.fishing) Fishing.get(this)?.let { fg ->
                     for (w in fg.waters.filter { want in Text.norm(it.name) }.take(6)) sheetBody.addView(row(text(fishPages.glyph(w), 15f), w.name, tr("Fishing", "Balıkçılık")) { hideKeyboard(); search.clearFocus(); if (!w.sea) goTo(w.lat, w.lon, 12.5); show(Screen.WaterS(w.id)) })
-                    for (x in fg.fish.values.filter { want in Text.norm(it.name) }.take(6)) sheetBody.addView(row(FishArt.Plate(this, x.id, true), x.name, x.latin) { hideKeyboard(); search.clearFocus(); val (la, lo) = here(); show(Screen.FishS(x.id, la, lo)) })
+                    for (x in fg.fish.values.filter { want in Text.norm(it.name) || want in Text.norm(it.other) }.take(6)) sheetBody.addView(row(FishArt.Plate(this, x.id, true), x.name, x.latin) { hideKeyboard(); search.clearFocus(); val (la, lo) = here(); show(Screen.FishS(x.id, la, lo)) })
                 }
             }
             var lastKind = -1
@@ -1476,10 +1517,33 @@ class MainActivity : Activity() {
             }
             addRows(60)
             if (shown < hits.size) moreRows = { addRows(150) }
+            else if (pack == null && online?.let { it.q == s.q && it.city == City.id } != true) sheetBody.addView(button(tr("Search online (OpenStreetMap)", "Çevrimiçi ara (OpenStreetMap)"), C.CARD, C.TEXT) { hideKeyboard(); askOnline(s.q) }, lpL(WRAP, WRAP).apply { topMargin = dp(10) })
             map.lines = glowLines
             map.dots = glowDots
             found = hits.filter { it.kind != Store.HitKind.LINE }
         }
+    }
+
+    /** What OpenStreetMap answered to a search ([found] null: not yet, or [error]). */
+    private class Online(val q: String, val city: String) { var found: List<OnlineSearch.Found>? = null; var error: String? = null }
+    private var online: Online? = null
+
+    private fun askOnline(q: String) {
+        val o = Online(q, City.id); online = o
+        val box = City.d.area
+        render()
+        kotlin.concurrent.thread(isDaemon = true, name = "online") {
+            try { val l = OnlineSearch.ask(this, q, box); main.post { o.found = l } } catch (e: Exception) { main.post { o.error = e.message } }
+            main.post { if (!isDestroyed && online === o && (stack.lastOrNull() as? Screen.Search)?.q == q) render() }
+        }
+    }
+
+    /** The part of the map that was in sight at the last search, and the button for searching again where it is now. */
+    private var searchedAt: DoubleArray? = null
+    private var searchHere: View? = null
+    private fun movedAway(): Boolean {
+        val a = searchedAt ?: return false; val b = map.visibleNorm()
+        return stack.lastOrNull() is Screen.Search && (kotlin.math.abs((a[0] + a[2]) - (b[0] + b[2])) > .6 * (b[2] - b[0]) || kotlin.math.abs((a[1] + a[3]) - (b[1] + b[3])) > .6 * kotlin.math.abs(b[3] - b[1]))
     }
 
     // ------------------------------------------------------------------ query packs ("Shops - common": a101, migros, bim, şok)
@@ -1600,6 +1664,8 @@ class MainActivity : Activity() {
     /** Toggle chips for what the search looks for, plus a list to pick place types. */
     private fun searchFilters(kinds: Int, cats: Set<Int>?, pack: Pack?, q: String): View {
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(2), 0, dp(4)) }
+        searchHere = button(tr("Search this area", "Bu bölgede ara"), C.ACCENT, C.ACCENT) { render() }.apply { visibility = View.GONE }
+        bar.addView(searchHere, lpL(WRAP, WRAP).apply { rightMargin = dp(6) })
         if (pack != null) {
             bar.addView(button(tr("Edit pack", "Paketi düzenle"), C.CARD, C.TEXT) { editPack(pack) }, lpL(WRAP, WRAP).apply { rightMargin = dp(6) })
         } else {
@@ -1629,7 +1695,8 @@ class MainActivity : Activity() {
             placeCats.forEachIndexed { i, (_, label) -> sh.toggle(null, label, checked[i]) { on -> checked[i] = on } }
             sh.show()
         }, lpL(WRAP, WRAP).apply { rightMargin = dp(6) })
-        if (pack == null && q.isNotBlank()) bar.addView(button(tr("+ Pack", "+ Paket"), C.CARD, C.TEXT) { addToPack(q.trim()) })
+        if (pack == null && q.isNotBlank()) bar.addView(button(tr("+ Pack", "+ Paket"), C.CARD, C.TEXT) { addToPack(q.trim()) }, lpL(WRAP, WRAP).apply { rightMargin = dp(6) })
+        if (pack == null && q.isNotBlank()) bar.addView(button(tr("Search online", "Çevrimiçi ara"), C.CARD, C.TEXT) { hideKeyboard(); askOnline(q) })
         return HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(bar) }
     }
 

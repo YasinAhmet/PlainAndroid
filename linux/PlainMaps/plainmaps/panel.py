@@ -2,10 +2,10 @@
 keep their own stack of pages. After going back there is a way forward, until another page is opened."""
 import gi
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk  # noqa: E402
+from gi.repository import Graphene, Gtk  # noqa: E402
 
 from .lang import tr  # noqa: E402
-from .widgets import button, label  # noqa: E402
+from .widgets import bar, button, label  # noqa: E402
 
 
 class Panel(Gtk.Box):
@@ -54,6 +54,14 @@ class Panel(Gtk.Box):
         for w in widgets:
             if w:
                 self.body.append(w)
+
+    def contents(self, parts):
+        """The page's sections, [(name, widget)], as buttons that stay above it."""
+        def to(w):
+            ok, at = w.compute_point(self.body, Graphene.Point())
+            if ok:
+                self.scroll.get_vadjustment().set_value(at.y)
+        self.top.append(bar(*(button(n, lambda w=w: to(w), css=("chip",)) for n, w in parts if w), spacing=4))
 
     # ---- moving between pages
     def show(self, page, *args):

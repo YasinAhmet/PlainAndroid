@@ -25,8 +25,8 @@ CITIES, PACKS, PLANS, TRACKS = DATA / "cities", DATA / "packs", DATA / "plans", 
 DEFAULTS = {"lang": "system", "theme": "system", "mode": "map", "layer": "TOPO", "land": True, "offline": False,
             "view": [28.98, 41.03, 11.0], "width": 1180, "height": 760, "maximized": False,
             "web_width": 1.0, "web_alpha": 1.0, "rail_width": 1.0, "line_width": 1.0, "cache_mb": 500, "snap": True,
-            "favs": [], "searches": None, "plugins": ["cameras"], "cameras": True, "details": True, "hidden": [],
-            "dolmus": True, "skip": [], "margin": "normal", "rides": 4, "fishing": False, "places": True}
+            "favs": [], "searches": None, "near": 400, "plugins": ["cameras"], "cameras": True, "details": True, "hidden": [],
+            "dolmus": True, "skip": [], "margin": "normal", "rides": 4, "fishing": False, "weather": True, "places": True}
 
 
 def read(path, default):

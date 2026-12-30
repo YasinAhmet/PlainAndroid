@@ -52,7 +52,7 @@ class JourneyPages:
         """The lines of the cities the two ends are in, as one network; built once (off the main thread)."""
         def there(s):
             w, so, e, n = s.area
-            return any(w - .3 < q[1] < e + .3 and so - .3 < q[0] < n + .3 for q in (self.a, self.b))
+            return any(w - .3 < q[1] < e + .3 and so - .3 < q[0] < n + .3 for q in (self.a, self.b) if q)
         k = tuple(s for s in self.stores if there(s)) or tuple(self.stores)
         nets = self.nets
         if not nets or nets[0] != k:
@@ -81,6 +81,11 @@ class JourneyPages:
             pick = self.picking == which
             b = button(icon="find-location-symbolic", tip=tr("Pick on the map", "Haritadan seç"), css=("suggested-action",) if pick else ("flat",),
                        on_click=lambda: (setattr(self, "picking", None if pick else which), p.again()))
+            if self.win.places.data.all:
+                h = Gtk.Box(spacing=2)
+                h.append(self._mine(which))
+                h.append(b)
+                b = h
             return row(tr("Click the map…", "Haritaya tıklayın…") if pick else v[2] if v else tr("Not set", "Seçilmedi"), name, dot(color, 13), b,
                        (lambda: self.view.go(v[0], v[1], 16)) if v and not pick else None)
 
@@ -96,6 +101,8 @@ class JourneyPages:
         p.add(h, self._clock_row() if self.when != "now" else None)
         dots = [Dot(q[0], q[1], c, 6, 0x101214) for q, c in ((self.a, GREEN), (self.b, RED)) if q]
         self.view.overlay(dots=dots)
+        if self.a or self.b or not self.nets:
+            bg(self.network, lambda *_: None)  # ready by the time both ends are set
         if not self.a or not self.b:
             if not self.picking:
                 p.add(note(tr("Pick both ends on the map (or press its button and search for it), or use “From here” and “To here” on a stop, a place or with a right-click.",
@@ -107,6 +114,14 @@ class JourneyPages:
         self.out = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         p.add(self.out)
         self._search(prefer)
+
+    def _mine(self, which):
+        """My places, to begin or end a journey at."""
+        v, pop = Gtk.Box(orientation=Gtk.Orientation.VERTICAL), Gtk.Popover()
+        for q in self.win.places.data.all:
+            v.append(button(q["name"] or tr("Saved place", "Kayıtlı yer"), lambda q=q: (pop.popdown(), GLib.idle_add(lambda: self.set_end(which, q["lat"], q["lon"], q["name"]) and False)), css=("flat",)))
+        pop.set_child(Gtk.ScrolledWindow(child=v, propagate_natural_height=True, propagate_natural_width=True, max_content_height=320, hscrollbar_policy=Gtk.PolicyType.NEVER))
+        return Gtk.MenuButton(icon_name="starred-symbolic", popover=pop, css_classes=["flat"], tooltip_text=tr("From My places", "Yerlerimden seç"), valign=Gtk.Align.CENTER)
 
     def _again_soon(self, ms=450):
         """Searches again in a moment, unless something else is changed until then."""
@@ -589,10 +604,21 @@ class JourneyPages:
 
     # ---------------------------------------------------------------- saved journeys
     def _save(self, j):
-        f = {"name": f"{self.a[2]} → {self.b[2]}", "a": list(self.a), "b": list(self.b), "lines": j.key}
-        favs = [x for x in self.win.settings["favs"] if (x["name"], x["lines"]) != (f["name"], f["lines"])]
-        self.win.settings["favs"] = [f, *favs]
-        self.win.toast(tr("Saved", "Kaydedildi"))
+        a, b = list(self.a), list(self.b)
+        e = Gtk.Entry(text=f"{a[2]} → {b[2]}", activates_default=True)
+        d = Adw.AlertDialog(heading=tr("Name of the journey", "Yolculuğun adı"), body=tr("For example “Home → Work”", "Örneğin “Ev → İş”"), extra_child=e)
+        d.add_response("no", tr("Cancel", "Vazgeç"))
+        d.add_response("yes", tr("Save", "Kaydet"))
+        d.set_response_appearance("yes", Adw.ResponseAppearance.SUGGESTED)
+        d.set_default_response("yes")
+
+        def answer(_, r):
+            if r == "yes":
+                f = {"name": e.get_text().strip() or f"{a[2]} → {b[2]}", "a": a, "b": b, "lines": j.key}
+                self.win.settings["favs"] = [f, *(x for x in self.win.settings["favs"] if (x["name"], x["lines"]) != (f["name"], f["lines"]))]
+                self.win.toast(tr("Saved", "Kaydedildi"))
+        d.connect("response", answer)
+        d.present(self.win)
 
     def _unsave(self, f):
         self.win.settings["favs"] = [x for x in self.win.settings["favs"] if x is not f]

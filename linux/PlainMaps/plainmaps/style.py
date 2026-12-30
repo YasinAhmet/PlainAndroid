@@ -16,6 +16,9 @@ _LIGHT = {1: "#F4F2EE", 2: "#A9D0E4", 3: "#CDE5C2", 4: "#BBD9AE", 5: "#D3DFCB", 
 # the sea's depth bands: 0–5, 5–10, 10–20, 20–50, 50–100, 100–200, 200–500, 500–1000 m and deeper; then the lines between them
 _DARK |= dict(enumerate(("#4793A0", "#3A8298", "#30728D", "#286180", "#215172", "#1B4364", "#163655", "#112A46", "#0D2038", "#FFFFFF30"), 84))
 _LIGHT |= dict(enumerate(("#D9F2F3", "#C2E7EE", "#A9DAE8", "#8FCADF", "#76B7D5", "#5EA2C8", "#498BB8", "#3773A4", "#295D8E", "#0B3A5C48"), 84))
+# the lakes' bands are finer: 0–2, 2–5, 5–10, 10–20, 20–30, 30–50, 50–100, 100–200, 200–500 m and deeper; the same colour is the same depth as in the sea
+_DARK |= dict(enumerate(("#6BB2BA", "#4793A0", "#3A8298", "#30728D", "#286180", "#255A79", "#215172", "#1B4364", "#163655", "#112A46"), 96))
+_LIGHT |= dict(enumerate(("#EAF9F8", "#D9F2F3", "#C2E7EE", "#A9DAE8", "#8FCADF", "#83C1DA", "#76B7D5", "#5EA2C8", "#498BB8", "#3773A4"), 96))
 
 
 def _argb(c):
@@ -24,7 +27,7 @@ def _argb(c):
 
 
 def _table(d):
-    a = array("I", bytes(4 * 96))
+    a = array("I", bytes(4 * 106))
     for k, c in d.items():
         a[k] = _argb(c)
     for k, c in CAT_COLORS.items():

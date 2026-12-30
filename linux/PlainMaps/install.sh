@@ -22,7 +22,7 @@ cp --remove-destination plainmaps/*.py plainmaps/libplainmaps.so "$lib/plainmaps
 cp --remove-destination plainmaps/plugins/*.py "$lib/plainmaps/plugins/"
 # what both apps share: the sea's depths, the fishing guide, dolmuş lines, rail and ferry times. Without them only those features are missing
 shared=../../shared/maps
-cp --remove-destination "$shared"/depth.bin "$shared"/fishing.json "$shared"/dolmus_*.db "$shared"/times_*.json "$lib/plainmaps/data/" &&
+cp --remove-destination "$shared"/depth.bin "$shared"/lakes.bin "$shared"/fishing.json "$shared"/dolmus_*.db "$shared"/times_*.json "$lib/plainmaps/data/" &&
   rm -rf "$lib/plainmaps/data/fish" && cp -r "$shared/fish" "$lib/plainmaps/data/" || echo "shared/maps is incomplete: no depths, fishing guide, dolmuş lines or rail and ferry times"
 # Overture's places are read with pyarrow. Where the system has none, a copy of its own goes next to the app (about 190 MB).
 if ! python3 -c 'import pyarrow.fs, pyarrow.parquet' 2>/dev/null && ! PYTHONPATH="$lib/vendor" python3 -c 'import pyarrow.fs, pyarrow.parquet' 2>/dev/null; then

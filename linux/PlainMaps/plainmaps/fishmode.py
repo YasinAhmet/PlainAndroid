@@ -1,14 +1,17 @@
 """Fishing mode: the sea by its depth, the waters with their fish on the map, and the pages about them."""
 from math import floor
+import time
 
 from gi.repository import Graphene, Gsk, Gtk, Pango
 
 from . import depth, fishing, geo, style, wiki
+from .advicepage import AdvicePage
+from .fishart import Months, Plate, score, shut
 from .fishing import both
 from .lang import tr
 from .mapview import rect, rgba
 from .myplaces import draw_icon
-from .widgets import bar, bg, detail, dot, label, note, row, section
+from .widgets import bg, button, detail, dot, label, note, row, section
 
 SEA, LAKE, SPOT = 0x1E6FB8, 0x2E9E8F, 0xE07B2E
 COLORS = {"sea": SEA, "lake": LAKE, "spot": SPOT}
@@ -16,7 +19,6 @@ COLORS = {"sea": SEA, "lake": LAKE, "spot": SPOT}
 FROM = {"sea": (4.5, 4.5), "lake": (6.5, 8.5), "spot": (8.5, 10.5)}
 STEP = 118  # pixels between the depth numbers
 BANDS = ("0", "5", "10", "20", "50", "100", "200", "500", "1000")
-GOOD, BAD = 0x4CAF6A, 0xD9534F
 
 
 class FishMode:
@@ -25,11 +27,11 @@ class FishMode:
     def __init__(self, win):
         self.win, self.view, self.texts, self.numbers = win, win.view, {}, {}
         self.g = fishing.guide()
-        self.wiki = wiki.Wiki(self)
+        self.wiki, self.advice = wiki.Wiki(self), AdvicePage(self)
         self.on = win.settings["fishing"] and self.g is not None
         self.legend = self._legend()
         win.over.add_overlay(self.legend)
-        self.toggle = detail(tr("Fishing", "Balık modu"), tr("Depth of the sea, and which fish live in which sea, lake and spot", "Denizin derinliği; hangi denizde, gölde ve merada hangi balık var"), self.on, self._set)
+        self.toggle = detail(tr("Fishing", "Balık modu"), tr("Depth of the sea and the lakes, which fish are found where now, and where to go this week", "Denizin ve göllerin derinliği; nerede şu an hangi balık bulunur, bu hafta nereye gidilir"), self.on, self._set)
         self.toggle.set_visible(self.g is not None)
         win.details.append(self.toggle)
         self.view.extras.append(self)
@@ -46,7 +48,7 @@ class FishMode:
         if self.active:
             self.win.split.set_show_sidebar(True)
             self.win.panel.show(self.home)
-        elif self.win.panel.pages[-1][0] in (self.home, self.water, self.sea, self.fish, self.wiki.index, self.wiki.group, self.wiki.article):
+        elif self.win.panel.pages[-1][0] in (self.home, self.water, self.sea, self.fish, self.advice.page, self.wiki.index, self.wiki.group, self.wiki.article):
             self.win.panel.home(self.win.city.home)
 
     def _apply(self):
@@ -55,6 +57,7 @@ class FishMode:
         self.win.tiles.redraw_city()
         if self.on:
             bg(depth.load, lambda *_: self.view.queue_draw())
+            self.advice.tick()
         self.view.queue_draw()
 
     def mode_changed(self):
@@ -157,7 +160,7 @@ class FishMode:
                 if (i, j) not in self.numbers:
                     x, y = (i + (0.5 if j & 1 else 0)) * step, (j + 0.5) * step
                     la, lo = geo.lat(y), geo.lon(x)
-                    m = depth.at(la, lo) if depth.open_sea(la, lo, 3) else None
+                    m = depth.lake(la, lo) if z >= 11 and self.g.lake(la, lo) else depth.at(la, lo) if depth.open_sea(la, lo, 3) else None
                     self.numbers[i, j] = (x, y, m) if m and m >= 1 else None
                 if q := self.numbers[i, j]:
                     m = q[2]
@@ -195,7 +198,7 @@ class FishMode:
             return True
         lat, lon = self.view.at(sx, sy)
         if w := self.g.lake(lat, lon):
-            self.show(w)
+            self.show(w, at=(lat, lon))
             return True
         wet = self._wet(sx, sy)
         if depth.at(lat, lon) and (depth.open_sea(lat, lon) if wet is None else wet) and self.g.sea(lat, lon):
@@ -218,74 +221,110 @@ class FishMode:
         p = self.win.panel
         (p.replace if p.pages[-1][0] in (self.sea, self.water) else p.show)(page, *args)
 
-    def show(self, w, move=False):
+    def show(self, w, move=False, at=None):
         self.win.split.set_show_sidebar(True)
-        self._replace(self.water, w, move)
+        self._replace(self.water, w, move, at)
 
     def _sources(self, *more):
-        return note(" ".join((*more, tr("Fish, gear, tips and how baits are hooked: general knowledge; how the fish live and what they eat after FishBase and Wikipedia. Sizes, limits and closed seasons: amateur fishing communiqué 6/2 (2024/21, 2026/26), shortened. Check the current communiqué and local bans before fishing.",
-                                       "Balık, takım, tüyolar ve yem takma anlatımları genel bilgidir; davranış ve beslenme FishBase ve Vikipedi'den derlendi. Boy, limit ve yasak dönemleri 6/2 numaralı (2024/21, 2026/26) amatör balıkçılık tebliğinden kısaltılmıştır. Avlanmadan önce güncel tebliğe ve yerel yasaklara bakın."))), "sub")
+        return note(" ".join((*more, tr("Which fish live where, months, percentages, gear, tips and how baits are hooked: general knowledge, not a survey; how the fish live and what they eat after FishBase and Wikipedia. Sizes, limits and closed seasons: amateur fishing communiqué 6/2 (2024/21, 2026/26), shortened. Check the current communiqué and local bans before fishing. Lake depths are estimates. The fish are drawings: don't rely on them alone to tell venomous or protected species.",
+                                       "Hangi balığın nerede olduğu, aylar, yüzdeler, takım, tüyolar ve yem takma anlatımları genel bilgidir, ölçüm değildir; davranış ve beslenme FishBase ve Vikipedi'den derlendi. Boy, limit ve yasak dönemleri 6/2 numaralı (2024/21, 2026/26) amatör balıkçılık tebliğinden kısaltılmıştır. Avlanmadan önce güncel tebliğe ve yerel yasaklara bakın. Göl derinlikleri tahmindir. Balık görselleri çizimdir: zehirli ya da korunan türleri ayırırken yalnızca onlara güvenmeyin."))), "sub")
 
     @staticmethod
     def _not_for_navigation():
         return tr(f"Depths: {depth.SOURCE}, about 115 m apart near the cities and 460 m elsewhere; not for navigation.",
                   f"Derinlikler: {depth.SOURCE}, şehirlerin yakınında yaklaşık 115 m, başka yerlerde 460 m aralıklı; seyir için kullanılmaz.")
 
-    def _fish_row(self, f, lat, lon):
-        shut, now = f.closed_now(lat, lon), f.in_season()
-        words = [tr("forbidden", "yasak") if f.forbidden else tr("closed season now", "şu an av yasağında")] if shut else [tr("in season", "mevsimi")] if now else []
+    def nearby(self, la, lo):
+        """The waters advice is given for: those close enough to go to."""
+        return [w for w in self.g.waters if w.kind != "sea" and geo.dist(la, lo, w.lat, w.lon) < 150_000] or sorted((w for w in self.g.waters if w.kind != "sea"), key=lambda w: geo.dist(la, lo, w.lat, w.lon))[:25]
+
+    def _fish_row(self, f, n, lat, lon, m=None):
+        """[n]: how likely it is; [m]: the depth it is judged for."""
+        shut_, off = f.closed_now(lat, lon), f.fits(m) < .6
+        if shut_:
+            words = [] if f.forbidden else [tr("closed: ", "yasak: ") + f.season_text(lat, lon)]
+        elif off:
+            words = [(tr("too shallow here", "burası sığ") if m < f.range[0] else tr("too deep here", "burası derin")) + f" ({f.deep.replace('-', '–')} m)"]
+        else:
+            words = [tr("best: ", "en iyi: ") + f.best_text()] if f.best else []
         words += [f"min {f.size}"] if f.size else []
         words += [f.most_text()] if f.most and not f.forbidden else []
-        return row(f.both, " · ".join(words) or f.best_text() or f.latin, dot(BAD if shut else GOOD if now else 0x8A939D), None, lambda: self.win.panel.show(self.fish, f, lat, lon), wrap=True)
+        return row(f.both, " · ".join(words) or f.latin, Plate(f.id, 88), shut() if shut_ else score(n), lambda: self.win.panel.show(self.fish, f, lat, lon, m), sub_lines=4, wrap=True)
 
-    def _list(self, w, lat, lon):
-        p, l = self.win.panel, self.g.listed(w, lat, lon)
+    def _list(self, w, lat, lon, m=None):
+        """A water's fish, what is found now first."""
+        p, l = self.win.panel, self.g.listed(w, lat, lon, m)
         if not l:
             return p.add(note(tr("No fish to go for here.", "Burada avlanacak balık yok.")))
-        p.add(section(tr(f"Fish ({len(l)})", f"Balıklar ({len(l)})")), *(self._fish_row(f, lat, lon) for f in l))
+        p.add(note(tr("The percentage is an estimate for today: how good it is compared with the fish's own best time" + (", at this depth." if m else "."),
+                      "Yüzde bugün için bir tahmindir: balığın kendi en iyi zamanına göre" + (" ve bu derinlikte" if m else "") + " ne kadar bulunduğunu gösterir."), "sub"))
+        free = [x for x in l if not x[0].closed_now(lat, lon)]
+        for name, g in ((tr("Found now", "Şu an bulunur"), [x for x in free if x[1] >= 45]), (tr("Few now", "Şu an az bulunur"), [x for x in free if 20 <= x[1] < 45]),
+                        (tr("Not the time or place", "Şu an zamanı ya da yeri değil"), [x for x in free if x[1] < 20]), (tr("Closed season or forbidden", "Av yasağında"), [x for x in l if x not in free])):
+            if g:
+                p.add(section(f"{name} ({len(g)})"), *(self._fish_row(f, n, lat, lon, m) for f, n in g))
 
     def home(self):
         p = self.win.panel
         p.head(tr("Fishing", "Balık modu"), tr("Click the sea, a lake or a fish icon", "Denize, bir göle ya da balık ikonuna tıklayın"))
         self.view.overlay()
         self.view.set_mark()
-        p.fill()
+        p.fill(self.advice.link())
         p.add(row(tr("Fishing guide", "Balıkçılık rehberi"), tr(f"{len(self.g.fish)} fish and {len(self.g.wiki)} articles: baits and how to hook them, lures, rigs, skills", f"{len(self.g.fish)} balık, {len(self.g.wiki)} madde: yemler ve nasıl takıldıkları, yapay yemler, takımlar, teknikler"),
                   Gtk.Image(icon_name="accessories-dictionary-symbolic"), None, lambda: p.show(self.wiki.index)))
         la, lo = self.view.center
         near = sorted(self.g.waters, key=lambda w: geo.dist(la, lo, w.lat, w.lon))
-        for kind, n, title in (("sea", 4, tr("Seas", "Denizler")), ("spot", 6, tr("Spots close to the map's middle", "Haritanın ortasına yakın meralar")), ("lake", 6, tr("Lakes close to the map's middle", "Haritanın ortasına yakın göller"))):
-            p.add(section(title), *(self._water_row(w, la, lo) for w in [w for w in near if w.kind == kind][:n]))
-        here = [f for f in self.g.fish.values() if f.in_season() and not f.closed_now(la, lo)]
-        p.add(section(tr(f"In season this month ({len(here)})", f"Bu ay mevsimi olanlar ({len(here)})")), *(self._fish_row(f, la, lo) for f in sorted(here, key=lambda f: not f.sea)))
+        for kind, n, title in (("sea", 4, tr("Seas", "Denizler")), ("spot", 6, tr("Spots, nearest first", "Meralar, en yakından")), ("lake", 6, tr("Lakes, nearest first", "Göller, en yakından"))):
+            l = [w for w in near if w.kind == kind]
+            p.add(section(f"{title} ({len(l)})"), *(self._water_row(w, la, lo) for w in l[:n]))
+            if len(l) > n:
+                more = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+                b = button(tr(f"{len(l) - n} more…", f"{len(l) - n} tane daha…"), css=("flat",))
+
+                def show(b, more=more, l=l[n:]):
+                    b.set_visible(False)
+                    for w in l:
+                        more.append(self._water_row(w, la, lo))
+                b.connect("clicked", show)
+                p.add(b, more)
+        here = [(f, n) for f, n in self.g.ranked(self.g.fish, la, lo) if n >= 70 and not f.closed_now(la, lo)]
+        p.add(section(tr(f"At their best now ({len(here)})", f"Şu an en iyi zamanı olanlar ({len(here)})")), *(self._fish_row(f, n, la, lo) for f, n in here))
         p.add(self._sources(self._not_for_navigation()))
 
     def _water_row(self, w, la, lo):
-        return row(w.name, f"{w.sort} · " + tr(f"{len(w.ids)} fish", f"{len(w.ids)} balık"), dot(COLORS[w.kind]), None if w.kind == "sea" else label(geo.fmt(geo.dist(la, lo, w.lat, w.lon)), "sub"), lambda: self.win.panel.show(self.water, w, True))
+        l = [f.name.split(" (")[0] for f, _ in self.g.listed(w) if not f.closed_now(w.lat, w.lon)]
+        return row(w.name, ", ".join(l[:4]) + ("…" if len(l) > 4 else "") if l else w.sort, dot(COLORS[w.kind]), None if w.kind == "sea" else label(geo.fmt(geo.dist(la, lo, w.lat, w.lon)), "sub"), lambda: self.win.panel.show(self.water, w, True))
 
-    def _facts(self, w):
-        for t in (w.about, w.rules):
-            if x := both(t):
-                l = note(("⚠ " if t is w.rules else "") + x, *(("warn",) if t is w.rules else ()))
-                l.set_margin_top(6)
-                self.win.panel.add(l)
+    def _about(self, w):
+        if x := both(w.about):
+            self.win.panel.add(note(x))
 
-    def water(self, w, move=False):
-        p = self.win.panel
-        p.head(w.name, w.sort + (tr(f" · depth {w.deep}", f" · derinlik {w.deep}") if w.deep else ""), dot(COLORS[w.kind], 14))
+    def _rules(self, w):
+        if x := both(w.rules):
+            self.win.panel.add(section(tr("Rules here", "Buradaki kurallar")), note("⚠ " + x, "warn"))
+
+    def water(self, w, move=False, at=None):
+        """[at]: where in a lake was clicked, (lat, lon)."""
+        p, (lat, lon) = self.win.panel, at or (w.lat, w.lon)
+        m = depth.lake(lat, lon) if at else depth.at(lat, lon) if w.kind == "spot" else None
+        if not at and m and m < 2:
+            m = None  # the grid is too coarse for the shoreline itself
+        p.head(w.name, " · ".join(x for x in (w.sort, tr(f"about {depth.fmt(m)} deep here", f"burada yaklaşık {depth.fmt(m)} derin") if m else "", w.deepest) if x), dot(COLORS[w.kind], 14))
         self.view.overlay()
-        self.view.set_mark(*((w.lat, w.lon) if w.kind == "spot" else ()))
+        self.view.set_mark(*((lat, lon) if at or w.kind == "spot" else ()))
         if move:
-            p.pages[-1][1] = (w,)
+            p.pages[-1][1] = (w, False, at)
             if w.kind == "spot":
                 self.view.go(w.lat, w.lon, max(self.view.zoom, 13))
             else:
                 self.view.fit(w.bounds or w.box, 13)
-        p.fill(self.win.city._actions(w.lat, w.lon, w.name) if w.kind == "spot" else None)
-        if w.kind == "spot" and (m := depth.at(w.lat, w.lon)):
-            p.add(row(depth.fmt(m), tr("Depth here", "Buradaki derinlik")))
-        self._facts(w)
-        self._list(w, w.lat, w.lon)
+        p.fill(self.win.city._actions(lat, lon, w.name) if at or w.kind == "spot" else None, self.win.places.card(lat, lon) if at or w.kind == "spot" else None)
+        self._about(w)
+        p.add(*self.advice.of(w))
+        if at and m and not depth.measured(lat, lon):
+            p.add(note(tr("The lake's depth is an estimate from its shape and its known greatest depth.", "Göl derinliği, gölün biçiminden ve bilinen en derin yerinden hesaplanan bir tahmindir."), "sub"))
+        self._list(w, lat, lon, m if at else None)
+        self._rules(w)
         p.add(self._sources())
 
     def sea(self, lat, lon):
@@ -294,42 +333,60 @@ class FishMode:
         self.view.overlay()
         self.view.set_mark(lat, lon)
         p.fill(label(tr(f"About {depth.fmt(m)} deep", f"Derinlik yaklaşık {depth.fmt(m)}") if m else "", "big", margin_top=8),
-               bar(self.win.places.button(lat, lon, w.name)), self.win.places.card(lat, lon))
-        self._facts(w)
+               self.win.city._actions(lat, lon, w.name), self.win.places.card(lat, lon))
+        self._about(w)
         near = [x for x in sorted((x for x in self.g.waters if x.kind == "spot"), key=lambda x: geo.dist(lat, lon, x.lat, x.lon))[:3] if geo.dist(lat, lon, x.lat, x.lon) < 15_000]
         if near:
             p.add(section(tr("Spots close by", "Yakındaki meralar")), *(self._water_row(x, lat, lon) for x in near))
-        self._list(w, lat, lon)
+        self._list(w, lat, lon, m)
+        self._rules(w)
         p.add(self._sources(self._not_for_navigation()))
 
-    def fish(self, f, lat, lon):
-        p = self.win.panel
+    def fish(self, f, lat, lon, m=None):
+        """[m]: the depth of the place it was opened for."""
+        p, month = self.win.panel, time.localtime().tm_mon
         p.head(f.both, f.latin)
         self.view.set_mark()
-        shut, now = f.closed_now(lat, lon), f.in_season()
-        l = (note("⛔ " + (tr("Catching it is forbidden all year. Put it back at once.", "Avlanması tüm yıl yasaktır. Yakalanırsa hemen bırakın.") if f.forbidden else tr("Closed season now: it may not be kept.", "Şu an av yasağında: alıkonulamaz.")), "warn") if shut else
-             note(tr("This is its season.", "Şu an mevsimi.")) if now else None)
+        closed, near, look, n = f.closed_now(lat, lon), self.g.around(lat, lon), fishing.look(f.id), 0
+        n = f.now(near, m)
+        l = note("⛔ " + (tr("Catching it is forbidden all year. Put it back at once.", "Avlanması tüm yıl yasaktır. Yakalanırsa hemen bırakın.") if f.forbidden else tr("Closed season now: it may not be kept.", "Şu an av yasağında: alıkonulamaz.")), "warn") if closed else None
         if l:
             l.set_margin_top(6)
-        p.fill(self.wiki.path("fish", f.name.split(" (")[0]), l, *self.wiki.drawing(f.id))
+        h = Gtk.Box(spacing=8, margin_top=12)
+        h.append(label(tr("Found through the year", "Yıl içinde bulunma durumu"), "section", hexpand=True))
+        h.append(shut() if closed else score(n, True))
+        p.fill(self.wiki.path("fish", f.name.split(" (")[0]), l, *self.wiki.drawing(f.id), note(look.note, "sub") if look else None, h,
+               Months([f.chance((15, i), near) for i in range(1, 13)], [f.closed_now(lat, lon, (15, i)) for i in range(1, 13)], month))
+        if f.swing:
+            p.add(note(tr(f"Changes a lot from year to year: between 2014 and 2025 the best year brought {f.swing} times as much to İstanbul's fish market as the worst.",
+                          f"Yıldan yıla çok değişir: 2014–2025 arasında İstanbul balık haline en iyi yılda en kötü yılın {f.swing} katı geldi."), "sub"))
+        if not closed and f.fits(m) < .6:
+            p.add(note(tr(f"The month is counted together with the depth you clicked ({depth.fmt(m)}), which does not suit it.", f"Yüzdede tıkladığınız yerin derinliği de ({depth.fmt(m)}) hesaba katıldı; bu balık için uygun değil."), "sub"))
         for value, name in ((f.size and tr(f"At least {f.size}", f"En az {f.size}"), tr("Size limit", "Boy sınırı")), (not f.forbidden and f.most and f.most_text().capitalize(), tr("Daily limit", "Günlük limit")),
-                            (f.season_text(lat, lon), tr("Closed season (here)", "Av yasağı (burada)") if f.closed == "cyp" else tr("Closed season", "Av yasağı")),
-                            (f.best_text(), tr("Best months", "En iyi aylar")), (f.deep and f"{f.deep.replace('-', '–')} m", tr("Depth", "Derinlik"))):
+                            (f.season_text(lat, lon) + ("" if f.forbidden or not f.season(lat, lon) else tr(" · closed now", " · şu anda yasak") if closed else tr(" · open now", " · şu anda serbest")), tr("Closed season (here)", "Av yasağı (burada)") if f.closed == "cyp" else tr("Closed season", "Av yasağı")),
+                            (look and tr(f"{look.usual} cm, at most about {look.most} cm", f"{look.usual} cm, en çok yaklaşık {look.most} cm"), tr("Usual length", "Olağan boyu")),
+                            (f.best_text(), tr("Best months", "En iyi aylar")), (f.deep and f"{f.deep.replace('-', '–')} m", tr("Depth it is found at", "Bulunduğu derinlik"))):
             if value:
                 p.add(row(value, name))
-        sought = both(f.bait) != "—"
-        for title, t in ((tr("How it lives", "Davranışı"), f.life), (tr("Bait and lures", "Yem ve yapay yem"), f.bait),
-                         (tr("Why these baits", "Neden bu yemler?") if sought else tr("What it eats", "Ne yer?"), f.why),
-                         (tr("Gear", "Takım"), f.gear), (tr("How", "Nasıl") if sought else tr("Beware", "Dikkat"), f.how)):
-            if (x := both(t)) and x != "—":
-                p.add(section(title), self.wiki.text(x))
-                if t is f.bait:
-                    p.add(self.wiki.cards(fishing.links(x)))
-                if t is f.why and f.hook:
-                    p.add(section(tr("Putting the bait on", "Yem nasıl takılır?")), *self.wiki.hooking(f))
-        if x := both(f.tips):
-            p.add(section(tr("Tips", "Tüyolar")), *(self.wiki.text("• " + t) for t in x.split(" • ")))
+        sought, parts = both(f.bait) != "—", []
+
+        def part(title, short, *body):
+            w = section(title)
+            parts.append((short, w))
+            p.add(w, *body)
+        part(tr("How it lives", "Davranışı"), tr("Life", "Davranış"), self.wiki.text(both(f.life)))
+        if sought:
+            part(tr("Bait and lures", "Yem ve yapay yem"), tr("Bait", "Yem"), self.wiki.text(both(f.bait)), self.wiki.cards(fishing.links(both(f.bait))))
+            part(tr("Why these baits", "Neden bu yemler?"), tr("Why", "Neden"), self.wiki.text(both(f.why)))
+            if f.hook:
+                part(tr("Putting the bait on", "Yem nasıl takılır?"), tr("Hooking", "Takma"), *self.wiki.hooking(f))
+            part(tr("Catching it", "Avlanması"), tr("Catching", "Av"), label(tr("Gear", "Takım"), "sub"), self.wiki.text(both(f.gear)), label(tr("How", "Nasıl"), "sub", margin_top=6), self.wiki.text(both(f.how)))
+        else:
+            part(tr("What it eats", "Ne yer?"), tr("Food", "Beslenme"), self.wiki.text(both(f.why)))
+            part(tr("Beware", "Dikkat"), tr("Beware", "Dikkat"), self.wiki.text(both(f.how)))
+        part(tr("Tips", "Tüyolar"), tr("Tips", "Tüyolar"), *self.wiki.steps(both(f.tips).split(" • "), False))
         l = self.g.where(f, lat, lon)
         if l:
-            p.add(section(tr("Where it is found", "Bulunduğu yerler")), *(self._water_row(w, lat, lon) for w in l[:14]))
+            part(tr(f"Where it is found ({len(l)})", f"Bulunduğu yerler ({len(l)})"), tr("Where", "Nerede"), *(self._water_row(w, lat, lon) for w in l[:14]))
+        p.contents(parts)
         p.add(self._sources())

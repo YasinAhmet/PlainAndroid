@@ -133,4 +133,29 @@ class NewFeaturesTest {
         }
         assertTrue(MapView.apart(l, 256 * Math.pow(2.0, 21.0), 8.0).size > 2800) // zooming in shows them all
     }
+
+    // ---- features shared with the app for the computer
+    @Test fun coordinatesAndPlusCodes() {
+        assertEquals(41.0123 to 28.976, OnlineSearch.coordinates("41.0123, 28.976")); assertEquals(41.5 to 29.0, OnlineSearch.coordinates(" 41.5 29 "))
+        for (s in listOf("34 40", "a101", "500T", "95.1, 20", "41.0", "41.0, 200.5")) assertNull(s, OnlineSearch.coordinates(s))
+        assertEquals("8GHC2XPP+R2", Geo.plusCode(41.03700, 28.98510)); assertEquals(11, Geo.plusCode(-90.0, -180.0).length)
+    }
+
+    @Test fun onlineAnswers() {
+        val l = OnlineSearch.parse("""[{"lat":"41.02","lon":"28.97","name":"Galata Kulesi","display_name":"Galata Kulesi, Beyoğlu, İstanbul"},{"lat":"41.1","lon":"29","name":null,"display_name":"12, Bir Sokak"},{"display_name":"broken"}]""")
+        assertEquals(listOf("Galata Kulesi" to "Beyoğlu, İstanbul", "12" to "Bir Sokak"), l.map { it.name to it.more })
+        // the city's box is asked for, not the place that is looked at
+        val u = OnlineSearch.url("çay & simit", City.all.first().area, "tr")
+        assertTrue(u, "bounded=1" in u && "%C3%A7ay+%26+simit" in u)
+    }
+
+    @Test fun hiddenNames() {
+        val l = listOf(Label(.5, .5, "Kadıköy", 2), Label(.6, .5, "Moda", Label.STATION), Label(.7, .5, "Eminönü", Label.STATION, true))
+        fun names() = Label.choose(l, 13.5, 1e5, 1f) { 50f }.map { l[it].name }
+        try {
+            assertEquals(3, names().size)
+            Style.hidden = setOf("towns"); assertEquals(listOf("Moda", "Eminönü"), names())
+            Style.hidden = setOf("ferry"); assertEquals(setOf("Kadıköy", "Moda"), names().toSet())
+        } finally { Style.hidden = emptySet() }
+    }
 }

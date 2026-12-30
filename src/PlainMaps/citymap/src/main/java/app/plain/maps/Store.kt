@@ -146,7 +146,7 @@ class Store(val file: File, private val dolmus: () -> File? = { null }) {
     /** The names on the map: towns, quarters, villages and the stations. */
     fun labels(): List<Label> =
         q("SELECT lon,lat,name,rank FROM poi WHERE cat=${Poi.PLACE} AND name<>'' ORDER BY rank,id") { Label(Geo.mx(it.getDouble(0)), Geo.my(it.getDouble(1)), it.getString(2), it.getInt(3)) } +
-            q("SELECT lon,lat,name FROM stop WHERE id>=$RAIL_STOP0 AND name<>''") { Label(Geo.mx(it.getDouble(0)), Geo.my(it.getDouble(1)), it.getString(2), Label.STATION) }
+            q("SELECT lon,lat,name,mode FROM stop WHERE id>=$RAIL_STOP0 AND name<>''") { Label(Geo.mx(it.getDouble(0)), Geo.my(it.getDouble(1)), it.getString(2), Label.STATION, it.getInt(3) == Mode.FERRY) }
 
     /** Frees what only the route finder needs. */
     fun trim() { net = null }
@@ -168,6 +168,8 @@ class Store(val file: File, private val dolmus: () -> File? = { null }) {
     }
 
     /** Stops within [r] metres, nearest first. */
+    fun piers(): Set<Long> = try { q("SELECT id FROM stop WHERE mode=${Mode.FERRY}") { it.getLong(0) }.toSet() } catch (_: Exception) { emptySet() }
+
     fun stopsNear(lat: Double, lon: Double, r: Double, limit: Int = 80): List<Pair<StopR, Double>> {
         val dLat = r / 111_320.0
         val dLon = r / (111_320.0 * kotlin.math.cos(Math.toRadians(lat)))
