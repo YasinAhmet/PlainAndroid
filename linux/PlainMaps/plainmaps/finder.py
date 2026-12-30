@@ -344,7 +344,9 @@ class CityFinder(Finder):
     def pick(self, hits, q):
         if self.pack:
             return next(iter(hits), None)
-        own = next((h for h in hits if h.kind in ("mine", "water", "fish") and norm(q) in (norm(h.title), norm(h.title).split(" ")[0])), None)
+        def named(h):
+            return any(norm(q) in (norm(t), norm(t).split(" ")[0]) for t in (h.id.both.split(" · ") if h.kind == "fish" else (h.title,)))
+        own = next((h for h in hits if h.kind in ("mine", "water", "fish") and named(h)), None)
         return own or self.city.nearest_of_kind(best([h for h in hits if h.kind not in ("mine", "water", "fish")], q) or next(iter(hits), None), hits, q)
 
     def clean(self):

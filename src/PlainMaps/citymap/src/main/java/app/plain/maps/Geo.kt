@@ -38,6 +38,16 @@ object Geo {
         return 2 * R * asin(sqrt(a.coerceIn(0.0, 1.0)))
     }
 
+    /** 10-digit Open Location Code (about 14 × 14 m), e.g. "8GGFX2VF+2X". */
+    fun plusCode(lat: Double, lon: Double): String {
+        var a = floor((lat.coerceIn(-90.0, 90.0 - 0.000125 / 2) + 90) * 8000 + 1e-6).toLong()
+        var b = floor((((lon + 180) % 360 + 360) % 360) * 8000 + 1e-6).toLong().coerceAtMost(360L * 8000 - 1)
+        val s = StringBuilder()
+        repeat(5) { s.append(PLUS[(b % 20).toInt()]).append(PLUS[(a % 20).toInt()]); a /= 20; b /= 20 }
+        return s.reverse().insert(8, '+').toString()
+    }
+    private const val PLUS = "23456789CFGHJMPQRVWX"
+
     /** Metres covered by one unit of normalised x at this latitude. */
     fun metersPerUnit(lat: Double) = 2 * PI * R * cos(Math.toRadians(lat))
 

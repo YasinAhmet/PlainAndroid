@@ -543,7 +543,7 @@ class MapView(ctx: Context) : View(ctx) {
         // the marks of every card first: names make room for them
         if (!dim) for (i in cards.indices) if (place(i, world)) drawMarks(c, i, world)
         for (i in cards.indices) if (place(i, world)) { if (!dim) drawLabels(c, i, world); drawMe(c, i, world) }
-        if (zoom >= 9.3) drawScale(c, world)
+        if (zoom >= 9.3) { drawScale(c, world); if (Style.fishing && !dim) drawLegend(c) }
     }
 
     // ---- cards
@@ -910,6 +910,26 @@ class MapView(ctx: Context) : View(ctx) {
         fill.color = if (stale) 0xFFBDBDBD.toInt() else 0xFFFFFFFF.toInt(); c.drawCircle(x, y, density * 9, fill)
         fill.color = if (stale) 0xFF757575.toInt() else 0xFF1E88E5.toInt(); c.drawCircle(x, y, density * 6.5f, fill)
     }
+
+    /** Which blue is how deep. */
+    private fun drawLegend(c: Canvas) {
+        val s = DepthGrid.STEPS; val w = min(density * 27, (width - density * 32) / s.size)
+        val x0 = width - density * 18 - w * s.size; val y0 = height - padBottom - density * (BUTTONS + 12) // above the round buttons
+        if (y0 < padTop + density * 60) return
+        dst.set(x0 - density * 8, y0 - density * 20, width - density * 4, y0 + density * 4)
+        fill.color = 0xC0000000.toInt(); c.drawRoundRect(dst, density * 6, density * 6, fill)
+        for (i in s.indices) {
+            fill.color = DepthGrid.COLORS[i]; c.drawRect(x0 + i * w, y0 - density * 5, x0 + (i + 1) * w, y0, fill)
+            val t = if (i == s.size - 1) "${s[i].toInt()} m" else "${s[i].toInt()}"
+            namePaint.typeface = android.graphics.Typeface.DEFAULT; namePaint.textSize = density * 9; namePaint.color = 0xFFB4B9C0.toInt()
+            nameHalo.typeface = namePaint.typeface; nameHalo.textSize = namePaint.textSize
+            val x = min(x0 + i * w - namePaint.measureText(t) / 2, width - density * 4 - namePaint.measureText(t))
+            c.drawText(t, x, y0 - density * 8, nameHalo); c.drawText(t, x, y0 - density * 8, namePaint)
+        }
+    }
+
+    /** The names are chosen anew: a kind was switched on or off. */
+    fun namesChanged() { for (k in cards) k.chosen.clear(); invalidate() }
 
     private fun drawScale(c: Canvas, world: Double) {
         val mpp = Geo.metersPerUnit(Geo.lat(cy)) / world

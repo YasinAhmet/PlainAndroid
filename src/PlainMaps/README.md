@@ -29,7 +29,7 @@ Formerly Plain Istanbul Map. Since 3.0 one app with three tabs. It keeps Plain I
   import use the same file format as the desktop app.
 - **Fishing mode.** Depth of the sea (`depth.bin`, EMODnet) and of the lakes (`lakes.bin`, estimates), and a guide of fish, seas, lakes and
   spots (`fishing.json`). Tapping the water lists its fish with how likely each is found today at that depth, in percent and colour. A fish's
-  page has a drawing with its marks numbered, and its year in twelve bars. The guide is general knowledge plus the amateur fishing
+  page has a drawing with its marks numbered, and its year in twelve bars. The list of waters begins with the fish that are at their best now. The guide is general knowledge plus the amateur fishing
   communiqué's limits; it is not a legal reference.
 - **Fishing guide** (`WikiPages.kt`). The fish and the articles on baits (how each goes on the hook, step by step with a drawing), lures, rigs
   and skills link to each other: highlighted words open a page, *back* and *forward* return to where a page was left, and the index can be searched.
@@ -38,6 +38,10 @@ Formerly Plain Istanbul Map. Since 3.0 one app with three tabs. It keeps Plain I
   by itself once a day on Wi-Fi while fishing mode is on (can be switched off). It is asked for the waters' places, never the user's.
 - **Dolmuş.** `dolmus_<city>.db`, opened next to the city's own database (`Store`): İstanbul from İBB Open Data, a few lines in
   İzmir and Antalya from OpenStreetMap. No open data was found for Ankara and Kocaeli. No timetables exist.
+- **What the map shows.** Map layers › *What the map shows* hides bus lines, rail, ferries, stops, places, street names, district names or
+  footpaths (`Style.hidden`, the same ids as the desktop's `details.py`). Search and routes still know them.
+- **Search online** (`OnlineSearch.kt`). OpenStreetMap's Nominatim, only when the button is pressed, only over Wi-Fi, asked for the whole city's
+  box. Coordinates can be typed too; *Search this area* appears when the map was moved away from the results.
 - **Cameras.** İBB's scenic and traffic cameras (`Cameras.kt`, `CamPlayer.kt`), always muted; only with the layer on.
 
 The bundled data, its sources and its build scripts are in [`shared/maps`](../../shared/maps/README.md).
