@@ -245,10 +245,27 @@ class Guide(unittest.TestCase):
         w = next(w for w in self.g.waters if w.id == "marmara")
         l = self.g.listed(w)
         self.assertEqual(len(l), len(w.ids))
-        k = [2 if x.closed_now(w.lat, w.lon) else 0 if x.in_season() else 1 for x in l]
+        k = [(x.closed_now(w.lat, w.lon), -n) for x, n in l]
         self.assertEqual(k, sorted(k))
         self.assertEqual(self.g.find("sapanca")[0][0].id, "sapanca")
         self.assertEqual(self.g.find("lüfer")[1][0].id, "lufer")
+
+
+class Packs(unittest.TestCase):
+    def test_edit(self):
+        from plainmaps import packs
+        self.assertEqual(packs.split("a101, migros\nbim,,\n şok \nbim"), ["a101", "migros", "bim", "şok"])
+        l = packs.put([{"name": "A", "terms": ["a"]}, {"name": "B", "terms": ["b"]}], "C", ["c"], "B")
+        self.assertEqual([p["name"] for p in l], ["A", "C"])
+        self.assertEqual([p["name"] for p in packs.put(l, "D", ["d"])], ["D", "A", "C"])
+        self.assertEqual([p["name"] for p in packs.put(l, "A", ["x"], "C")], ["A"])
+
+    def test_last(self):
+        from plainmaps.citypanel import CityPanel
+        lang = __import__("plainmaps.lang", fromlist=["x"])
+        last = lang.tr(" (last)", " (son)")
+        self.assertTrue(CityPanel.departures([60, 7200], 0).endswith(last))
+        self.assertNotIn(last, CityPanel.departures([60, 120, 180, 240], 0))
 
 
 if __name__ == "__main__":

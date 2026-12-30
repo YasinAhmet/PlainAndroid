@@ -2,13 +2,15 @@
 from gi.repository import Adw, GLib, Graphene, Gsk, Gtk, Pango
 
 from . import geo, lang, style, trek
-from .db import Hit, best, search
+from .db import Hit, best, pack, search
+from .fishart import Plate
 from .fishmode import COLORS
 from .lang import tr
+from .packs import Packs
 from .mapview import rect, rgba
 from .places import color
 from .text import norm
-from .widgets import badge, bg, button, dot, label, note, row, section, spinner
+from .widgets import badge, bar, bg, button, dot, label, note, row, section, spinner
 
 LISTED = 30  # of each kind, until "Show more"
 MOST = 200  # of each kind
@@ -60,6 +62,7 @@ class Finder:
     # ---------------------------------------------------------------- the entry
     near = None
     hand = -1
+    pack = None  # the search pack that is asked for instead of the text
 
     def typed(self, text):
         q = text.strip()
@@ -88,7 +91,7 @@ class Finder:
                 return
             self.hits, self.err, self.best = hits or [], err, self.pick(hits or [], q)
             self._found(self.best)
-        if c := trek.coordinates(q):
+        if not self.pack and (c := trek.coordinates(q)):
             return done([Hit("spot", None, 0, f"{c[0]:.5f}, {c[1]:.5f}", tr("Go to these coordinates", "Bu koordinatlara git"), *c, style.ACCENT)], None)
         bg(lambda: self.local(q, near), done)
 
@@ -131,7 +134,7 @@ class Finder:
             self.online()
 
     def online(self):
-        if self.win.settings["offline"] or self.asking or not self.query:
+        if self.win.settings["offline"] or self.asking or not self.query or self.pack:
             self.enter = False
             return
         self.asking, self.net, self.net_err = True, None, None
@@ -235,12 +238,12 @@ class Finder:
             self.p.add(self._row(h))
 
     def _online_button(self):
-        if not self.win.settings["offline"] and self.net is None and not self.asking:
+        if not self.win.settings["offline"] and self.net is None and not self.asking and not self.pack:
             self.p.add(section("OpenStreetMap"), button(tr("Search online", "Çevrimiçi ara"), self.online, "system-search-symbolic", css=("flat",)))
 
     def _row(self, h):
         far = label(geo.fmt(h.dist), "sub") if h.dist else None
-        r = row(h.title, self.sub(h), badge(h.badge, h.color) if h.badge else dot(h.color), far, lambda: self.open(h))
+        r = row(h.title, self.sub(h), badge(h.badge, h.color) if h.badge else Plate(h.id.id, 64) if h.kind == "fish" else dot(h.color), far, lambda: self.open(h))
         m, f = Gtk.EventControllerMotion(), Gtk.EventControllerFocus()
         m.connect("enter", lambda *_: self.light(h))
         m.connect("leave", lambda *_: self.light(None))
@@ -297,18 +300,50 @@ class CityFinder(Finder):
     HINT = ("Line, stop, place, street or address", "Hat, durak, yer, sokak ya da adres")
 
     def __init__(self, win, panel, city):
+        self.cats = None  # the types of places looked for; None: all
         super().__init__(win, panel)
+        self.packs = Packs(self)
         self.city, self.quiet = city, (city.place, city.stop, city._point, win.places.page)
 
+    def typed(self, text):
+        if text.strip() != self.query:
+            self.pack = None
+        super().typed(text)
+
+    def reset(self):
+        self.pack = self.cats = None
+        super().reset()
+
+    def run(self, p):
+        """Searches for a pack's names."""
+        self._forget()
+        self.pack, self.cats, self.query, self.kinds = p, None, p["name"], "all"
+        self.win.entry_text(self)
+        if self._top():
+            self.p.dirty = True
+        self._look()
+
+    def again(self):
+        """The same search with other types of places."""
+        self._forget()
+        if self.cats and not self.pack:
+            self.kinds = "place"
+        self._look()
+        self.p.again()
+
     def local(self, q, near):
+        if self.pack:
+            return pack(self.win.stores, self.pack["terms"], near, self.cats)
         mine = [Hit("mine", None, p["id"], p["name"], p["note"].replace("\n", " ") or tr("Saved place", "Kayıtlı yer"), p["lat"], p["lon"], color(p)) for p in self.win.places.data.find(q)]
         waters, fish = self.win.fish.g.find(q) if self.win.fish.on else ((), ())
         mine += [Hit("water", None, w, w.name, w.sort, w.lat, w.lon, COLORS[w.kind]) for w in waters] + [Hit("fish", None, f, f.name, f.latin, 0, 0, COLORS["sea"]) for f in fish]
         for h in mine:
             h.dist = geo.dist(*near, h.lat, h.lon) if h.kind != "fish" else 0
-        return mine + search(self.win.stores, q, near, limit=MOST)
+        return mine + search(self.win.stores, q, near, cats=self.cats, limit=MOST)
 
     def pick(self, hits, q):
+        if self.pack:
+            return next(iter(hits), None)
         own = next((h for h in hits if h.kind in ("mine", "water", "fish") and norm(q) in (norm(h.title), norm(h.title).split(" ")[0])), None)
         return own or self.city.nearest_of_kind(best([h for h in hits if h.kind not in ("mine", "water", "fish")], q) or next(iter(hits), None), hits, q)
 
@@ -322,6 +357,8 @@ class CityFinder(Finder):
     def _tabs(self):
         if not self.win.stores:
             return
+        if self.pack:
+            return self.p.top.append(bar(button(tr("Edit pack", "Paketi düzenle"), lambda p=self.pack: self.packs.edit(p), "document-edit-symbolic", css=("chip",)), self.packs.types_button(), spacing=4))
         g = Adw.ToggleGroup(css_classes=["flat", "kinds"], homogeneous=False)
         for k, t in (("all", tr("All", "Tümü")), ("line", tr("Lines", "Hatlar")), ("stop", tr("Stops", "Duraklar")), ("place", tr("Places", "Yerler")), ("street", tr("Streets", "Sokaklar"))):
             g.add(Adw.Toggle(name=k, label=t))
@@ -335,6 +372,7 @@ class CityFinder(Finder):
         g.connect("notify::active-name", changed)
         self.p.top.append(g)
         self.tabs = g
+        self.p.top.append(bar(self.packs.types_button(), self.packs.add_button(self.query), spacing=4))
 
     def _local_list(self):
         p = self.p
@@ -345,6 +383,14 @@ class CityFinder(Finder):
             return
         names = {"mine": tr("My places", "Yerlerim"), "water": tr("Fishing waters", "Balık suları"), "fish": tr("Fish", "Balıklar"), "line": tr("Lines", "Hatlar"), "stop": tr("Stops", "Duraklar"), "place": tr("Places", "Yerler"), "street": tr("Streets", "Sokaklar")}
         l = self._shown()
+        if self.pack:
+            many = f"{len(l)}+" if len(l) >= 1500 else len(l)
+            p.add(note(" · ".join(self.pack["terms"]), "sub"), section(tr(f"{many} places, nearest first", f"{many} yer, en yakından")), *(self._row(h) for h in l[:MOST]))
+            if not l:
+                p.add(note(self.err or tr("No place in the downloaded cities matches this pack. Edit it to change the names.", "İndirilen şehirlerde bu pakete uyan yer yok. Adları değiştirmek için paketi düzenleyin.")))
+            elif len(l) > MOST:
+                p.add(note(tr(f"The nearest {MOST} are listed; all of them are on the map.", f"En yakın {MOST} tanesi listelendi; hepsi haritada."), "sub"))
+            return
         if self.kinds == "all" and self.best and self.best in l and len(l) > 1:
             p.add(section(tr("Best match (Enter)", "En uygun sonuç (Enter)")), self._row(self.best))
         most, last, n = LISTED if self.kinds == "all" else MOST, None, 0

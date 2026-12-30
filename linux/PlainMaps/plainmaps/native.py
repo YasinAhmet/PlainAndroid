@@ -26,7 +26,8 @@ for _name, _res, _args in (
         ("pm_osm_out", _Z, (_P, C.POINTER(_P))), ("pm_osm_kind", _I, (_S, _Z)), ("pm_osm_block", _I, (_P, _S, _Z, _I)), ("pm_osm_sorted", _I, (_P,)),
         ("pm_roads", _P, ()), ("pm_roads_add", None, (_P, _P, _I)), ("pm_roads_build", _I, (_P,)), ("pm_roads_free", None, (_P,)),
         ("pm_roads_near", _I, (_P, _D, _D)), ("pm_roads_path", _I, (_P, _I, _I, _D, _P, _I)),
-        ("pm_depth_add", _I, (_I, _I, _I, _S)), ("pm_depth", _D, (_D, _D)), ("pm_depth_open", _I, (_D, _D, _I)), ("pm_sea", None, (_P, _S, _I, _D, _D, _D, _P)),
+        ("pm_depth_add", _I, (_I, _I, _I, _S)), ("pm_depth", _D, (_D, _D)), ("pm_depth_open", _I, (_D, _D, _I)), ("pm_lake_add", _I, (_D, _D, _D, _D, _I, _I, _I, _S)),
+        ("pm_lake", _D, (_D, _D)), ("pm_lake_measured", _I, (_D, _D)), ("pm_sea", None, (_P, _S, _I, _D, _D, _D, _P)),
         ("pm_draw", _I, (_P, _I, _I, _I, _D, C.POINTER(Region), _I, _P, _P))):
     _f = getattr(lib, _name)
     _f.restype, _f.argtypes = _res, _args

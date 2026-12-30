@@ -13,6 +13,10 @@ CSS = """
 :root { --accent-bg-color: #E8A447; --accent-fg-color: #1a1206; }
 .badge { border-radius: 6px; padding: 2px 7px; font-weight: 700; font-size: 0.92em; }
 .sub { font-size: 0.9em; opacity: 0.72; }
+.tiny { font-size: 0.78em; opacity: 0.8; }
+.day { padding: 6px 9px; border-radius: 9px; border: 1px solid alpha(currentColor, .18); }
+.day.on { border-color: var(--accent-bg-color); }
+.step { min-width: 21px; min-height: 21px; border-radius: 99px; border: 1.5px solid var(--accent-bg-color); font-size: .8em; font-weight: 700; }
 .head { font-size: 1.25em; font-weight: 800; }
 .big { font-size: 1.15em; font-weight: 700; }
 .section { font-weight: 700; font-size: 0.86em; opacity: 0.7; margin-top: 14px; margin-bottom: 2px; }

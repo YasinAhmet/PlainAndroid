@@ -749,7 +749,7 @@ API int pm_roads_path(void *h, int a, int b, double limit, double *out, int max)
 enum { LAND = 1, WATER, PARK, FOREST, CEMETERY, PATH = 10, SERVICE, MINOR, TERTIARY, SECONDARY, PRIMARY, TRUNK, MOTORWAY,
        RAILWAY = 20, BUS = 30, FERRY, RAIL, DOLMUS, STOP = 40, STATION, POI, PLACE,
        /* more colours of the style */
-       C_CASE = 50, C_BIG, C_SMALL, C_HALO, C_DOT, C_STREET, C_EDGE, C_POI = 60, C_SEA = 84, C_CONTOUR = 93 };
+       C_CASE = 50, C_BIG, C_SMALL, C_HALO, C_DOT, C_STREET, C_EDGE, C_POI = 60, C_SEA = 84, C_CONTOUR = 93, C_LAKE = 96 };
 #define DOLMUS_STOP0 20000000u  /* ids of the dolmuş stops, as in db.py */
 
 typedef struct { int kind, n, rings, point; const int *cnt; const float *xy; const char *name; int len; uint32_t color; uint64_t ref; float x0, y0, x1, y1; } Feat;
@@ -992,6 +992,49 @@ static int band(double m) {
     while (i < 8 && m >= B[i]) i++;
     return i + 1;
 }
+/* The guide's lakes, each in a box of its own: cells like the sea's, reaching a little over the shore. */
+typedef struct { double w, n, dx, dy; int cols, rows, measured; uint8_t *v; } Lake;
+static Lake lakes[256];
+static int nlakes;
+API int pm_lake_add(double w, double n, double dx, double dy, int cols, int rows, int measured, const uint8_t *d) {
+    if (nlakes == 256 || cols < 1 || rows < 1) return 0;
+    uint8_t *v = grow(NULL, (size_t)cols * (size_t)rows);
+    for (int y = 0; y < rows; y++) { uint8_t p = 0; for (int x = 0; x < cols; x++) v[y * cols + x] = p = (uint8_t)(p + d[y * cols + x]); }
+    lakes[nlakes++] = (Lake){ w, n, dx, dy, cols, rows, measured, v };
+    return 1;
+}
+static double lake_depth(const Lake *l, double lat, double lon) {
+    if (lon <= l->w || lat >= l->n || lon >= l->w + l->cols * l->dx || lat <= l->n - l->rows * l->dy) return 0;
+    double u = (lon - l->w) / l->dx - 0.5, w = (l->n - lat) / l->dy - 0.5, fx = u - floor(u), fy = w - floor(w), sum = 0, all = 0;
+    for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) {
+        int x = (int)floor(u) + i, y = (int)floor(w) + j;
+        int v = l->v[(y < 0 ? 0 : y < l->rows ? y : l->rows - 1) * l->cols + (x < 0 ? 0 : x < l->cols ? x : l->cols - 1)];
+        double k = (i ? fx : 1 - fx) * (j ? fy : 1 - fy);
+        if (v) { sum += k * v; all += k; }
+    }
+    if (all < 0.3) return 0;
+    sum /= all;
+    return sum * sum / 20;
+}
+/* Metres of water at a place in a lake; 0 outside the lakes. */
+API double pm_lake(double lat, double lon) {
+    for (int i = 0; i < nlakes; i++) { double m = lake_depth(&lakes[i], lat, lon); if (m > 0) return m; }
+    return 0;
+}
+/* Whether the bed there was measured (before the valley was flooded), not estimated. */
+API int pm_lake_measured(double lat, double lon) {
+    for (int i = 0; i < nlakes; i++) {
+        const Lake *l = &lakes[i];
+        if (l->measured && lon > l->w && lat < l->n && lon < l->w + l->cols * l->dx && lat > l->n - l->rows * l->dy) return 1;
+    }
+    return 0;
+}
+static int lake_band(double m) { /* finer than the sea's: C_LAKE and the nine after it */
+    static const double B[] = { 2, 5, 10, 20, 30, 50, 100, 200, 500 };
+    int i = 0;
+    while (i < 9 && m >= B[i]) i++;
+    return 10 + i;
+}
 static uint32_t blend(uint32_t a, uint32_t b) { /* [b] with its own strength over [a] */
     uint32_t o = 0xFF000000u, k = b >> 24;
     for (int s = 0; s < 24; s += 8) o |= ((a >> s & 255) * (255 - k) + (b >> s & 255) * k) / 255 << s;
@@ -1001,8 +1044,21 @@ static uint32_t blend(uint32_t a, uint32_t b) { /* [b] with its own strength ove
 static void depth_paint(uint8_t *px, int size, int stride, int bpp, const uint8_t *wet, uint32_t water, double x, double y, double span, const uint32_t *col) {
     int n = size + 1;
     uint8_t *b = calloc(2, (size_t)n), *now = b, *next = b + n;
+    /* only the few lakes that lie on this tile are asked for every pixel */
+    const Lake *on[256];
+    int nl = 0;
+    double west = x * 360 - 180, east = (x + span * (1 + 1.0 / size)) * 360 - 180;
+    double north = atan(sinh(M_PI * (1 - 2 * y))) * 180 / M_PI, south = atan(sinh(M_PI * (1 - 2 * (y + span * (1 + 1.0 / size))))) * 180 / M_PI;
+    for (int i = 0; i < nlakes; i++) {
+        const Lake *l = &lakes[i];
+        if (l->w < east && l->w + l->cols * l->dx > west && l->n > south && l->n - l->rows * l->dy < north) on[nl++] = l;
+    }
     #define ROW(to, j) do { double la = atan(sinh(M_PI * (1 - 2 * (y + span * ((j) + 0.5) / size)))) * 180 / M_PI; \
-        for (int i = 0; i < n; i++) (to)[i] = (uint8_t)band(pm_depth(la, (x + span * (i + 0.5) / size) * 360 - 180)); } while (0)
+        for (int i = 0; i < n; i++) { \
+            double lo = (x + span * (i + 0.5) / size) * 360 - 180, m = 0; \
+            for (int k = 0; k < nl && m <= 0; k++) m = lake_depth(on[k], la, lo); \
+            (to)[i] = (uint8_t)(m > 0 ? lake_band(m) : band(pm_depth(la, lo))); \
+        } } while (0)
     ROW(now, 0);
     for (int j = 0; j < size; j++) {
         ROW(next, j + 1);
@@ -1010,8 +1066,9 @@ static void depth_paint(uint8_t *px, int size, int stride, int bpp, const uint8_
             int k = now[i];
             uint8_t *p = px + (size_t)j * (size_t)stride + (size_t)i * (size_t)bpp;
             if (!k || (wet ? !wet[j * size + i] : *(uint32_t *)(void *)p != water)) continue;
-            uint32_t c = col[C_SEA + k - 1];
-            if ((now[i + 1] && now[i + 1] != k) || (next[i] && next[i] != k)) c = blend(c, col[C_CONTOUR]);
+            uint32_t c = col[k < 10 ? C_SEA + k - 1 : C_LAKE + k - 10];
+            int r = now[i + 1], d = next[i]; /* no line between a lagoon and the sea beside it */
+            if ((r && r != k && (r < 10) == (k < 10)) || (d && d != k && (d < 10) == (k < 10))) c = blend(c, col[C_CONTOUR]);
             if (bpp == 4) *(uint32_t *)(void *)p = c; else { p[0] = (uint8_t)(c >> 16); p[1] = (uint8_t)(c >> 8); p[2] = (uint8_t)c; }
         }
         uint8_t *t = now; now = next; next = t;

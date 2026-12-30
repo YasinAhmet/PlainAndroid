@@ -1,4 +1,5 @@
-"""How deep the sea is (shared/maps/depth.bin, from EMODnet Bathymetry). The numbers live in core.c, which also paints them."""
+"""How deep the sea is (shared/maps/depth.bin, from EMODnet Bathymetry) and the guide's lakes are (lakes.bin, nearly all estimates).
+The numbers live in core.c, which also paints them."""
 import struct
 import threading
 import zlib
@@ -28,10 +29,41 @@ def load(path=None):
                     if len(d) != cells * cells:
                         raise ValueError("damaged depth file")
                     native.lib.pm_depth_add(lon, lat, cells, d)
+                _lakes()
                 _state = True
             except (OSError, ValueError, struct.error, zlib.error):
                 _state = False
     return _state
+
+
+def _lakes():
+    """The lakes' depths; without the file only they are missing."""
+    try:
+        b = shared("lakes.bin").read_bytes()
+        magic, n = struct.unpack_from("<4sH", b)
+        if magic != b"PML1":
+            return
+        l = []
+        for i in range(n):
+            w, no, dx, dy, cols, rows, measured, at_, size = struct.unpack_from("<4f2HBII", b, 6 + 29 * i)
+            d = zlib.decompress(b[at_:at_ + size], -15)
+            if len(d) != cols * rows:
+                return
+            l.append((w, no, dx, dy, cols, rows, measured, d))
+        for x in l:
+            native.lib.pm_lake_add(*x)
+    except (OSError, struct.error, zlib.error):
+        pass
+
+
+def lake(lat, lon):
+    """Metres of water in one of the guide's lakes, or None. It reaches a few cells over the shore."""
+    return native.lib.pm_lake(lat, lon) or None if load() else None
+
+
+def measured(lat, lon):
+    """Whether the lake's bed was measured, not estimated."""
+    return bool(load() and native.lib.pm_lake_measured(lat, lon))
 
 
 def at(lat, lon):

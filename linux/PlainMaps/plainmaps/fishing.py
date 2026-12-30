@@ -1,6 +1,7 @@
-"""What lives where, when it may be caught and with what (shared/maps/fishing.json); no window needed."""
+"""What lives where, when it may be caught and with what, and how likely it is found (shared/maps/fishing.json); no window needed."""
 from functools import lru_cache
 import json
+from math import floor
 import re
 import time
 
@@ -41,6 +42,10 @@ class Fish:
         self.bait, self.gear, self.how = d["bait"], d["gear"], d["how"]
         self.life, self.why, self.tips = d.get("life"), d.get("why"), d.get("tips")
         self.hook = d.get("hook")
+        # how good each month is, "0" (hardly found) … "9" (its best time), and where that differs: {a sea's or lake's id: months}
+        self.months, self.months_at, self.bottom, self.swing = d.get("months", "5" * 12), d.get("months_at", {}), d.get("bottom", False), d.get("swing", 0)
+        # when it feeds: "d"awn and dusk, "n"ight, "g" daytime, "a"ny time; and "~" if it likes a moving sea, "-" a calm one
+        self.time, self.waves = (d.get("when", "a") + " ")[:2]
 
     @property
     def name(self):
@@ -76,6 +81,33 @@ class Fish:
         a, b = s[0][::-1], s[1][::-1]
         return a <= now <= b if a <= b else now >= a or now <= b
 
+    @property
+    def range(self):
+        """(shallowest, deepest) metres it is found at, or None."""
+        l = self.deep.split("-")
+        return (float(l[0]), float(l[1])) if len(l) == 2 else None
+
+    def chance(self, day=None, around=()):
+        """How likely it is to be found on a (day, month), 0 … 100 of its own best time, in the first of these waters with numbers of its own."""
+        m = next((self.months_at[i] for i in around if i in self.months_at), self.months)
+        t = time.localtime()
+        d, month = day or (t.tm_mday, t.tm_mon)
+        x = month - 1 + (d - 15.5) / 30.5 + 12  # the numbers are for the middle of each month
+        i = floor(x)
+        t = x - i
+        return min(100, max(0, int((int(m[i % 12]) * (1 - t) + int(m[(i + 1) % 12]) * t) * 100 / 9)))
+
+    def fits(self, depth):
+        """1 where the water is as deep as the fish likes it, towards 0 where it is much too shallow or (near the bottom) too deep."""
+        if not depth or not self.range:
+            return 1
+        lo, hi = self.range
+        return max(.15, depth / lo) if depth < lo else (hi / depth) ** 2 if self.bottom and depth > hi else 1
+
+    def now(self, around=(), depth=None, day=None):
+        """How likely it is now and here, 0 … 100 in steps of five; the depth counts if it is known."""
+        return floor(self.chance(day, around) * self.fits(depth) / 5 + .5) * 5
+
     def in_season(self, month=None):
         """Whether this is one of its best months."""
         if not self.best:
@@ -99,6 +131,19 @@ class Fish:
 
     def most_text(self):
         return tr(f"{self.most} a day", f"günde {self.most}") if not self.most.isdigit() else tr(f"{self.most} fish a day", f"günde {self.most} adet") if self.most else ""
+
+
+def color(chance):
+    """Green, yellow, orange, grey."""
+    return 0x69F0AE if chance >= 70 else 0xDCE775 if chance >= 45 else 0xFFB74D if chance >= 20 else 0x8A939D
+
+
+def word(chance):
+    return tr("very good", "çok iyi") if chance >= 70 else tr("good", "iyi") if chance >= 45 else tr("poor", "zayıf") if chance >= 20 else tr("hardly any", "yok gibi")
+
+
+def percent(n):
+    return tr(f"{n}%", f"%{n}")
 
 
 class Article:
@@ -140,6 +185,13 @@ class Water:
         return tr(*self.names)
 
     @property
+    def deepest(self):
+        """In words: "deepest ~50 m", or what else is known about it."""
+        if "/" in self.deep:
+            return tr(*self.deep.split("/")[::-1])
+        return tr(f"deepest {self.deep}", f"en derin {self.deep}") if self.deep else ""
+
+    @property
     def sort(self):
         return {"sea": tr("Sea", "Deniz"), "lake": tr("Lake", "Göl")}.get(self.kind) or tr("Fishing spot", "Balık merası")
 
@@ -162,6 +214,7 @@ class Guide:
         self.fish = {k: Fish(k, v) for k, v in d["fish"].items()}
         self.wiki = {k: Article(k, v) for k, v in d.get("wiki", {}).items()}
         self.waters = [Water(w) for w in d["waters"]]
+        self.by_id = {w.id: w for w in self.waters}
 
     def lake(self, lat, lon):
         return next((w for w in self.waters if w.kind == "lake" and w.holds(lat, lon)), None)
@@ -170,10 +223,29 @@ class Guide:
         """The sea a place on the water belongs to: the smallest box around it."""
         return min((w for w in self.waters if w.kind == "sea" and geo.inside(w.box, lat, lon)), key=lambda w: (w.box[2] - w.box[0]) * (w.box[3] - w.box[1]), default=None)
 
-    def listed(self, w, lat=None, lon=None):
-        """A water's fish: in season first, what is closed now last."""
+    def around(self, lat, lon):
+        """The ids of the waters around a point: the lake, or the seas from the smallest."""
+        if w := self.lake(lat, lon):
+            return [w.id]
+        return [w.id for w in sorted((w for w in self.waters if w.kind == "sea" and geo.inside(w.box, lat, lon)), key=lambda w: (w.box[2] - w.box[0]) * (w.box[3] - w.box[1]))]
+
+    def counts(self, w, lat=None, lon=None):
+        """The waters whose numbers count on a water's page: its own, then the seas around the clicked point."""
+        if w.kind == "lake":
+            return [w.id]
         lat, lon = (w.lat, w.lon) if lat is None else (lat, lon)
-        return sorted((self.fish[i] for i in w.ids if i in self.fish), key=lambda f: 2 if f.closed_now(lat, lon) else 0 if f.in_season() else 1)
+        return ([w.id] if w.kind == "sea" else []) + [i for i in self.around(lat, lon) if i != w.id and self.by_id[i].kind == "sea"]
+
+    def listed(self, w, lat=None, lon=None, depth=None):
+        """[(fish, how likely it is now)] of a water: what is found now first, what is closed now last."""
+        lat, lon = (w.lat, w.lon) if lat is None else (lat, lon)
+        near = self.counts(w, lat, lon)
+        return sorted(((f, f.now(near, depth)) for f in (self.fish[i] for i in w.ids if i in self.fish)), key=lambda x: (x[0].closed_now(lat, lon), -x[1]))
+
+    def ranked(self, ids, lat, lon):
+        """[(fish, how likely)] for a place on the map, in the same order."""
+        near = self.around(lat, lon)
+        return sorted(((f, f.now(near)) for f in (self.fish[i] for i in ids)), key=lambda x: (x[0].closed_now(lat, lon), -x[1]))
 
     def where(self, fish, lat, lon):
         """The waters with this fish: seas, then the nearest."""
@@ -197,6 +269,29 @@ class Guide:
             n = " " + norm(" ".join(names))
             return bool(words) and all(f" {w}" in n for w in words)
         return [w for w in self.waters if hit(*w.names)], [f for f in self.fish.values() if hit(*f.names, f.latin)]
+
+
+class Look:
+    """[usual], [most]: length in cm. [note]: what it is mixed up with."""
+
+    def __init__(self, d):
+        self.usual, self.most, self._note = d["usual"], d["most"], d["note"]
+
+    @property
+    def note(self):
+        return tr(*self._note)
+
+
+@lru_cache(1)
+def _looks():
+    try:
+        return {i: Look(d) for i, d in json.loads(shared("fish/looks.json").read_text(encoding="utf-8")).items()}
+    except (OSError, ValueError, KeyError):
+        return {}
+
+
+def look(id):
+    return _looks().get(id)
 
 
 @lru_cache(1)

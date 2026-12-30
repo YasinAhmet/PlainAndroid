@@ -1,74 +1,14 @@
 """The fishing guide as a wiki: texts whose highlighted words open a page, articles on baits, lures, rigs and skills, and their index."""
-from functools import lru_cache
-
-from gi.repository import Adw, Gdk, GLib, Graphene, Gsk, Gtk, Pango
+from gi.repository import Adw, GLib, Gtk
 
 from . import fishing
+from .fishart import Plate, exists
 from .fishing import both, marks, plain
 from .lang import tr
-from .mapview import rect, rgba
-from .store import shared
+from .text import norm
 from .widgets import bar, button, label, note, row, section
 
 KINDS = (("fish", ("Fish", "Balıklar")), ("bait", ("Baits", "Yemler")), ("lure", ("Lures", "Yapay yemler")), ("rig", ("Rigs", "Takımlar")), ("skill", ("Skills", "Teknikler")))
-
-
-@lru_cache(48)
-def _texture(name, width):
-    """A picture of shared/maps/fish, or None where it is missing."""
-    from PIL import Image
-    try:
-        with Image.open(shared(f"fish/{name}.webp")) as i:
-            i = i.convert("RGBA").resize((width, width * 560 // 1200), Image.LANCZOS)
-    except OSError:
-        return None
-    return Gdk.MemoryTexture.new(i.width, i.height, Gdk.MemoryFormat.R8G8B8A8, GLib.Bytes.new(i.tobytes()), i.width * 4)
-
-
-class Plate(Gtk.Widget):
-    """A drawing on its light plate; [points]: marks (x, y, text) to number."""
-    __gtype_name__ = "PlainMapPlate"
-
-    def __init__(self, name, width=0, points=()):
-        super().__init__(hexpand=not width, valign=Gtk.Align.CENTER, halign=Gtk.Align.FILL if not width else Gtk.Align.CENTER)
-        self.width, self.points, self.pic = width, points, _texture(name, 192 if width else 1000)
-
-    def do_get_request_mode(self):
-        return Gtk.SizeRequestMode.HEIGHT_FOR_WIDTH
-
-    def do_measure(self, way, size):
-        if way == Gtk.Orientation.HORIZONTAL:
-            return self.width or 200, self.width or 320, -1, -1
-        n = (self.width or (size if size > 0 else 320)) * 560 // 1200
-        return n, n, -1, -1
-
-    def do_snapshot(self, s):
-        w, h = self.get_width(), self.get_height()
-        whole, shape = rect(0, 0, w, h), Gsk.RoundedRect()
-        shape.init_from_rect(whole, 6 if self.width else 11)
-        s.push_rounded_clip(shape)
-        s.append_color(rgba(0xC8D4DA), whole)
-        if self.pic:
-            s.append_texture(self.pic, whole)
-        s.pop()
-        for i, (x, y, _) in enumerate(self.points):
-            self._disc(s, x * w, y * h, 10, 0xFFFFFF)
-            self._disc(s, x * w, y * h, 8.6, 0x0B3A5C)
-            l = self.create_pango_layout(str(i + 1))
-            l.set_font_description(Pango.FontDescription("Sans Bold 8"))
-            tw, th = l.get_pixel_size()
-            s.save()
-            s.translate(Graphene.Point().init(x * w - tw / 2, y * h - th / 2))
-            s.append_layout(l, rgba(0xFFFFFF))
-            s.restore()
-
-    @staticmethod
-    def _disc(s, x, y, r, color):
-        q, c = rect(x - r, y - r, 2 * r, 2 * r), Gsk.RoundedRect()
-        c.init_from_rect(q, r)
-        s.push_rounded_clip(c)
-        s.append_color(rgba(color), q)
-        s.pop()
 
 
 class Wiki:
@@ -135,7 +75,7 @@ class Wiki:
 
     def drawing(self, name):
         """A picture with its numbers and what they say; nothing where it is missing."""
-        if not _texture(name, 1000):
+        if not exists(name):
             return []
         m = marks(name)
         return [Plate(name, 0, m), note("\n".join(f"{i + 1}  {t}" for i, (_, _, t) in enumerate(m)))]
@@ -153,8 +93,19 @@ class Wiki:
 
     def _fish(self, ids):
         la, lo = self.mode.view.center
-        l = sorted((self.g.fish[i] for i in ids), key=lambda f: 2 if f.closed_now(la, lo) else 0 if f.in_season() else 1)
-        return [self.mode._fish_row(f, la, lo) for f in l]
+        return [self.mode._fish_row(f, n, la, lo) for f, n in self.g.ranked(ids, la, lo)]
+
+    def steps(self, l, numbers=True):
+        """Lines with a number each, or a bullet."""
+        out = []
+        for i, t in enumerate(l, 1):
+            h = Gtk.Box(spacing=9, margin_top=3, margin_bottom=3)
+            h.append(label(str(i), "step", xalign=0.5, valign=Gtk.Align.START) if numbers else label("•", valign=Gtk.Align.START, margin_top=2))
+            w = self.text(t)
+            w.set_hexpand(True)
+            h.append(w)
+            out.append(h)
+        return out
 
     # ---- pages
     def _start(self, *head):
@@ -170,15 +121,15 @@ class Wiki:
                        "rig": (tr("Setting it up", "Nasıl kurulur?"), tr("When to use it", "Ne zaman kullanılır?")),
                        "skill": (tr("Step by step", "Adım adım"), tr("Beware", "Dikkat"))}[x.kind]
         self._start(x.both, kind)
-        p.fill(self.path(x.kind, x.name), self.text(both(x.about)), section(steps), *(self.drawing("b_" + id) if x.pic else ()),
-               *(self.text(f"{i}.  {t}") for i, t in enumerate(both(x.steps).split(" • "), 1)), section(keep), self.text(both(x.keep)),
-               section((tr("Fish it concerns", "İlgili balıklar") if x.kind == "skill" else tr("Fish it is for", "Hangi balıklar için")) + f" ({len(x.fish)})"), *self._fish(x.fish))
+        a, b, c, d = section(steps), section(keep), section((tr("Fish it concerns", "İlgili balıklar") if x.kind == "skill" else tr("Fish it is for", "Hangi balıklar için")) + f" ({len(x.fish)})"), section(tr("See also", "Ayrıca bakın"))
+        p.fill(self.path(x.kind, x.name), self.text(both(x.about)), a, *(self.drawing("b_" + id) if x.pic else ()), *self.steps(both(x.steps).split(" • ")), b, self.text(both(x.keep)), c, *self._fish(x.fish))
         if x.see:
-            p.add(section(tr("See also", "Ayrıca bakın")), self.cards(x.see))
+            p.add(d, self.cards(x.see))
+        p.contents(((tr("How", "Nasıl"), a), (keep.rstrip("?"), b), (tr("Fish", "Balıklar"), c), (tr("See also", "İlgili"), d if x.see else None)))
         p.add(note(tr("How baits are hooked and rigs are tied is anglers' general knowledge. The drawings are simplified.", "Yem takma ve takım kurma anlatımları genel balıkçılık bilgisidir. Çizimler sadeleştirilmiştir."), "sub"))
 
     def group(self, kind):
-        l = self._fish(self.g.fish) if kind == "fish" else [self._row(x) for x in self.g.wiki.values() if x.kind == kind]
+        l = self._fish(self.g.fish) if kind == "fish" else [self._row(x) for x in sorted((x for x in self.g.wiki.values() if x.kind == kind), key=lambda x: norm(x.name))]
         name = tr(*dict(KINDS)[kind])
         self._start(name, tr(f"{len(l)} pages", f"{len(l)} madde"))
         self.panel.fill(self.text(f"[[guide|{tr('Guide', 'Rehber')}]]  ›  {name}", "sub"), *l)

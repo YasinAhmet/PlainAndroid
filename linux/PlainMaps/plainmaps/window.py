@@ -69,7 +69,7 @@ class Window(Adw.ApplicationWindow):
         head.pack_start(self.side)
         # the search: always there, in both modes and whatever the panel shows
         self.entry = e = Gtk.SearchEntry(search_delay=200, width_request=320, valign=Gtk.Align.CENTER, css_classes=["find"])
-        e.connect("search-changed", lambda *_: self.finder.typed(e.get_text()))
+        e.connect("search-changed", lambda *_: None if self.setting else self.finder.typed(e.get_text()))
         e.connect("activate", lambda *_: self.finder.activate(e.get_text()))
         e.connect("stop-search", lambda *_: self.finder.close() if e.get_text() else self.view.grab_focus())
         e.connect("search-started", lambda *_: (e.get_delegate().grab_focus_without_selecting(), e.set_position(-1)))  # typed while the map had the keys
@@ -212,10 +212,14 @@ class Window(Adw.ApplicationWindow):
         if focus:
             self.entry.get_delegate().grab_focus_without_selecting()
 
+    setting = False
+
     def entry_text(self, finder):
         """The entry shows the search of the mode that is on."""
         if finder is self.finder and self.entry.get_text().strip() != finder.query:
+            self.setting = True  # it is empty for a moment, which is not the end of the search
             self.entry.set_text(finder.query)
+            self.setting = False
 
     def area_button(self):
         self.area.set_visible(self.finder.moved_away)
@@ -279,7 +283,7 @@ class Window(Adw.ApplicationWindow):
                 l.append(tiles_.LAND.credit)
         else:
             if self.fish.on:
-                l.append("EMODnet Bathymetry")
+                l += ["EMODnet Bathymetry", "Open-Meteo.com"]
             w, s, e, n = self.view.bbox()
             l += [c.operator for c in (x.city for x in self.stores if x.area[0] < e and x.area[2] > w and x.area[1] < n and x.area[3] > s) if c.bus != cities.OSM]
         self.credit.set_label(" · ".join(l))
@@ -415,7 +419,9 @@ class Window(Adw.ApplicationWindow):
         self.entry.select_region(0, -1)
 
     def _tick(self):
-        """Departure times go on, unless the panel is being used."""
+        """Departure times go on, unless the panel is being used; the weather is fetched when a new day has begun."""
+        if self.fish.active:
+            self.fish.advice.tick()
         p = self.panel
         if p.refresh and self.is_active() and not self.trekking:
             f = self.get_focus()
@@ -559,7 +565,7 @@ class Window(Adw.ApplicationWindow):
         a = Adw.AboutDialog(application_name="Plain Maps", application_icon="app.plain.Maps", version="1.0", comments=tr(
             "One map with city transit and trekking that keeps working without a connection.", "Şehir içi ulaşımı ve trekkingi tek haritada toplayan, bağlantısız da çalışan harita."))
         a.add_legal_section(tr("Map data", "Harita verisi"), None, Gtk.License.CUSTOM,
-                            "© OpenStreetMap contributors (ODbL)\n© OpenTopoMap (CC-BY-SA)\nEsri, Maxar, Earthstar Geographics\nMapzen terrain tiles\nESA WorldCover 2021 (CC BY 4.0)\nEMODnet Bathymetry (CC BY 4.0)\nİBB Açık Veri Portalı · İETT\nEGO · ESHOT · Kocaeli Büyükşehir Belediyesi\nBRouter · Nominatim\nOverture Maps Foundation, overturemaps.org: Meta, Microsoft and others (CDLA-Permissive-2.0), Foursquare OS Places © Foursquare Labs, Inc. (Apache-2.0, changed: filtered and merged)")
+                            "© OpenStreetMap contributors (ODbL)\n© OpenTopoMap (CC-BY-SA)\nEsri, Maxar, Earthstar Geographics\nMapzen terrain tiles\nESA WorldCover 2021 (CC BY 4.0)\nEMODnet Bathymetry (CC BY 4.0)\nWeather: Open-Meteo.com (CC BY 4.0)\nİBB Açık Veri Portalı · İETT\nEGO · ESHOT · Kocaeli Büyükşehir Belediyesi\nBRouter · Nominatim\nOverture Maps Foundation, overturemaps.org: Meta, Microsoft and others (CDLA-Permissive-2.0), Foursquare OS Places © Foursquare Labs, Inc. (Apache-2.0, changed: filtered and merged)")
         a.present(self)
 
     def _close(self, *_):
