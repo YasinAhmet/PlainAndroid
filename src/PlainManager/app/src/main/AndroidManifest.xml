@@ -3,7 +3,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <!-- The Battery tab needs Android 10; on older phones it is hidden (Hub tab minSdk) and the rest still works. -->
-    <uses-sdk tools:overrideLibrary="app.plain.battery" />
+    <uses-sdk tools:overrideLibrary="app.plain.battery,app.plain.link" />
     <application
         android:name=".ManagerApp"
         android:allowBackup="false"
