@@ -1076,6 +1076,31 @@ static void depth_paint(uint8_t *px, int size, int stride, int bpp, const uint8_
     #undef ROW
     free(b);
 }
+/* The topo map's drawing in the city map's colours, three bytes a pixel, so that one goes over into the other: its water becomes the
+ * map's water (a little darker where it is drawn deep), its land the map's land with a hint of its green and brown and a faint relief,
+ * its lines and letters the map's ink. */
+API void pm_tone(uint8_t *px, int n, const uint32_t *col) {
+    #define PART(c, s) ((float)((col[c] >> (s)) & 255))
+    const float land[3] = { PART(LAND, 16), PART(LAND, 8), PART(LAND, 0) }, water[3] = { PART(WATER, 16), PART(WATER, 8), PART(WATER, 0) };
+    const float text[3] = { PART(C_SMALL, 16), PART(C_SMALL, 8), PART(C_SMALL, 0) };
+    #undef PART
+    #define UNIT(v) fminf(1, fmaxf(0, (v)))
+    for (int i = 0; i < n; i++, px += 3) {
+        float r = px[0], g = px[1], b = px[2], y = 0.299f * r + 0.587f * g + 0.114f * b;
+        float wet = UNIT((b - r - 24) / 20) * UNIT((g - r - 6) / 12), hue = UNIT((fmaxf(r, fmaxf(g, b)) - fminf(r, fminf(g, b))) / 80);
+        float ink = UNIT((165 - y) / 125) * (0.88f - 0.75f * hue), shade = fminf(12, fmaxf(-14, (y - (240 - 70 * hue)) * 0.16f)), deep = fmaxf(-7, fminf(0, (y - 170) * 0.06f));
+        float name = UNIT((b - fmaxf(r, g) - 20) / 30) * (1 - UNIT((g - r - 4) / 16)); /* the blue names of seas and rivers */
+        const float in[3] = { r, g, b };
+        for (int k = 0; k < 3; k++) {
+            float v = land[k] + shade + (in[k] - y) * 0.1f;
+            v += (text[k] - v) * ink;
+            v += (water[k] + deep - v) * wet;
+            v += ((water[k] + text[k]) / 2 - v) * name;
+            px[k] = (uint8_t)(fminf(255, fmaxf(0, v)) + 0.5f);
+        }
+    }
+    #undef UNIT
+}
 /* The same on a tile of the topo map, three bytes a pixel. [was]: the tile as it came, to see where its sea is; NULL: wherever a depth is known. */
 API void pm_sea(uint8_t *px, const uint8_t *was, int size, double x, double y, double span, const uint32_t *col) {
     uint8_t *wet = grow(NULL, (size_t)size * (size_t)size);
@@ -1188,21 +1213,20 @@ API int pm_draw(uint8_t *pixels, int size, int stride, int tz, double scale, con
 
         /* transit, over everything */
         cairo_save(cr);
+        int veil = 0; /* buses, then dolmuşes: each kind is a layer of its own */
+        #define UNVEIL() do { if (veil) { cairo_pop_group_to_source(cr); cairo_paint_with_alpha(cr, fmin(1, 0.4 + 0.2 * par[1])); veil = 0; } } while (0)
         for (int pass = 0; pass < 2; pass++) for (i = r1; i < nf && fs[i].kind < STOP; i++) { /* what goes by road first */
             Feat *f = &fs[i];
             if ((f->kind == BUS || f->kind == DOLMUS) == pass) continue;
+            if (veil != (pass ? 0 : f->kind)) { UNVEIL(); if (!pass) { cairo_push_group(cr); veil = f->kind; } }
             cairo_new_path(cr);
             trace(cr, f->xy, f->n);
             cairo_set_line_cap(cr, f->kind == RAIL ? CAIRO_LINE_CAP_ROUND : CAIRO_LINE_CAP_BUTT);
-            if (f->kind == BUS) { /* faint, one by one: busy corridors glow */
-                double a = (tz <= 10 ? 0.16 : tz <= 13 ? 0.2 : 0.3) * par[1];
-                uint32_t b = col[BUS];
-                cairo_set_source_rgba(cr, (b >> 16 & 255) / 255.0, (b >> 8 & 255) / 255.0, (b & 255) / 255.0, a > 1 ? 1 : a);
-                cairo_set_line_width(cr, par[0] * scale * (tz <= 10 ? 0.9 : tz <= 13 ? 1.3 : tz <= 15 ? 1.9 : 2.6));
-            } else if (f->kind == DOLMUS) {
-                double a = (tz <= 10 ? 0.18 : tz <= 13 ? 0.25 : 0.4) * par[1];
+            if (f->kind == BUS || f->kind == DOLMUS) { /* faint, one by one: busy corridors stand out, but never cover the road */
+                double a = (tz <= 10 ? 0.14 : tz <= 13 ? 0.18 : 0.26) * par[1];
+                uint32_t b = f->kind == BUS ? col[BUS] : blend(col[BUS], 0x60000000u | (f->color & 0xFFFFFF));
                 cairo_set_dash(cr, NULL, 0, 0);
-                cairo_set_source_rgba(cr, (f->color >> 16 & 255) / 255.0, (f->color >> 8 & 255) / 255.0, (f->color & 255) / 255.0, a > 1 ? 1 : a);
+                cairo_set_source_rgba(cr, (b >> 16 & 255) / 255.0, (b >> 8 & 255) / 255.0, (b & 255) / 255.0, a > 1 ? 1 : a);
                 cairo_set_line_width(cr, par[0] * scale * (tz <= 10 ? 0.9 : tz <= 13 ? 1.3 : tz <= 15 ? 1.9 : 2.6));
             } else if (f->kind == FERRY) {
                 double d[2] = { 5 * scale, 4 * scale };
@@ -1216,6 +1240,8 @@ API int pm_draw(uint8_t *pixels, int size, int stride, int tz, double scale, con
             }
             cairo_stroke(cr);
         }
+        UNVEIL();
+        #undef UNVEIL
         cairo_restore(cr);
         for (int j = i; j < nf; j++) {
             Feat *f = &fs[j];

@@ -44,7 +44,7 @@ DEM = Layer("DEM", 2, "Elevation", "Yükseklik", "https://s3.amazonaws.com/eleva
 LAND = Layer("LAND", 3, "Private land", "Özel arazi", "", "", LAND_Z[1], 0, 0,
              ("Land: © OpenStreetMap · ESA WorldCover 2021", "Arazi: © OpenStreetMap · ESA WorldCover 2021"))
 # The map mode's ground where no city is downloaded: the topo tiles once more (same number: kept and saved once for both),
-# turned dark in the dark theme. Not tile.openstreetmap.org: its rules shut out apps with offline maps, and it refuses this one.
+# in the colours of the city map (native.tone). Not tile.openstreetmap.org: its rules shut out apps with offline maps, and it refuses this one.
 STREETS = Layer("STREETS", TOPO.num, "Streets", "Sokaklar", TOPO.template, TOPO.subs, TOPO.max_z, TOPO.kb, 2, TOPO.credit)
 MORE_Z = 18  # from here the additional places (overture.py) are drawn
 # the same ground with the sea painted by its depth (fishing mode)
@@ -213,9 +213,6 @@ class Tiles:
     """Loads tiles for the map view, nearest first. A key is (layer id, z, x, y, size); the layer "CITY" is drawn from the
     downloaded cities. [texture](width, height, bytes, format) makes what the view draws; [ready]() is called when tiles arrived."""
     LIMIT = 220 << 20
-    # the topo map's light drawing turned dark: inverted with the hues kept, then softened
-    DARK = tuple(c for r, k in (((-.574, 1.430, .144), 0), ((.426, .430, .144), 1), ((.426, 1.430, -.856), 5))
-                 for c in (*(-.72 * v for v in r), .72 * 255 + 24 + k))
 
     def __init__(self, texture, ready, cache_mb, local_threads=6):
         self.texture, self.ready = texture, ready
@@ -371,17 +368,14 @@ class Tiles:
         if not d:
             return None, 0
         with Image.open(io.BytesIO(d)) as im:
-            if l is LAND:
-                im = im.convert("RGBA")
-            else:
-                im = im.convert("RGB")
-                was = im.tobytes() if l is SEA else None
-                if l in (STREETS, SEA) and self.dark:
-                    im = im.convert("RGB", self.DARK)
-                if was and im.width == im.height:
-                    b = bytearray(im.tobytes())
+            im = im.convert("RGBA" if l is LAND else "RGB")
+            if l in (STREETS, SEA):
+                was = im.tobytes()
+                b = bytearray(was)
+                native.tone(b, style.colors(self.dark))
+                if l is SEA and im.width == im.height:
                     self._paint(b, was, im.width, k)
-                    im = Image.frombytes("RGB", im.size, bytes(b))
+                im = Image.frombytes("RGB", im.size, bytes(b))
             w, h = im.size
             return self.texture(w, h, im.tobytes(), im.mode), w * h * 4
 

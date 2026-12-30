@@ -184,6 +184,18 @@ class Sea(unittest.TestCase):
         native.sea(px, bytes((216, 238, 162)) * 64 * 64, 64, x / n, y / n, 1 / n, c)
         self.assertFalse(any(px))  # land stays
 
+    def test_tone(self):
+        for dark in (True, False):
+            c = style.colors(dark)
+            land, water = (tuple(c[k].to_bytes(4, "big")[1:]) for k in (1, 2))
+            px = bytearray((240, 240, 240, 163, 221, 232, 132, 192, 108, 0, 0, 0))  # bare land, sea, lowland, a letter, as the topo map paints them
+            native.tone(px, c)
+            near = lambda i, want, by: max(abs(a - b) for a, b in zip(px[3 * i:3 * i + 3], want)) <= by  # noqa: E731
+            self.assertTrue(near(0, land, 1))
+            self.assertTrue(near(1, water, 1))
+            self.assertTrue(near(2, land, 14))
+            self.assertFalse(near(3, land, 60))
+
     def test_same_ground(self):
         self.assertEqual((tiles.SEA.num, tiles.SEA.template), (tiles.STREETS.num, tiles.STREETS.template))
 
