@@ -1,5 +1,8 @@
 package app.plain.battery
 
+import app.plain.theme.PlainTheme
+import app.plain.theme.ThemeCost
+import app.plain.theme.ThemePicker
 import android.app.Activity
 import android.app.AppOpsManager
 import android.content.Intent
@@ -200,6 +203,38 @@ class MainActivity : Activity() {
             addView(ChartView(this@MainActivity).apply { this.samples = samples; this.screen = screen })
             addView(legend())
         }
+        themeCard(now)
+    }
+
+    /** What the theme costs: per hour for each of them, and for the time the Plain apps were on screen. */
+    private fun themeCard(sample: Sample) {
+        section(tr("Theme · extra battery", "Tema · fazladan pil"))
+        val c = card()
+        val mah = Usage.capacity(tracker.latest()?.capacityMah, sample)?.mah ?: ThemeCost.capacityMah(this)
+        val now = PlainTheme.now
+        fun pct(v: Double) = tr("+${ThemeCost.format(v)} %", "+%${ThemeCost.format(v)}")
+        val mine = ThemeCost.perHour(this, now, mah)
+        val most = ThemeCost.perHour(this, now, mah, 1.0)
+        c.addView(text(if (mine <= 0) tr("${now.label}: nothing extra", "${now.label}: fazladan harcamıyor") else tr("${now.label}: ≈ ${pct(mine)} an hour", "${now.label}: saatte ≈ ${pct(mine)}"), 17f, WHITE, bold = true))
+        c.addView(text(tr("against black, while a Plain app is open, at the brightness now; at full brightness ${pct(most)}", "siyaha göre, bir Plain uygulaması açıkken, şu anki parlaklıkta; tam parlaklıkta ${pct(most)}"), 12f, GREY))
+        val minutes = tracker.foregroundMinutes(System.currentTimeMillis() - 86_400_000L).filter { it.first.startsWith("app.plain.") }.sumOf { it.second }
+        if (minutes >= 1 && most > 0) c.addView(text(tr("Plain apps were on screen for about ${Drain.formatDuration((minutes * 60_000).toLong())} in the last day. With this theme: ≈ ${pct(mine * minutes / 60)} of the battery at the brightness now, ${pct(most * minutes / 60)} if it was at full brightness all along",
+            "Plain uygulamaları son bir günde yaklaşık ${Drain.formatDuration((minutes * 60_000).toLong())} ekrandaydı. Bu temayla şu anki parlaklıkta pilin ≈ ${pct(mine * minutes / 60)} kadarı, hep tam parlaklıkta olsaydı ${pct(most * minutes / 60)} kadarı"), 13f, LIGHT).apply { setPadding(0, px(8), 0, 0) })
+        val white = ThemeCost.percentPerHour(ThemeCost.watts(-1, 1.0, ThemeCost.inches(this)), mah)
+        c.addView(text(tr("At full brightness", "Tam parlaklıkta"), 12f, GREY, bold = true).apply { setPadding(0, px(12), 0, px(2)) })
+        fun line(name: String, bg: Int, v: Double, on: Boolean) {
+            val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, px(4), 0, px(4)) }
+            r.addView(View(this).apply { background = GradientDrawable().apply { setColor(bg); cornerRadius = 5 * dp; setStroke(px(1), if (on) ACCENT else EDGE) } },
+                LinearLayout.LayoutParams(px(22), px(22)).apply { marginEnd = px(10) })
+            r.addView(text(name, 14f, if (on) ACCENT else WHITE), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            r.addView(text(tr("${pct(v)}/h", "${pct(v)}/sa"), 14f, if (on) ACCENT else LIGHT))
+            c.addView(r)
+        }
+        for (p in PlainTheme.all) line(p.label, p.bg, ThemeCost.perHour(this, p, mah, 1.0), p.id == now.id)
+        line(tr("For comparison: a white screen", "Karşılaştırma: bembeyaz ekran"), 0xFFFFFFFF.toInt(), white, false)
+        c.addView(text(tr("An estimate for an OLED screen from the background's light and the brightness, not a measurement. On an LCD every theme costs the same.",
+            "OLED ekran için, zeminin ışığından ve parlaklıktan hesaplanan bir tahmin; ölçüm değil. LCD ekranda bütün temalar aynı harcar."), 11f, GREY).apply { setPadding(0, px(8), 0, 0) })
+        body.addView(button(tr("Change the theme", "Temayı değiştir")) { ThemePicker.show(this, ACCENT) })
     }
 
     // ---- Apps: % of battery per app, one list with a period switch ----
@@ -407,6 +442,16 @@ class MainActivity : Activity() {
     // ---- Settings: tracking switch, setup status, capacity, logs ----
 
     private fun settingsTab() {
+        section(tr("Theme", "Tema"))
+        val th = card()
+        val pick = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val names = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, px(12), 0) }
+        names.addView(text(PlainTheme.now.label, 16f, WHITE, bold = true))
+        names.addView(text(tr("Of every Plain app. What it costs is on the Now tab.", "Bütün Plain uygulamalarının. Ne kadar pil harcadığı Şimdi sekmesinde."), 12f, GREY))
+        pick.addView(names, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        pick.addView(pill(tr("Change", "Değiştir"), false) { ThemePicker.show(this, ACCENT) }, LinearLayout.LayoutParams(px(92), px(34)))
+        th.addView(pick)
+
         section(tr("Tracking", "İzleme"))
         val on = Tracker.isTracking(this)
         val t = card()
@@ -623,14 +668,14 @@ class MainActivity : Activity() {
         const val PERIOD_RECENT = 0
 
         // OLED palette: black everywhere, 1dp outlines, three text greys, one amber accent.
-        const val BLACK = 0xFF000000.toInt()
-        const val WHITE = 0xFFE4E4E4.toInt()
-        const val LIGHT = 0xFFA6A6A6.toInt()
-        const val GREY = 0xFF747474.toInt()
+        val BLACK get() = PlainTheme.tone(0xFF000000.toInt())
+        val WHITE get() = PlainTheme.tone(0xFFE4E4E4.toInt())
+        val LIGHT get() = PlainTheme.tone(0xFFA6A6A6.toInt())
+        val GREY get() = PlainTheme.tone(0xFF747474.toInt())
         const val GREEN = 0xFF6CBF6C.toInt()
         const val RED = 0xFFE65C5C.toInt()
         const val ACCENT = 0xFFE6B422.toInt()
-        const val EDGE = 0xFF333333.toInt()
+        val EDGE get() = PlainTheme.tone(0xFF333333.toInt())
         /** Display names of the batterystats hardware keys (the keys stay as logged). */
         fun hwNames() = mapOf(
             "cell" to tr("Mobile radio", "Mobil radyo"), "scrn" to tr("Screen", "Ekran"),

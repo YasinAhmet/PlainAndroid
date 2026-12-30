@@ -193,7 +193,7 @@ Empty source folders are left behind (MediaStore cannot remove directories).
 
 ## Share (1.10)
 
-The song menu (long-press a song, or its menu in Now playing) has **Share file…** / **Share video…**: Android's share sheet gets the file itself (its MediaStore `content://` URI with read access granted to the chosen app). LocalMusic still has no internet permission; the app you pick does the sending. Files another app handed over as `file://` can't be shared this way and don't get the entry.
+The song menu (long-press a song, or its menu in Now playing) has **Share file…** / **Share video…**: Android's share sheet gets the file itself (its MediaStore `content://` URI with read access granted to the chosen app). The app you pick does the sending. Files another app handed over as `file://` can't be shared this way and don't get the entry.
 
 ## Edge-case pass (2026-11-28, not released yet)
 

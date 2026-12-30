@@ -31,6 +31,9 @@ object Library {
     /** Rebuild the index from the same songs (no MediaStore query): labels it bakes in follow a language change. */
     fun relabel() { index = LibraryIndex(index.songs) }
 
+    /** The next look loads again, though MediaStore did not change (new names from the computer). */
+    fun forget() { generation = -1L }
+
     fun hasPermission(ctx: Context) = ctx.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
     fun hasVideoPermission(ctx: Context) = ctx.checkSelfPermission(VIDEO_PERMISSION) == PackageManager.PERMISSION_GRANTED
 
@@ -75,6 +78,7 @@ object Library {
         )
         if (Build.VERSION.SDK_INT >= 31) cols += MediaStore.Audio.Media.IS_RECORDING
         val out = ArrayList<Song>()
+        val names = PcSync.load(ctx)
         // no cursor = MediaStore unavailable, not "no music": keep the library (load() catches this)
         (ctx.contentResolver.query(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL), cols.toTypedArray(), null, null, null)
             ?: throw IllegalStateException("MediaStore gave no cursor")).use { c ->
@@ -97,12 +101,13 @@ object Library {
                     hasTrackNumber = Naming.parseTrack(trackRaw) > 0,
                 )
                 if (skip != null) continue
+                val named = names.of(c.getLong(iId), rel + name, c.getLong(iSize))
                 out += Song(
                     id = c.getLong(iId),
                     title = clean(c.getString(iTitle)).ifEmpty { name.substringBeforeLast('.').trim().ifEmpty { name } }, // ".mp3": not an empty title
-                    artist = clean(c.getString(iArtist)),
-                    album = PlainYoutube.album(rel, clean(c.getString(iAlbum))), // its untagged files: the album folder
-                    albumArtist = clean(c.getString(iAA)),
+                    artist = named?.artist?.ifEmpty { null } ?: clean(c.getString(iArtist)),
+                    album = named?.album?.ifEmpty { null } ?: PlainYoutube.album(rel, clean(c.getString(iAlbum))), // its untagged files: the album folder
+                    albumArtist = if (named?.artist.isNullOrEmpty()) clean(c.getString(iAA)) else "", // YouTube's artist leads
                     albumId = c.getLong(iAlbumId),
                     genre = clean(c.getString(iGenre)),
                     track = Naming.parseTrack(trackRaw),

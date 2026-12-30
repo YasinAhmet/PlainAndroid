@@ -8,11 +8,11 @@ from . import tags
 from .model import Track
 from .store import DATA, read, write
 
-EXT = {".m4a", ".mp3", ".ogg", ".opus", ".flac", ".wav", ".aac", ".mp4a", ".oga", ".wma"}
+EXT = {".m4a", ".mp3", ".ogg", ".opus", ".flac", ".wav", ".aac", ".mp4a", ".oga", ".wma", ".m4b", ".aiff", ".aif", ".mka"}
 VIDEO = {".mp4", ".mkv", ".webm", ".mov", ".m4v", ".avi"}
 VERSION = 2  # of what tags.read() returns: files are read again when it grows
 SAVED = "PlainDownload"  # the Android app's folder name, so a copied phone folder and this one look the same
-GENERIC = {"music", "müzik", "download", "downloads", "plaindownload", "localmusic", "audio", "sounds", "recordings", "unknown", "cached"}
+GENERIC = {"music", "müzik", "download", "downloads", "plaindownload", "localmusic", "audio", "sounds", "recordings", "unknown", "cached", "telefon"}
 
 
 def sanitize(s, limit=120):
@@ -57,6 +57,7 @@ class Library:
         self.index_path = DATA / "library.json"
         self.index = read(self.index_path, {})  # path -> {m: mtime, s: size, v: version, t: track or None}
         self.lock = threading.Lock()
+        self.names = None  # lead.Names: YouTube's artist and album names for the user's own files
 
     def videos(self, root):
         """The Videos folder as rows, the newest first. A downloaded one keeps its YouTube id."""
@@ -97,8 +98,8 @@ class Library:
                 if not n.startswith(".") and os.path.splitext(n)[1].lower() in EXT:
                     yield os.path.join(d, n)
 
-    def scan(self):
-        """-> [(Track, added time)]. Only new and changed files are opened. Runs off the main thread."""
+    def scan(self, own=False):
+        """-> [(Track, added time)]. Only new and changed files are opened. Runs off the main thread. [own]: with the files' own tags."""
         with self.lock:
             saved, out, index, changed = self.downloads.by_path(), [], {}, False
             for path in self._files():
@@ -125,7 +126,8 @@ class Library:
                     e = {"m": st.st_mtime, "s": st.st_size, "v": VERSION, "t": t}
                 index[path] = e
                 if e["t"]:
-                    out.append((Track.from_dict(e["t"]), st.st_mtime))
+                    t = Track.from_dict(e["t"])
+                    out.append((t if own or not self.names else self.names.on(t), st.st_mtime))
             if changed or len(index) != len(self.index):
                 self.index = index
                 write(self.index_path, index)

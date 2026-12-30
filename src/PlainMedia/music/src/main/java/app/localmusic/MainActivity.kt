@@ -635,8 +635,8 @@ class MainActivity : Activity() {
         updateTabs()
         val lib = Library.index
         val rows: List<Row> = when {
-            !Library.hasPermission(this) -> listOf(EmptyRow(tr("LocalMusic needs access to the music files on this phone.\nNothing ever leaves the phone: the app has no internet permission.",
-                "LocalMusic'in bu telefondaki müzik dosyalarına erişmesi gerekiyor.\nHiçbir şey telefondan çıkmaz: uygulamanın internet izni yok."), tr("Allow access", "Erişime izin ver") to { askMusicPermission() }))
+            !Library.hasPermission(this) -> listOf(EmptyRow(tr("LocalMusic needs access to the music files on this phone.\nThey stay on this phone, unless you sync with your own computer.",
+                "LocalMusic'in bu telefondaki müzik dosyalarına erişmesi gerekiyor.\nKendi bilgisayarınızla eşitlemedikçe bu telefondan çıkmazlar."), tr("Allow access", "Erişime izin ver") to { askMusicPermission() }))
             showingSearch() -> searchRows(lib)
             drill.isNotEmpty() -> drill.last().rows()
             else -> tabRows(lib)
@@ -1371,7 +1371,7 @@ class MainActivity : Activity() {
     private fun mainMenu() {
         val lib = Library.index
         val sheet = Sheet(this, C.ACCENT).header(tr("Music", "Müzik"),
-            tr("${Text.count(lib.songs.size, "song")} on this phone · no internet", "Bu telefonda ${Text.count(lib.songs.size, "song")} · internet yok"))
+            tr("${Text.count(lib.songs.size, "song")} on this phone", "Bu telefonda ${Text.count(lib.songs.size, "song")}"))
         sheet.section(tr("Playback", "Çalma"))
         if (Player.current != null) sheet.item(Ic.SEARCH, tr("Show the playing song", "Çalan şarkıyı göster"),
             sub = tr("In the list on screen, else on its album page · also: hold the mini player", "Ekrandaki listede, yoksa albüm sayfasında · ya da mini çaları basılı tutun")) { showPlayingInList() }
@@ -1393,6 +1393,9 @@ class MainActivity : Activity() {
             .toggle(Ic.ALBUM, tr("Albums by name", "Ada göre albümler"), AlbumSync.namesOn(),
                 sub = tr("Titles sharing two or more words in a row become an album; a song can be in several", "Art arda iki ya da daha çok sözü ortak olan adlar albüm olur; bir şarkı birkaçında olabilir")) { on -> setAlbumSync(AlbumSync.PREF_NAMES, on) }
             .item(Ic.RESTORE, tr("Trash", "Çöp kutusu"), sub = tr("Erased songs, restorable for about 30 days", "Silinen şarkılar, yaklaşık 30 gün geri yüklenebilir"), more = true) { openTrash() }
+        PcSync.open?.let { open ->
+            sheet.item(Ic.SYNC, tr("Sync with the computer", "Bilgisayarla eşitle"), sub = tr("Every song on both sides; albums and artists as YouTube names them", "Bütün şarkılar iki tarafta da olur; albüm ve sanatçılar YouTube'daki adlarıyla"), more = true) { open(this) }
+        }
         if (Build.VERSION.SDK_INT >= 33 && Library.hasPermission(this) && !Library.hasVideoPermission(this))
             sheet.item(Ic.VIDEO, tr("Show Plain Youtube videos", "Plain Youtube videolarını göster"), sub = tr("Needs the Videos permission", "Videolar izni gerekir")) { requestPermissions(arrayOf(Library.VIDEO_PERMISSION), REQ_VIDEO) }
         if (Build.VERSION.SDK_INT >= 31 && !Eraser.canManage(this))
@@ -1406,8 +1409,8 @@ class MainActivity : Activity() {
             .item(Ic.LANGUAGE, tr("Language", "Dil"), value = Sheet.languageValue(), more = true, reset = Sheet.languageReset(this) { onLanguageChanged() }) { Sheet.language(this, C.ACCENT) { onLanguageChanged() } }
             .item(Ic.UPDATE, tr("Check for updates", "Güncellemeleri denetle"), value = Sheet.version(this)) { PlainUpdate.check(this) }
             .item(Ic.INFO, tr("About", "Hakkında")) {
-                confirm("Plain Media · " + tr("Music", "Müzik"), tr("Plays only music files stored on this phone.\n\nNo internet permission: the app cannot go online.\nNo background polling: it only works while music plays or while you look at it.\n\n${lib.songs.size} songs in the library.",
-                    "Yalnızca bu telefonda kayıtlı müzik dosyalarını çalar.\n\nİnternet izni yok: uygulama çevrimiçi olamaz.\nArka planda yoklama yok: yalnızca müzik çalarken ya da siz ona bakarken çalışır.\n\nKitaplıkta ${lib.songs.size} şarkı var."), tr("OK", "Tamam")) {}
+                confirm("Plain Media · " + tr("Music", "Müzik"), tr("Plays only music files stored on this phone.\n\nThis tab goes online only for “Sync with the computer”, and only to your own computer on the home network.\nNo background polling: it only works while music plays or while you look at it.\n\n${lib.songs.size} songs in the library.",
+                    "Yalnızca bu telefonda kayıtlı müzik dosyalarını çalar.\n\nBu sekme yalnızca “Bilgisayarla eşitle” için ağa çıkar, o da yalnızca ev ağındaki kendi bilgisayarınıza.\nArka planda yoklama yok: yalnızca müzik çalarken ya da siz ona bakarken çalışır.\n\nKitaplıkta ${lib.songs.size} şarkı var."), tr("OK", "Tamam")) {}
             }
         sheet.show()
     }

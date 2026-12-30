@@ -63,7 +63,7 @@ class Panel(private val a: Activity) {
                 setStroke(a.dp(1), C.OUTLINE_BTN)
             }
         }
-        root.addView(View(a).apply { background = GradientDrawable().apply { setColor(0xFF3A3A3A.toInt()); cornerRadius = a.dpf(2) } },
+        root.addView(View(a).apply { background = GradientDrawable().apply { setColor(app.plain.theme.PlainTheme.tone(0xFF3A3A3A.toInt())); cornerRadius = a.dpf(2) } },
             LinearLayout.LayoutParams(a.dp(36), a.dp(4)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = a.dp(10); bottomMargin = a.dp(12) })
         val scroll = object : ScrollView(a) {
             override fun onMeasure(w: Int, h: Int) {

@@ -12,6 +12,7 @@ from .model import duration
 from .outputs import AUTO, EXTERNAL, SYSTEM, allowed
 from .pages import ArtistPage, HomePage, ListingPage, PlaylistPage, SearchPage
 from .playqueue import ALL, OFF, ONE
+from .phonepage import PhonePage
 from .syncpages import DownloadsPage, SpotifyPage
 from .widgets import Cover, Link, Menu, TrackList, bg, box, button, clickable, free_memory, label
 from .ytpages import CustomFeedsPage, FeedPage, FollowingPage
@@ -86,7 +87,8 @@ class Window(Actions, Adw.ApplicationWindow):
                 ("home", "go-home-symbolic", tr("Home", "Ana sayfa")), ("library", "folder-music-symbolic", tr("Library", "Kitaplık")),
                 ("feed", "video-x-generic-symbolic", tr("Feed", "Akış")), ("feeds", "view-grid-symbolic", tr("Custom feeds", "Özel akışlar")),
                 ("following", "avatar-default-symbolic", tr("Channels", "Kanallar")), ("spotify", "view-refresh-symbolic", "Spotify"),
-                ("downloads", "folder-download-symbolic", tr("Downloads", "İndirilenler"))):
+                ("downloads", "folder-download-symbolic", tr("Downloads", "İndirilenler")),
+                ("phone", "phone-symbolic", tr("Phone", "Telefon"))):
             self.side.append(self._side_row(target, icon, text))
         add = Gio.Menu()
         add.append(tr("New playlist…", "Yeni liste…"), "win.new-playlist")
@@ -224,7 +226,7 @@ class Window(Actions, Adw.ApplicationWindow):
 
     # ---- navigation ----
 
-    ROOTS = {"library": LibraryPage, "feed": FeedPage, "feeds": CustomFeedsPage, "following": FollowingPage, "spotify": SpotifyPage, "downloads": DownloadsPage}
+    ROOTS = {"library": LibraryPage, "feed": FeedPage, "feeds": CustomFeedsPage, "following": FollowingPage, "spotify": SpotifyPage, "downloads": DownloadsPage, "phone": PhonePage}
 
     def open_root(self, target):
         """A sidebar entry: starts a fresh page stack."""

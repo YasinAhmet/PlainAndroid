@@ -53,7 +53,8 @@ import java.util.concurrent.Executors
  *  - Setup: live checklist that gets Shizuku running, re-checked in onResume.
  * Nothing runs while the app is closed: the worker threads die with the activity.
  */
-class MainActivity : Activity() {
+class MainActivity : Activity(), app.plain.theme.PlainTheme.Busy {
+    override val busyNow get() = busy
 
     private enum class Tab { APPS, RESTORE, SETUP }
     private enum class Filter {
@@ -417,6 +418,7 @@ class MainActivity : Activity() {
             .item(Ic.SHIELD, tr("Setup for system apps", "Sistem uygulamaları için kurulum"), sub = tr("Needs Shizuku, one time", "Bir kez Shizuku gerekir"), more = true) { showTab(Tab.SETUP) }
             .item(Ic.RESTORE, tr("Restore removed apps", "Kaldırılanları geri yükle"), more = true) { showTab(Tab.RESTORE) }
             .section(tr("App", "Uygulama"))
+            .item(Ic.LAYERS, tr("Theme", "Tema"), sub = tr("Of every Plain app", "Bütün Plain uygulamalarının"), value = app.plain.theme.PlainTheme.now.label, more = true, enabled = !busy) { app.plain.theme.ThemePicker.show(this, C.ACCENT) }
             // A language change recreates the activity; tab, filter and selections come back through
             // onSaveInstanceState. Not while a batch is running.
             .item(Ic.LANGUAGE, tr("Language", "Dil"), value = Sheet.languageValue(), more = true,

@@ -22,7 +22,7 @@ DEFAULTS = {"lang": "system", "theme": "dark", "accent": "", "background_color":
             "dl_kind": "audio", "dl_fmt": "m4a", "dl_low": False, "dl_p": 720, "parallel": 3, "cover": "high", "find_album": True,
             "video_p": 720, "video_volume": 0.8, "yt_click": "watch", "search_filters": {}, "feed_filters": {},
             "sp_download": True, "sync_covers": False, "sync_names": False, "yt_auto": True,
-            "output": "auto", "output_title": "", "output_use": {}}
+            "phone": False, "output": "auto", "output_title": "", "output_use": {}}
 
 
 def read(path, default):
@@ -241,6 +241,15 @@ class Downloads:
     def add(self, track, path, video=False, at=None):
         with self.lock:
             self.d[track.key + (":V" if video else "")] = {"t": track.to_dict(), "path": str(path), "at": at or int(time.time())}
+            write(self.path, self.d)
+
+    def rename(self, names):
+        """{key: (artist, album)}: how saved songs are listed; the files stay as they are."""
+        with self.lock:
+            for k, (artist, album) in names.items():
+                if k in self.d:
+                    self.d[k]["t"].update(artist=artist, album=album)
+                    self.d[k].pop("guess", None)
             write(self.path, self.d)
 
     def forget(self, key, video=False):

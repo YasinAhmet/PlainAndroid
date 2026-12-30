@@ -1,5 +1,6 @@
 package app.trekmap.trail
 
+import app.plain.theme.PlainTheme
 import android.app.AlertDialog
 import android.content.Context
 import android.content.res.ColorStateList
@@ -27,17 +28,17 @@ const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
 const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 
 object C {
-    const val BG = 0xFF000000.toInt()
+    val BG get() = PlainTheme.tone(0xFF000000.toInt())
     // OLED (2026-11-28): panels are near-opaque black over the map, buttons/cards black with a 1 dp outline
-    const val PANEL = 0xF2000000.toInt()
-    const val CARD = 0xFF000000.toInt()
-    const val LINE = 0xFF333333.toInt()
+    val PANEL get() = PlainTheme.tone(0xF2000000.toInt())
+    val CARD get() = PlainTheme.tone(0xFF000000.toInt())
+    val LINE get() = PlainTheme.tone(0xFF333333.toInt())
     /** GREEN as a line/text colour on black (GREEN itself is too dark to read there). */
     const val GREEN_LINE = 0xFF6CBF6C.toInt()
     const val AMBER_LINE = 0xFFE0A030.toInt()
     const val RED_LINE = 0xFFE57373.toInt()
-    const val TEXT = 0xFFEDEDED.toInt()
-    const val DIM = 0xFF9E9E9E.toInt()
+    val TEXT get() = PlainTheme.tone(0xFFEDEDED.toInt())
+    val DIM get() = PlainTheme.tone(0xFF9E9E9E.toInt())
     const val GREEN = 0xFF2E7D32.toInt()
     const val RED = 0xFFC62828.toInt()
     const val PLAN = 0xFFFF4081.toInt()

@@ -18,5 +18,13 @@
             android:noHistory="true"
             android:taskAffinity=""
             android:theme="@android:style/Theme.NoDisplay" />
+        <!-- Plain Manager's theme, for every Plain app (app.plain.theme.PlainTheme) -->
+        <receiver
+            android:name="app.plain.theme.ThemeReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="app.plain.action.THEME" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

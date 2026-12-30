@@ -122,7 +122,7 @@ class GalleryActivity : Activity() {
             ?: if (catsOn) Screen.FOLDERS else Screen.ALL
         if (!catsOn) screen = Screen.ALL
 
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK) }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(BG) }
 
         // thumb bar layout: the title (with ‹ / count) is Hub's title row; "All on page", Camera and ⋮ go into the
         // thumb bar (added after setContentView); the selection actions and the pager sit right above it
@@ -149,7 +149,7 @@ class GalleryActivity : Activity() {
         }
         frame.addView(grid, FrameLayout.LayoutParams(-1, -1))
         // opaque: when access is taken back (a limited "selected photos" grant ends) it covers the old thumbnails
-        message = label("", 16f, TEXT2).apply { visibility = View.GONE; setBackgroundColor(Color.BLACK) }
+        message = label("", 16f, TEXT2).apply { visibility = View.GONE; setBackgroundColor(BG) }
         frame.addView(message, FrameLayout.LayoutParams(-1, -1))
         undo = UndoBar(this).apply { onGone = { undoBatch.clear() } }
         frame.addView(undo, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply { setMargins(dp(10), 0, dp(10), dp(8)) })

@@ -1,8 +1,10 @@
 <resources>
     <color name="ic_bg">#000000</color>
     <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@android:color/black</item>
-        <item name="android:statusBarColor">#000000</item>
-        <item name="android:navigationBarColor">#000000</item>
+        <item name="plainBg">@color/plain_black_bg</item>
+        <item name="plainLine">@color/plain_black_line</item>
+        <item name="android:windowBackground">?attr/plainBg</item>
+        <item name="android:statusBarColor">?attr/plainBg</item>
+        <item name="android:navigationBarColor">?attr/plainBg</item>
     </style>
 </resources>

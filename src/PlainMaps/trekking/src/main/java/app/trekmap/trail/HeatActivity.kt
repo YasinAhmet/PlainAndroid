@@ -1,5 +1,6 @@
 package app.trekmap.trail
 
+import app.plain.theme.PlainTheme
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
@@ -45,7 +46,7 @@ class HeatActivity : Activity() {
         private const val RC_EXPORT = 3
         private const val RC_IMPORT = 4
         private const val ACCENT = 0xFF26C6DA.toInt()
-        private const val LABEL = 0xFF747474.toInt()
+        private val LABEL get() = PlainTheme.tone(0xFF747474.toInt())
         private const val STREETS_MAX_BYTES = 150L shl 20
         private const val STREETS_OLD_MS = 90L * 24 * 3600_000
         /** openstreetmap.org asks apps to name themselves. */

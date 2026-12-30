@@ -762,6 +762,7 @@ class Actions:
         app.playlists.moved(to)
         app.history.moved(to)
         app.resume.moved(to)
+        app.phone.moved(to)
         for t in self.player.q.items:
             t.key = to.get(t.key, t.key)
 

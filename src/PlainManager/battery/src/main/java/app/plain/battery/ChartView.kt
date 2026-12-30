@@ -18,11 +18,11 @@ class ChartView(context: Context) : View(context) {
     var maxSpanMs: Long = 36 * 3_600_000L
 
     private val dp = resources.displayMetrics.density
-    private val grid = Paint().apply { color = 0xFF1C1C1C.toInt(); strokeWidth = dp }
-    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF747474.toInt(); textSize = 10 * dp }
+    private val grid = Paint().apply { color = app.plain.theme.PlainTheme.tone(0xFF1C1C1C.toInt()); strokeWidth = dp }
+    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = app.plain.theme.PlainTheme.tone(0xFF747474.toInt()); textSize = 10 * dp }
     private val screenPaint = Paint().apply { color = 0xFFE6B422.toInt() }
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFE4E4E4.toInt(); strokeWidth = 2 * dp; style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND
+        color = app.plain.theme.PlainTheme.tone(0xFFE4E4E4.toInt()); strokeWidth = 2 * dp; style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND
     }
     private val charge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFF6CBF6C.toInt(); strokeWidth = 3 * dp; style = Paint.Style.STROKE

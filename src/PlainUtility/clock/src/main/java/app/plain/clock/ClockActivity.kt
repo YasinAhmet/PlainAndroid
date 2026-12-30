@@ -912,10 +912,10 @@ class Toggle(ctx: Context) : View(ctx) {
         rect.set(x + d, y + d, x + w - d, y + h - d)
         p.style = Paint.Style.STROKE
         p.strokeWidth = 1.5f * d
-        p.color = if (checked) C.ACCENT else 0xFF555555.toInt()
+        p.color = if (checked) C.ACCENT else app.plain.theme.PlainTheme.tone(0xFF555555.toInt())
         c.drawRoundRect(rect, h / 2, h / 2, p)
         p.style = Paint.Style.FILL
-        p.color = if (checked) C.ACCENT else 0xFF8A8A8A.toInt()
+        p.color = if (checked) C.ACCENT else app.plain.theme.PlainTheme.tone(0xFF8A8A8A.toInt())
         c.drawCircle(if (checked) x + w - h / 2 else x + h / 2, y + h / 2, h / 2 - 4 * d, p)
     }
 }

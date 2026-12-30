@@ -1,5 +1,7 @@
 package app.plain.setup
 
+import app.plain.theme.PlainTheme
+import app.plain.theme.ThemePicker
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
@@ -41,11 +43,11 @@ class SetupActivity : Activity(), Installer.Listener {
     }
 
     private object C {
-        const val BG = 0xFF000000.toInt()
-        const val OUTLINE = 0xFF2A2A2A.toInt()
-        const val TEXT = 0xFFE4E4E4.toInt()
-        const val DIM = 0xFFA6A6A6.toInt()
-        const val FAINT = 0xFF6A6A6A.toInt()
+        val BG get() = PlainTheme.tone(0xFF000000.toInt())
+        val OUTLINE get() = PlainTheme.tone(0xFF2A2A2A.toInt())
+        val TEXT get() = PlainTheme.tone(0xFFE4E4E4.toInt())
+        val DIM get() = PlainTheme.tone(0xFFA6A6A6.toInt())
+        val FAINT get() = PlainTheme.tone(0xFF6A6A6A.toInt())
         const val ACCENT = 0xFFE8A447.toInt()
         const val GREEN = 0xFF6CBF6C.toInt()
         const val RED = 0xFFD46A6A.toInt()
@@ -120,6 +122,7 @@ class SetupActivity : Activity(), Installer.Listener {
             if (canInstall()) { waitingPermission = null; begin(w) }
         }
         rebuild()
+        ThemePicker.push(this) // an app installed or updated since the theme was chosen
         // A queue that ran while this screen was away (or before it was recreated): its progress, Skip, and a confirm
         // dialog Android didn't let us show from the background.
         Installer.attach(this)
@@ -354,7 +357,7 @@ class SetupActivity : Activity(), Installer.Listener {
         gravity = Gravity.CENTER
         setPadding(dp(16), dp(12), dp(16), dp(12))
         // the primary one is outlined in the accent, not filled (OLED)
-        background = if (primary) outline(C.ACCENT, 24) else outline(0xFF3A3A3A.toInt(), 24)
+        background = if (primary) outline(C.ACCENT, 24) else outline(PlainTheme.tone(0xFF3A3A3A.toInt()), 24)
         setOnClickListener { onClick() }
     }
 
@@ -435,6 +438,7 @@ class SetupActivity : Activity(), Installer.Listener {
         Sheet(this, C.ACCENT).header(tr("Install & update", "Yükle ve güncelle"))
             .item(Ic.UPDATE, tr("Check for updates", "Güncellemeleri denetle"), enabled = !checking && !Installer.busy) { checkOnline() }
             .item(Ic.SHIELD, tr("Play Protect warning?", "Play Protect uyarısı mı?"), sub = tr("How to install anyway", "Yine de yüklemek için"), more = true) { playProtect() }
+            .item(Ic.LAYERS, tr("Theme", "Tema"), sub = tr("Of every Plain app", "Bütün Plain uygulamalarının"), value = PlainTheme.now.label, more = true) { ThemePicker.show(this, C.ACCENT) }
             .item(Ic.LANGUAGE, tr("Language", "Dil"), value = Sheet.languageValue(), more = true,
                 reset = Sheet.languageReset(this)) { Sheet.language(this, C.ACCENT) }
             .show()

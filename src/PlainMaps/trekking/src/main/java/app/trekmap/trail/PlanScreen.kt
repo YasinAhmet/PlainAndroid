@@ -364,7 +364,7 @@ class PlanScreen(private val act: MainActivity) {
 
     private fun <T> addList(box: LinearLayout, items: List<T>, l1: (T) -> String, l2: (T) -> String, tap: (T) -> Unit, hold: (T) -> Unit) {
         val lv = ListView(act)
-        lv.divider = ColorDrawable(0xFF2E2E2E.toInt())
+        lv.divider = ColorDrawable(app.plain.theme.PlainTheme.tone(0xFF2E2E2E.toInt()))
         lv.dividerHeight = 1
         val ad = object : BaseAdapter() {
             override fun getCount() = items.size

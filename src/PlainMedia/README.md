@@ -11,8 +11,8 @@ so installed copies update in place with their follows, history and caches. The 
 | `youtube` | Youtube tab ([youtube/README.md](youtube/README.md)) | Plain Youtube |
 | `:shared` | `../PlainShared` | — |
 
-The app now holds the INTERNET permission (for the Youtube tab); the Music tab's code still never opens a
-connection. "Show in Music" in the Youtube tab opens the Music tab. Notification ids/channels: Youtube 1–3 and
+The app holds the INTERNET permission for the Youtube tab and for syncing with the computer (below); playing in the
+Music tab never opens a connection. "Show in Music" in the Youtube tab opens the Music tab. Notification ids/channels: Youtube 1–3 and
 "downloads"/"playback", Music 11 and "music_playback", Spotify 21 and "spotify_playback". The debug build installs beside the real app as
 `app.plain.download.dev`.
 
@@ -35,6 +35,15 @@ The APK is `app\build\outputs\apk\release\app-release.apk`, signed with the shar
 (`A:\Projects\PlainSigning`). Release through `A:\Projects\PlainAndroid\publish.py`.
 
 
+
+## Sync with the computer (3.26)
+
+Music tab → ⋮ → *Sync with computer*: a two-way sync with Plain Media for Linux on the same Wi-Fi, paired once with a
+code. Songs only one side has are copied to the other as the files they are; the same song isn't copied twice; nothing
+is deleted on either side. Artist and album names then come from YouTube Music (worked out on the computer) and are laid
+over the library (`files/pc_names.json`), the files keep their tags. `SyncWire.kt` is the protocol (plain JVM, tested
+against the real server: `linux/PlainMedia/tests/serve_phone.py`), `SyncService.kt` the work, `SyncActivity.kt` the
+screen, `music/…/PcSync.kt` the names. Playlists and favourites are not synced.
 
 ## Spotify playlists (3.2; 3.4 without sign-in)
 

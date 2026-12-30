@@ -1,5 +1,6 @@
 package app.plain.download
 
+import app.plain.theme.PlainTheme
 import android.app.AlertDialog
 import android.content.Context
 import android.content.res.ColorStateList
@@ -26,13 +27,13 @@ const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 object C {
     // OLED: everything that isn't content is pure black (unlit pixels). Cards and chips are black with a 1 dp
     // outline instead of a grey fill; text is a notch below white and secondary text is dimmer.
-    const val BG = 0xFF000000.toInt()
-    const val OUTLINE = 0xFF333333.toInt()
-    const val LINE = 0xFF333333.toInt()
-    const val TEXT = 0xFFE4E4E4.toInt()
-    const val DIM = 0xFFA6A6A6.toInt()
-    const val LABEL = 0xFF747474.toInt()
-    const val FAINT = 0xFF484848.toInt()
+    val BG get() = PlainTheme.tone(0xFF000000.toInt())
+    val OUTLINE get() = PlainTheme.tone(0xFF333333.toInt())
+    val LINE get() = PlainTheme.tone(0xFF333333.toInt())
+    val TEXT get() = PlainTheme.tone(0xFFE4E4E4.toInt())
+    val DIM get() = PlainTheme.tone(0xFFA6A6A6.toInt())
+    val LABEL get() = PlainTheme.tone(0xFF747474.toInt())
+    val FAINT get() = PlainTheme.tone(0xFF484848.toInt())
     const val ACCENT = 0xFFE6B422.toInt()
     const val RED = 0xFFD46A6A.toInt()
     const val GREEN = 0xFF6CBF6C.toInt()

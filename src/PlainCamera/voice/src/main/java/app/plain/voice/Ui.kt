@@ -1,5 +1,6 @@
 package app.plain.voice
 
+import app.plain.theme.PlainTheme
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -11,11 +12,12 @@ import kotlin.math.roundToInt
 fun Context.dp(v: Int) = (v * resources.displayMetrics.density).roundToInt()
 
 // OLED palette: black everywhere, thin outlines instead of grey fills, no pure white text
-const val TEXT = 0xFFE4E4E4.toInt()
-const val TEXT2 = 0xFFA6A6A6.toInt()
-const val LABEL = 0xFF747474.toInt()
-const val LINE = 0xFF222222.toInt()
-const val BTN_LINE = 0xFF333333.toInt()
+val BG get() = PlainTheme.tone(0xFF000000.toInt())
+val TEXT get() = PlainTheme.tone(0xFFE4E4E4.toInt())
+val TEXT2 get() = PlainTheme.tone(0xFFA6A6A6.toInt())
+val LABEL get() = PlainTheme.tone(0xFF747474.toInt())
+val LINE get() = PlainTheme.tone(0xFF222222.toInt())
+val BTN_LINE get() = PlainTheme.tone(0xFF333333.toInt())
 const val ACCENT = 0xFFE6B422.toInt()
 const val REC = 0xFFD84343.toInt()
 
@@ -34,9 +36,9 @@ fun Context.button(t: String, onClick: () -> Unit) = label(t, 15f).apply {
 }
 
 fun outline(stroke: Int, radius: Float, width: Int) = GradientDrawable().apply {
-    setColor(Color.BLACK); cornerRadius = radius; setStroke(width, stroke)
+    setColor(BG); cornerRadius = radius; setStroke(width, stroke)
 }
 
 fun ring(stroke: Int, width: Int) = GradientDrawable().apply {
-    shape = GradientDrawable.OVAL; setColor(Color.BLACK); setStroke(width, stroke)
+    shape = GradientDrawable.OVAL; setColor(BG); setStroke(width, stroke)
 }

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Plain Media: Music and Youtube tabs (Spotify playlists live in the Youtube tab) (the tab modules bring their activities, services and permissions).
-  The Music tab itself never goes online; the network is used only by the Youtube tab, when the user fetches,
-  plays or downloads something.
+  The network is used only by the Youtube tab, when the user fetches, plays or downloads something, and by the Music tab's
+  "Sync with the computer" (SyncService): over TLS, to the user's own computer on the home network, when the user starts it.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- the former LocalMusic / Plain Music, to copy its playlists once (package visibility, Android 11+) -->
@@ -32,6 +32,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Music > menu > Sync with the computer -->
+        <activity
+            android:name=".SyncActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
+            android:exported="false"
+            android:theme="@style/mus_AppTheme"
+            android:windowSoftInputMode="adjustResize" />
+        <service
+            android:name=".SyncService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
         <!-- intents from other apps: handed to the tab inside the app's one task (app.plain.hub.ForwardActivity) -->
         <activity
             android:name="app.plain.hub.ForwardActivity"

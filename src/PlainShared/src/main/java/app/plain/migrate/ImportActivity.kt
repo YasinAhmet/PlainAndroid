@@ -1,5 +1,6 @@
 package app.plain.migrate
 
+import app.plain.theme.PlainTheme
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
@@ -30,10 +31,10 @@ class ImportActivity : Activity() {
         const val EXTRA_TAB = "tab"
         const val EXTRA_FORWARD = "forward"
         private const val REQ_REMOVE = 7
-        private const val BG = 0xFF000000.toInt()
-        private const val OUTLINE = 0xFF3A3A3A.toInt()
-        private const val TEXT = 0xFFE4E4E4.toInt()
-        private const val DIM = 0xFFA6A6A6.toInt()
+        private val BG get() = PlainTheme.tone(0xFF000000.toInt())
+        private val OUTLINE get() = PlainTheme.tone(0xFF3A3A3A.toInt())
+        private val TEXT get() = PlainTheme.tone(0xFFE4E4E4.toInt())
+        private val DIM get() = PlainTheme.tone(0xFFA6A6A6.toInt())
         private const val RED = 0xFFD46A6A.toInt()
         private const val GREEN = 0xFF6CBF6C.toInt()
     }

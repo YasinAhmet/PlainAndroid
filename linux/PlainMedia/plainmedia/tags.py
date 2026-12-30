@@ -4,6 +4,7 @@ import hashlib
 import os
 import re
 import struct
+import time
 
 import gi
 gi.require_version("Gst", "1.0")
@@ -13,6 +14,45 @@ from .store import CACHE
 
 Gst.init(None)
 COVERS = CACHE / "covers"
+
+
+def loudness(path, seconds=90):
+    """How loud a file is, ten times a second (dB); [] when it can't be read."""
+    from gi.repository import Gst
+    Gst.init(None)
+    pipe = Gst.parse_launch(f"filesrc location={_quote(path)} ! decodebin ! audioconvert ! audio/x-raw,channels=1 ! level interval=100000000 ! fakesink sync=false")
+    bus, out, end = pipe.get_bus(), [], time.monotonic() + 30
+    pipe.set_state(Gst.State.PLAYING)
+    try:
+        while len(out) < seconds * 10 and time.monotonic() < end:
+            m = bus.timed_pop_filtered(Gst.SECOND, Gst.MessageType.ELEMENT | Gst.MessageType.EOS | Gst.MessageType.ERROR)
+            if not m:
+                continue
+            if m.type != Gst.MessageType.ELEMENT:
+                break
+            s = m.get_structure()
+            if s.get_name() == "level":
+                out.append(max(-60.0, s.get_value("rms")[0]))
+    finally:
+        pipe.set_state(Gst.State.NULL)
+    return out
+
+
+def alike(a, b):
+    """How much two files sound like one recording, 0..1, by their loudness over time; a start up to 3 s apart is allowed for."""
+    x, y = loudness(a), loudness(b)
+    best = 0.0
+    for shift in range(-30, 31):
+        p, q = (x[shift:], y) if shift >= 0 else (x, y[-shift:])
+        n = min(len(p), len(q))
+        if n < 150:
+            continue
+        p, q = p[:n], q[:n]
+        mp, mq = sum(p) / n, sum(q) / n
+        vp, vq = sum((i - mp) ** 2 for i in p), sum((i - mq) ** 2 for i in q)
+        if vp > n and vq > n:  # a steady tone or silence says nothing
+            best = max(best, sum((i - mp) * (j - mq) for i, j in zip(p, q)) / (vp * vq) ** 0.5)
+    return best
 
 
 def _quote(p):

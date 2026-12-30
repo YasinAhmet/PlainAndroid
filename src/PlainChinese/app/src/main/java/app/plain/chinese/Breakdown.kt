@@ -198,7 +198,7 @@ object Detail {
                 setStroke(a.dp(1), C.OUTLINE_BTN)
             }
         }
-        root.addView(View(a).apply { background = GradientDrawable().apply { setColor(0xFF4A4A4A.toInt()); cornerRadius = a.dpf(2f) } },
+        root.addView(View(a).apply { background = GradientDrawable().apply { setColor(app.plain.theme.PlainTheme.tone(0xFF4A4A4A.toInt())); cornerRadius = a.dpf(2f) } },
             LinearLayout.LayoutParams(a.dp(36), a.dp(4)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = a.dp(10); bottomMargin = a.dp(8) })
         val scroll = object : ScrollView(a) {
             override fun onMeasure(w: Int, h: Int) {

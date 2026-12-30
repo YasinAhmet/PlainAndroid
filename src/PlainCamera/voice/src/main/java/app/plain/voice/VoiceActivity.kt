@@ -112,7 +112,7 @@ class VoiceActivity : Activity() {
         page = b?.getInt("page") ?: 0
         rowH = dp(60)
 
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK) }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(BG) }
 
         // thumb bar layout: Hub's title on top, the recordings in the middle, pager + recorder at the bottom
         // ---- recorder (added at the bottom, below the pager)
@@ -229,11 +229,11 @@ class VoiceActivity : Activity() {
         if (resumed) main.post(tick)
     }
 
-    private fun lineAbove() = LayerDrawable(arrayOf(ColorDrawable(LINE), ColorDrawable(Color.BLACK))).apply {
+    private fun lineAbove() = LayerDrawable(arrayOf(ColorDrawable(LINE), ColorDrawable(BG))).apply {
         setLayerInset(1, 0, dp(1).coerceAtLeast(1), 0, 0)
     }
 
-    private fun lineBelow() = LayerDrawable(arrayOf(ColorDrawable(LINE), ColorDrawable(Color.BLACK))).apply {
+    private fun lineBelow() = LayerDrawable(arrayOf(ColorDrawable(LINE), ColorDrawable(BG))).apply {
         setLayerInset(1, 0, 0, 0, dp(1).coerceAtLeast(1))
     }
 

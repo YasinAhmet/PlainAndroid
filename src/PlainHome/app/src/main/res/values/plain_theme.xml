@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The themes of app.plain.theme.PlainTheme for XML: its background and the 1 dp outline of dialogs and menus. PlainThemeTest
+     compares the two. Colours are resources because an old Android takes no plain colour as windowBackground. -->
+<resources>
+    <attr name="plainBg" format="color" />
+    <attr name="plainLine" format="color" />
+    <style name="PlainTheme" />
+
+    <color name="plain_black_bg">#000000</color>
+    <color name="plain_black_line">#333333</color>
+    <style name="PlainTheme.Black">
+        <item name="plainBg">@color/plain_black_bg</item>
+        <item name="plainLine">@color/plain_black_line</item>
+    </style>
+
+    <color name="plain_charcoal_bg">#121212</color>
+    <color name="plain_charcoal_line">#414141</color>
+    <style name="PlainTheme.Charcoal">
+        <item name="plainBg">@color/plain_charcoal_bg</item>
+        <item name="plainLine">@color/plain_charcoal_line</item>
+    </style>
+
+    <color name="plain_grey_bg">#1E1E20</color>
+    <color name="plain_grey_line">#4B4B4D</color>
+    <style name="PlainTheme.Grey">
+        <item name="plainBg">@color/plain_grey_bg</item>
+        <item name="plainLine">@color/plain_grey_line</item>
+    </style>
+
+    <color name="plain_slate_bg">#1A2128</color>
+    <color name="plain_slate_line">#474E55</color>
+    <style name="PlainTheme.Slate">
+        <item name="plainBg">@color/plain_slate_bg</item>
+        <item name="plainLine">@color/plain_slate_line</item>
+    </style>
+
+    <color name="plain_night_bg">#0E1830</color>
+    <color name="plain_night_line">#3D475C</color>
+    <style name="PlainTheme.Night">
+        <item name="plainBg">@color/plain_night_bg</item>
+        <item name="plainLine">@color/plain_night_line</item>
+    </style>
+
+    <color name="plain_forest_bg">#11211A</color>
+    <color name="plain_forest_line">#404E47</color>
+    <style name="PlainTheme.Forest">
+        <item name="plainBg">@color/plain_forest_bg</item>
+        <item name="plainLine">@color/plain_forest_line</item>
+    </style>
+
+    <color name="plain_coffee_bg">#231A15</color>
+    <color name="plain_coffee_line">#514842</color>
+    <style name="PlainTheme.Coffee">
+        <item name="plainBg">@color/plain_coffee_bg</item>
+        <item name="plainLine">@color/plain_coffee_line</item>
+    </style>
+
+    <color name="plain_plum_bg">#20172A</color>
+    <color name="plain_plum_line">#4E4557</color>
+    <style name="PlainTheme.Plum">
+        <item name="plainBg">@color/plain_plum_bg</item>
+        <item name="plainLine">@color/plain_plum_line</item>
+    </style>
+</resources>

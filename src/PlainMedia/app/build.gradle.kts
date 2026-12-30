@@ -15,8 +15,8 @@ android {
         applicationId = "app.plain.download"
         minSdk = 30
         targetSdk = 35
-        versionCode = 50
-        versionName = "3.25"
+        versionCode = 51
+        versionName = "3.26"
     }
 
     // Release key shared by all Plain apps: A:/Projects/PlainSigning (keep a backup of that folder).
@@ -63,4 +63,5 @@ dependencies {
     implementation(project(":music"))
     implementation(project(":youtube"))
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303") // Android's org.json is a stub in local unit tests
 }

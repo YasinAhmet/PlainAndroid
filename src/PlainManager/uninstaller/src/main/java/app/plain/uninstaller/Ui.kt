@@ -1,5 +1,6 @@
 package app.plain.uninstaller
 
+import app.plain.theme.PlainTheme
 import android.app.AlertDialog
 import android.content.Context
 import android.content.res.ColorStateList
@@ -23,13 +24,13 @@ const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 
 /** Plain OLED palette: pure black, 1 dp outlines instead of grey fills, white-ish text. */
 object C {
-    const val BG = 0xFF000000.toInt()
-    const val OUTLINE = 0xFF222222.toInt()
-    const val OUTLINE_BTN = 0xFF333333.toInt()
-    const val TEXT = 0xFFE4E4E4.toInt()
-    const val DIM = 0xFFA6A6A6.toInt()
-    const val LABEL = 0xFF747474.toInt()
-    const val FAINT = 0xFF484848.toInt()
+    val BG get() = PlainTheme.tone(0xFF000000.toInt())
+    val OUTLINE get() = PlainTheme.tone(0xFF222222.toInt())
+    val OUTLINE_BTN get() = PlainTheme.tone(0xFF333333.toInt())
+    val TEXT get() = PlainTheme.tone(0xFFE4E4E4.toInt())
+    val DIM get() = PlainTheme.tone(0xFFA6A6A6.toInt())
+    val LABEL get() = PlainTheme.tone(0xFF747474.toInt())
+    val FAINT get() = PlainTheme.tone(0xFF484848.toInt())
     const val ACCENT = 0xFFE8A447.toInt()
     const val ORANGE = 0xFFE8913A.toInt()
     const val RED = 0xFFD46A6A.toInt()

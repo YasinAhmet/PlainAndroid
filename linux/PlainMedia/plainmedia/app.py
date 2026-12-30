@@ -17,6 +17,7 @@ from .library import VIDEO, Library  # noqa: E402
 from .model import Track  # noqa: E402
 from .mpris import Mpris  # noqa: E402
 from .outputs import Outputs  # noqa: E402
+from .phonesync import PhoneSync  # noqa: E402
 from .player import Player  # noqa: E402
 from .spotify import Sync  # noqa: E402
 from .store import Downloads, History, Playlists, Settings  # noqa: E402
@@ -54,6 +55,9 @@ class App(Adw.Application):
         self.spotify = Sync(self.playlists, post, self._save_synced)
         self.ytsync = AccountSync(self.account, self.follows, self.playlists, self.settings, post)
         self.spotify.listeners.append(self._watch_idle)
+        self.phone = PhoneSync(self.library, self.downloads, self.settings, post, self._phone_songs)
+        if self.settings["phone"]:
+            self.phone.start()
         self.player = Player(self.streams, self.downloads, self.history, self.settings)
         self.player.busy_downloads = lambda: [j.t["key"] for j in list(self.downloader.live.values())]
         self.player.resume = self.resume
@@ -125,6 +129,12 @@ class App(Adw.Application):
     def _save_synced(self, tracks, name):
         return self.downloader.add(tracks, name, {"kind": "audio"}) if self.settings["sp_download"] else 0
 
+    def _phone_songs(self):
+        """Songs came from the phone, or are listed under other names now."""
+        if self.win:
+            self.win.reload_page("library")
+            self.win.reload_page("home")
+
     def _bot(self, vid):
         """Worker threads: YouTube's "not a bot" answer came up for [vid], or (None) a video worked again."""
         if vid:
@@ -139,7 +149,7 @@ class App(Adw.Application):
 
     def busy(self):
         """Work that goes on when the window is closed."""
-        return bool(self.downloader.busy or self.spotify.running or self.win.video_open)
+        return bool(self.downloader.busy or self.spotify.running or self.phone.active or self.win.video_open)
 
     def _watch_idle(self, *_):
         """No invisible process is left behind: one timer, only while hidden, paused and not downloading."""
@@ -158,6 +168,7 @@ class App(Adw.Application):
         self.spotify.stop()
         self.discord.close()
         self.outputs.close()
+        self.phone.close()
         self.player.shutdown()
         self.downloader.stop()
         self.streams.cancel_except(())

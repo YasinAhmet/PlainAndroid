@@ -1,5 +1,6 @@
 package app.plain.ui
 
+import app.plain.theme.PlainTheme
 import android.app.Activity
 import android.app.Dialog
 import android.content.Context
@@ -35,7 +36,7 @@ import app.plain.shared.R
  *    (opens a choice), a switch ([toggle], stays open) or a check mark ([choice]);
  *  - destructive rows in red, at the end.
  *
- * OLED style like the apps: pure black with 1 dp outlines; [accent] is the app's colour.
+ * Style like the apps: the theme's background (pure black unless changed) with 1 dp outlines; [accent] is the app's colour.
  *
  * Sheet(activity, ACCENT).header("Song", "Artist").actions(...).section("Go to").item(...).show()
  *
@@ -152,6 +153,11 @@ class Sheet(private val a: Activity, private val accent: Int = ACCENT) {
         add(r)
         return this
     }
+
+    /** Anything else, across the whole width. */
+    fun view(v: View): Sheet { add(v); return this }
+
+    fun dismiss() = dialog.dismiss()
 
     /** A short explanation in small dim text. */
     fun note(s: String): Sheet {
@@ -289,25 +295,25 @@ class Sheet(private val a: Activity, private val accent: Int = ACCENT) {
             rect.set(d, d, w - d, h - d)
             p.style = Paint.Style.STROKE
             p.strokeWidth = 1.5f * d
-            p.color = if (checked) accent else 0xFF555555.toInt()
+            p.color = if (checked) accent else PlainTheme.tone(0xFF555555.toInt())
             c.drawRoundRect(rect, h / 2, h / 2, p)
             p.style = Paint.Style.FILL
-            p.color = if (checked) accent else 0xFF8A8A8A.toInt()
+            p.color = if (checked) accent else PlainTheme.tone(0xFF8A8A8A.toInt())
             val r = h / 2 - 4 * d
             c.drawCircle(if (checked) w - h / 2 else h / 2, h / 2, r, p)
         }
     }
 
     companion object {
-        const val BG = 0xFF000000.toInt()
-        const val OUTLINE = 0xFF222222.toInt()
-        const val OUTLINE_BTN = 0xFF333333.toInt()
-        const val DIVIDER = 0xFF1A1A1A.toInt()
-        const val HANDLE = 0xFF4A4A4A.toInt()
-        const val TEXT = 0xFFE4E4E4.toInt()
-        const val DIM = 0xFFA6A6A6.toInt()
-        const val LABEL = 0xFF747474.toInt()
-        const val FAINT = 0xFF484848.toInt()
+        val BG get() = PlainTheme.tone(0xFF000000.toInt())
+        val OUTLINE get() = PlainTheme.tone(0xFF222222.toInt())
+        val OUTLINE_BTN get() = PlainTheme.tone(0xFF333333.toInt())
+        val DIVIDER get() = PlainTheme.tone(0xFF1A1A1A.toInt())
+        val HANDLE get() = PlainTheme.tone(0xFF4A4A4A.toInt())
+        val TEXT get() = PlainTheme.tone(0xFFE4E4E4.toInt())
+        val DIM get() = PlainTheme.tone(0xFFA6A6A6.toInt())
+        val LABEL get() = PlainTheme.tone(0xFF747474.toInt())
+        val FAINT get() = PlainTheme.tone(0xFF484848.toInt())
         const val RED = 0xFFD46A6A.toInt()
         const val ACCENT = 0xFFE8A447.toInt()
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT

@@ -1,5 +1,6 @@
 package app.plain.notes
 
+import app.plain.theme.PlainTheme
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Typeface
@@ -15,13 +16,13 @@ import kotlin.math.roundToInt
 
 /** OLED palette (see the plain-design skill): black, thin outlines, three greys, one accent. */
 object C {
-    const val BG = 0xFF000000.toInt()
-    const val OUTLINE = 0xFF222222.toInt()
-    const val OUTLINE_BTN = 0xFF333333.toInt()
-    const val TEXT = 0xFFE4E4E4.toInt()
-    const val DIM = 0xFFA6A6A6.toInt()
-    const val LABEL = 0xFF747474.toInt()
-    const val FAINT = 0xFF484848.toInt()
+    val BG get() = PlainTheme.tone(0xFF000000.toInt())
+    val OUTLINE get() = PlainTheme.tone(0xFF222222.toInt())
+    val OUTLINE_BTN get() = PlainTheme.tone(0xFF333333.toInt())
+    val TEXT get() = PlainTheme.tone(0xFFE4E4E4.toInt())
+    val DIM get() = PlainTheme.tone(0xFFA6A6A6.toInt())
+    val LABEL get() = PlainTheme.tone(0xFF747474.toInt())
+    val FAINT get() = PlainTheme.tone(0xFF484848.toInt())
     const val RED = 0xFFD46A6A.toInt()
     /** the recording dot and stop button */
     const val REC = 0xFFD84343.toInt()

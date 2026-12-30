@@ -41,6 +41,7 @@ import android.widget.TextClock
 import android.widget.TextView
 import android.widget.Toast
 import app.plain.lang.PlainLang
+import app.plain.theme.PlainTheme
 import app.plain.lang.tr
 import app.plain.update.PlainUpdate
 import app.plain.ui.Ic
@@ -272,11 +273,11 @@ class HomeActivity : Activity() {
         date.text = SimpleDateFormat("EEEE, d MMMM", PlainLang.locale).format(Date())
     }
 
-    private val fg get() = if (dark) 0xFFEDEDED.toInt() else 0xFF161616.toInt()
-    private val dim get() = if (dark) 0xFF9A9A9A.toInt() else 0xFF5F5F5F.toInt()
+    private val fg get() = if (dark) PlainTheme.tone(0xFFEDEDED.toInt()) else 0xFF161616.toInt()
+    private val dim get() = if (dark) PlainTheme.tone(0xFF9A9A9A.toInt()) else 0xFF5F5F5F.toInt()
 
     private fun applyColors() {
-        val bg = if (dark) 0xFF000000.toInt() else 0xFFF4F4F2.toInt()
+        val bg = if (dark) PlainTheme.now.bg else 0xFFF4F4F2.toInt()
         root.setBackgroundColor(bg)
         window.setBackgroundDrawable(ColorDrawable(bg))
         time.setTextColor(fg)

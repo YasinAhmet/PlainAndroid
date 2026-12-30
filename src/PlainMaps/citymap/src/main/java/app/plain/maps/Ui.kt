@@ -1,5 +1,6 @@
 package app.plain.maps
 
+import app.plain.theme.PlainTheme
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Canvas
@@ -23,12 +24,12 @@ const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 object C {
     // OLED (2026-11-28): panels over the map are near-opaque black (they darken the map, they light nothing) and
     // buttons/cards are black with a 1 dp outline; nothing non-black is filled.
-    const val PANEL = 0xF2000000.toInt()
-    const val CARD = 0xFF000000.toInt()
-    const val LINE = 0xFF333333.toInt()
-    const val OUTLINE = 0xFF222222.toInt()
-    const val TEXT = 0xFFEDEDED.toInt()
-    const val DIM = 0xFF9AA0A6.toInt()
+    val PANEL get() = PlainTheme.tone(0xF2000000.toInt())
+    val CARD get() = PlainTheme.tone(0xFF000000.toInt())
+    val LINE get() = PlainTheme.tone(0xFF333333.toInt())
+    val OUTLINE get() = PlainTheme.tone(0xFF222222.toInt())
+    val TEXT get() = PlainTheme.tone(0xFFEDEDED.toInt())
+    val DIM get() = PlainTheme.tone(0xFF9AA0A6.toInt())
     const val ACCENT = 0xFF26C6DA.toInt()
     const val RED = 0xFFEF5350.toInt()
     const val HIGHLIGHT = 0xFFFFD740.toInt()
@@ -45,9 +46,9 @@ fun Context.dpf(v: Number): Float = v.toFloat() * resources.displayMetrics.densi
 
 fun roundRect(color: Int, radius: Float) = GradientDrawable().apply { setColor(color); cornerRadius = radius }
 /** Black shape with a 1 dp outline (the OLED replacement for a filled one). */
-fun Context.outline(radius: Float, stroke: Int = C.LINE, fill: Int = 0xFF000000.toInt()) =
+fun Context.outline(radius: Float, stroke: Int = C.LINE, fill: Int = C.CARD) =
     GradientDrawable().apply { setColor(fill); cornerRadius = radius; setStroke(dp(1), stroke) }
-fun Context.outlineOval(stroke: Int = C.LINE, fill: Int = 0xFF000000.toInt()) =
+fun Context.outlineOval(stroke: Int = C.LINE, fill: Int = C.CARD) =
     GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(fill); setStroke(dp(1), stroke) }
 
 fun ripple(bg: Drawable?) = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), bg, if (bg == null) roundRect(0xFFFFFFFF.toInt(), 0f) else null)

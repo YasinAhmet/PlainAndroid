@@ -1,5 +1,6 @@
 package app.plain.hub
 
+import app.plain.theme.PlainTheme
 import android.app.Activity
 import android.app.Application
 import android.content.Context
@@ -58,12 +59,13 @@ object Hub {
     /** Extra on the launcher intent: open this tab key instead of the last one. */
     const val EXTRA_TAB = "app.plain.hub.TAB"
 
-    /** Call first thing in Application.onCreate, in every process. */
-    fun setup(app: Application, name: String, tabs: List<Tab>, accent: Int = Sheet.ACCENT) {
+    /** Call first thing in Application.onCreate, in every process. [keepBlack]: Activities no theme changes (see [PlainTheme.setup]). */
+    fun setup(app: Application, name: String, tabs: List<Tab>, accent: Int = Sheet.ACCENT, keepBlack: Set<String> = emptySet()) {
         appName = name
         this.tabs = tabs
         this.accent = accent
         PlainLang.init(app)
+        PlainTheme.setup(app, keepBlack)
     }
 
     /** Tabs this phone can run (a tab may need a newer Android than the app itself). */
@@ -616,12 +618,12 @@ internal class HubFrame(private val act: Activity, private val key: String, priv
     }
 
     companion object {
-        const val BG = 0xFF000000.toInt()
-        const val LINE = 0xFF2A2A2A.toInt()
-        const val TEXT = 0xFFE4E4E4.toInt()
-        const val DIM = 0xFFA6A6A6.toInt()
-        const val FAINT = 0xFF484848.toInt()
-        const val OUTLINE_BTN = 0xFF333333.toInt()
+        val BG get() = PlainTheme.tone(0xFF000000.toInt())
+        val LINE get() = PlainTheme.tone(0xFF2A2A2A.toInt())
+        val TEXT get() = PlainTheme.tone(0xFFE4E4E4.toInt())
+        val DIM get() = PlainTheme.tone(0xFFA6A6A6.toInt())
+        val FAINT get() = PlainTheme.tone(0xFF484848.toInt())
+        val OUTLINE_BTN get() = PlainTheme.tone(0xFF333333.toInt())
         const val DRAWER_H = 44
     }
 }

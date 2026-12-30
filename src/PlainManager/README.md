@@ -18,6 +18,13 @@ Notes:
 - apps.json entries with `merged_into` are former apps: listed only while installed, with their one hand-over
   update and a Remove button. The app they moved into is pre-ticked and says which old app it replaces.
 
+## Theme of all Plain apps
+
+⋮ → *Theme* (Setup, Uninstaller) or Battery → Settings: black (the default) or seven dark themes. Manager keeps the choice and
+sends it to each installed Plain app (`ThemePicker.push`, a broadcast that `ThemeReceiver` in that app answers). Apps
+installed later get it the next time the Setup tab opens. Battery → Now shows roughly what each theme costs on an OLED
+screen (`ThemeCost`: the background's light × brightness; an estimate, not a measurement).
+
 ## How the tabs work
 
 - The launcher icon opens `HubActivity` (from `../PlainShared`), which forwards to the last used tab.
