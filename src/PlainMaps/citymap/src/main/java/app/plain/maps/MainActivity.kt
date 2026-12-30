@@ -1825,6 +1825,7 @@ class MainActivity : Activity() {
                 when { City.istanbul -> tr("\nDolmuş and minibus lines, cameras: İBB Open Data and İBB's public camera pages.", "\nDolmuş ve minibüs hatları, kameralar: İBB Açık Veri ve İBB'nin herkese açık kamera sayfaları.")
                     store.hasDolmus -> tr("\nDolmuş lines: OpenStreetMap; only a few are mapped.", "\nDolmuş hatları: OpenStreetMap; yalnızca birkaçı çizilmiş.")
                     else -> tr("\nDolmuş lines: no open data was found for this city.", "\nDolmuş hatları: bu şehir için açık veri bulunamadı.") } +
+                (if (City.istanbul) tr("\nTimes of rail and ferries: Metro İstanbul, Şehir Hatları, İBB Open Data.", "\nRaylı sistem ve vapur saatleri: Metro İstanbul, Şehir Hatları, İBB Açık Veri.") else "") +
                 tr("\nSea depth: EMODnet Bathymetry (CC BY 4.0), not for navigation.", "\nDeniz derinliği: EMODnet Bathymetry (CC BY 4.0); seyir için kullanılmaz."),
         ))
         // Hands off to Plain Setup (shared helper, app/plain/update/PlainUpdate.kt).
