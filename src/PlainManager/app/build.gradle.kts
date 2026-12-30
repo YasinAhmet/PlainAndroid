@@ -15,8 +15,8 @@ android {
         applicationId = "app.plain.setup"
         minSdk = 26
         targetSdk = 35
-        versionCode = 38
-        versionName = "2.29"
+        versionCode = 42
+        versionName = "2.33"
     }
 
     // Release key shared by all Plain apps: A:/Projects/PlainSigning (keep a backup of that folder).
@@ -61,6 +61,7 @@ dependencies {
     implementation(project(":setup"))
     implementation(project(":battery"))
     implementation(project(":uninstaller"))
+    implementation(project(":link"))
     testImplementation("junit:junit:4.13.2")
 }
 

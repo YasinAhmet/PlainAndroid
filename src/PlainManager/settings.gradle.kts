@@ -6,5 +6,5 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "PlainManager"
-include(":app", ":setup", ":battery", ":uninstaller", ":shared")
+include(":app", ":setup", ":battery", ":uninstaller", ":link", ":shared")
 project(":shared").projectDir = file("../PlainShared")

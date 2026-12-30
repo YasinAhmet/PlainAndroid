@@ -16,7 +16,7 @@ Four apps with tabs (a dropdown at the top switches between them), plus Plain Ho
 
 | App | Android | Tabs |
 |---|---|---|
-| Plain Manager | 8+ | **Setup**: installs and updates the Plain apps. **Battery**: battery log; per-app drain needs a one-time adb grant (Android 10+). **Uninstaller**: bulk-remove apps, including preinstalled ones via [Shizuku](https://shizuku.rikka.app/). Use at your own risk; removed system apps can be restored. |
+| Plain Manager | 8+ | **Setup**: installs and updates the Plain apps. **Battery**: battery log; per-app drain needs a one-time adb grant (Android 10+). **Uninstaller**: bulk-remove apps, including preinstalled ones via [Shizuku](https://shizuku.rikka.app/). Use at your own risk; removed system apps can be restored. **Computer**: keeps wireless debugging on at home for your own computer (Android 11+). |
 | Plain Maps | 8+ | **Istanbul** and **Ankara**: offline bus/metro/ferry line maps with stops and timetables (each city syncs once over Wi-Fi). **Trekking**: plan hikes, offline maps (downloaded on Wi-Fi), GPS trail recording. |
 | Plain Camera | 10+ | **Camera**: simple camera with an advanced mode. **Gallery**: photos and videos page by page, newest first. No internet permission. |
 | Plain Media | 11+ | **Music**: offline player for the songs on your phone, with two-way sync to Plain Media on a Linux computer. **Youtube**: search, watch and download (unofficial client). **Spotify**: coming later. |

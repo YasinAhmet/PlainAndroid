@@ -1,6 +1,6 @@
-# Plain Manager (Setup + Battery + Uninstaller)
+# Plain Manager (Setup + Battery + Uninstaller + Computer)
 
-Formerly Plain Setup. Since 2.0 one app with three tabs. It keeps Plain Setup's package (`app.plain.setup`), so
+Formerly Plain Setup. Since 2.0 one app with tabs. It keeps Plain Setup's package (`app.plain.setup`), so
 installed copies update in place, and it still answers every Plain app's "Check for updates"
 (`app.plain.setup.UPDATE`). Its release asset keeps the name `PlainSetup.apk`, so old links keep working.
 
@@ -10,6 +10,7 @@ installed copies update in place, and it still answers every Plain app's "Check 
 | `setup` | Setup tab: install/update/roll back Plain apps (`assets/` holds the bundled APKs and apps.json, written by publish.py) | Plain Setup |
 | `battery` | Battery tab (Android 10+, hidden on older phones) | Plain Battery (`app.plain.battery`) |
 | `uninstaller` | Uninstaller tab (Shizuku 13.1.5, the one library) | Plain Uninstaller (`app.plain.uninstaller`) |
+| `link` | Computer tab (Android 11+, hidden on older phones), since 2.30 | — |
 | `:shared` | `../PlainShared` | — |
 
 Notes:
@@ -17,6 +18,14 @@ Notes:
   background). Its adb grants are per package: run them again for `app.plain.setup` (the tab shows the commands).
 - apps.json entries with `merged_into` are former apps: listed only while installed, with their one hand-over
   update and a Remove button. The app they moved into is pre-ticked and says which old app it replaces.
+
+## Computer tab
+
+Lets the user's own computer reach the phone through Android's wireless debugging, which Android switches off after a
+restart. While *Keep it on at home* is on, `LinkJob` (every 15 minutes on Wi-Fi) and `BootReceiver` switch it back on, but only
+behind the home router the computer was last seen at and while that computer answers a ping (`Link.decide`, tested). The computer
+introduces itself with a broadcast only adb may send (`PcReceiver`, needs DUMP) and grants `WRITE_SECURE_SETTINGS` once over adb.
+Nothing listens on the phone and no data is sent; *Turn off* and *Forget* end it.
 
 ## Theme of all Plain apps
 

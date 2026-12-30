@@ -1,0 +1,10 @@
+<resources>
+    <style name="link_AppTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="plainBg">@color/plain_black_bg</item>
+        <item name="plainLine">@color/plain_black_line</item>
+        <item name="android:windowBackground">?attr/plainBg</item>
+        <item name="android:statusBarColor">?attr/plainBg</item>
+        <item name="android:navigationBarColor">?attr/plainBg</item>
+        <item name="android:colorAccent">#E8A447</item>
+    </style>
+</resources>

@@ -5,7 +5,7 @@ import app.plain.hub.Hub
 import app.plain.hub.Tab
 import app.plain.migrate.Migrate
 
-/** Plain Manager (formerly Plain Setup): Setup (default), Battery and Uninstaller tabs. */
+/** Plain Manager (formerly Plain Setup): Setup (default), Battery, Uninstaller and Computer tabs. */
 class ManagerApp : Application() {
     override fun onCreate() {
         super.onCreate()
@@ -18,6 +18,7 @@ class ManagerApp : Application() {
                 import = Migrate.Spec("app.plain.uninstaller", "Plain Uninstaller",
                     "its list of removed system apps (for restoring them) and settings",
                     "kaldırılan sistem uygulamaları listesini (geri yüklemek için) ve ayarlarını")),
+            Tab("link", "Computer", "Bilgisayar", "app.plain.link.MainActivity", minSdk = 30),
         ), accent = 0xFFE8A447.toInt())
     }
 }
