@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Plain FPS
+GenericName=FPS Tracker
+GenericName[tr]=FPS Ölçer
+Comment=Graphs the frame rate and frame times of games
+Comment[tr]=Oyunların kare hızını ve kare sürelerini çizer
+Exec=@BIN@
+Icon=app.plain.Fps
+Categories=Utility;Monitor;
+Keywords=fps;game;oyun;benchmark;
+StartupNotify=true
+StartupWMClass=app.plain.Fps

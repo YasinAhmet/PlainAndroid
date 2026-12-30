@@ -1,0 +1,13 @@
+{
+  "file_format_version": "1.0.0",
+  "layer": {
+    "name": "VK_LAYER_PLAIN_fps",
+    "type": "GLOBAL",
+    "library_path": "./libplainfps.so",
+    "api_version": "1.4.0",
+    "implementation_version": "1",
+    "description": "Plain FPS: times of the shown frames",
+    "enable_environment": { "PLAINFPS": "1" },
+    "disable_environment": { "PLAINFPS_DISABLE": "1" }
+  }
+}
