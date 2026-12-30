@@ -32,4 +32,4 @@ sed "s|@BIN@|$bin|" app.plain.Fps.desktop > "$desktop"
 sed "s|\./libplainfps.so|$lib/plainfps/libplainfps.so|" plainfps/VkLayer_plainfps.json > "$layer"
 cp app.plain.Fps.svg "$icon"
 command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications" || true
-echo "Installed. Open \"Plain FPS\" from the app menu. Steam launch options: $bin %command%"
+echo "Installed. Open \"Plain FPS\" from the app menu; it finds running games by itself."
