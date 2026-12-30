@@ -1,10 +1,11 @@
 """Every fish of the guide as fishdraw.py draws it."""
 from math import cos, pi, sin
 
-import cairo
-from PIL import Image
+import numpy as np
 
-from fishdraw import H, SS, W, Fish, rgb
+import artkit as kit
+from artkit import SS, Canvas, Mat, blend, bump, noise, rgb, shade, step
+from fishdraw import Fish, ball
 
 
 def sp(u0, u1, hs, col, n=10, a=.78, lean=.45, **k):
@@ -73,7 +74,7 @@ def cipura():
                  [sp(.33, .86, [.05, .09, .085, .075, .07, .06, .03], "93A0A8", 20), an(.62, .85, [.05, .06, .045, .02], "A9B4B8", 13), pv(.35, .12, "B9C2C4")],
                  ("fork", .24, .36, .5, "76828A", "2A3035"), axis=.12)
             .stripes([-.6, -.42, -.24, -.06, .12, .3], .05, "7D8A90", .25, .3).cover(.28).scales(.021, .24).blotch(.285, -.35, .03, .16, "22282E", .85).blotch(.27, .12, .018, .2, "D9925A", .5)
-            .stroke([(.125, -.62), (.105, -.63), (.09, -.66)], "E8B93A", 9, .95).eye(.135, -.32, .024, "D9C98A").mouth(.35, .075, .12, lip="C9B9AE").pectoral(.29, .3, .25, .075, 16, "C9CDC8", .7))
+            .blotch(.108, -.70, .026, .13, "E3AC2E", .9, .7).eye(.135, -.32, .024, "D9C98A").mouth(.35, .075, .12, lip="C9B9AE").pectoral(.29, .3, .25, .075, 16, "C9CDC8", .7))
 
 
 def karagoz():
@@ -223,7 +224,8 @@ def kalkan():
     f = Fish("turbot", .82, {-1: "6A5A40", 0: "85745380"[:6], 1: "6F5F44"},
              [so(.04, .93, [.05, .09, .12, .14, .145, .13, .1, .05], g, 60, .9, .45, dots=("4A3E2A", 3, 5)), an(.2, .93, [.07, .11, .135, .14, .125, .1, .05], g, 46, .9, .45, dots=("4A3E2A", 3, 5))],
              ("round", .22, .26, 0, "7A6A4E", None, ("4A3E2A", 4, 5)), axis=0, size=0.56)
-    f.mottle("4E422D", .55, .035, 4).mottle("A8966E", .4, .025, 8, cut=.6).spots(46, .0125, "B8A985", .95, .12, .93, -.85, .85, 12, halo="54472F")
+    f.mottle("4E422D", .55, .035, 4).mottle("A8966E", .4, .025, 8, cut=.6).spots(46, .0125, "B8A985", .95, .12, .93, -.85, .85, 12, halo="54472F", knob=.55)
+    f.spots(150, .0055, "9A8A62", .5, .1, .95, -.9, .9, 3, knob=.6)
     return (f.cover(.27, .6).line([(.27, -.28), (.34, -.42), (.43, -.25), (.5, 0), (1, 0)], "3F3524", 2, .7).eye(.115, -.3, .021, "B79E5C").eye(.15, .02, .021, "B79E5C")
             .mouth(.0, .1, .32, w=3).pectoral(.285, .12, .13, .07, 5, "8E7E5C", .9, dots=("4A3E2A", 3, 4)))
 
@@ -343,7 +345,7 @@ def sarikuyruk():
               [sp(.3, .4, [.035, .045, .04, .02], g, 7, .85), so(.42, .93, [.115, .07, .05, .045, .04, .03], g, 32, edge="C2A64A"), an(.58, .93, [.075, .05, .04, .035, .03], "ABA88E", 20), pv(.3, .11, "C9BE86", .035)],
               ("fork", .23, .38, .6, "93803E")))
     f.line([(.2, -.25), (1, -.05)], "D9A93A", 20, .55)
-    return f.cover(.265).scales(.009, .12).stroke([(.055, -.05), (.11, -.3), (.18, -.62), (.24, -.85)], "5C4A1E", 17, .42).eye(.105, -.22, .019, "D9C67E").mouth(.12, .1, .2, w=2.8).pectoral(.28, .15, .12, .065, 12, "B0AE94")
+    return f.cover(.265).scales(.009, .12).stroke([(.055, -.05), (.11, -.3), (.18, -.62), (.24, -.85)], "4A3A1C", 19, .72).eye(.105, -.22, .019, "D9C67E").mouth(.12, .1, .2, w=2.8).pectoral(.28, .15, .12, .065, 12, "B0AE94")
 
 
 def lambuka():
@@ -385,7 +387,7 @@ def orfoz():
     f = (Fish("grouper", .36, {-1: "4A3626", -.4: "6A4F38", .1: "86694C", .6: "A88A64", 1: "BFA47C"},
               [sp(.29, .6, [.06, .095, .09, .08, .075, .075], g, 11, .92, edge="C08A3A"), so(.605, .87, [.09, .1, .095, .05], g, 16, .92), an(.65, .82, [.08, .105, .09, .04], g, 9, .92, edge="E8E2D2"), pv(.31, .13, g, .04, .92)],
               ("round", .2, .27, 0, "5E4733", "EDE6D6"), axis=.1))
-    f.mottle("D9C49A", .6, .05, 7, -1, .6, cut=.75, u0=.05).mottle("3A2A1C", .35, .04, 14)
+    f.mottle("D9C49A", .55, .045, 7, -1, .6, cut=.5, u0=.05).mottle("3A2A1C", .35, .04, 14)
     return f.cover(.295, .65, spine=True).scales(.011, .2).eye(.12, -.42, .021, "D08E3A").mouth(-.05, .14, .42, w=3.2, lip="7A5C42").pectoral(.31, .25, .17, .11, 12, "7A5C40", .9)
 
 
@@ -426,7 +428,7 @@ def balon():
               ("moon", .2, .27, .4, "8A8E7C")))
     f.line([(.2, .02), (.6, .0), (1, 0)], "DCE4E8", 34, .8)
     return (f.spots(75, .0085, "33382C", .85, .1, .97, -.97, -.25, 15).blotch(.285, .02, .03, .22, "C5D3DC", .7).stroke([(.262, -.12), (.27, .05), (.265, .2)], "2E2E28", 5, .8)
-            .eye(.155, -.42, .024, "D3C66E").mouth(.0, .045, .1, w=3, lip="E8E2D4").stroke([(.004, -.35), (.02, -.2), (.018, .25), (.004, .4)], "F4EFDF", 7, .95).stroke([(.003, .02), (.024, .02)], "4A4338", 2, .9)
+            .eye(.155, -.42, .024, "D3C66E").mouth(.0, .04, .06, w=2.4, lip="E8E2D4").beak()
             .pectoral(.275, .05, .1, .13, 6, "C9C9B4", .9))
 
 
@@ -438,7 +440,7 @@ def aslan():
              ("round", .28, .24, 0, "D9B294", None, ("6E2A1E", 6, 5)), axis=0, size=0.6)
     f.bars([.03 + .062 * i for i in range(16)], .034, "F1E2D2", .92, wob=1.3, seed=4).bars([.061 + .062 * i for i in range(15)], .009, "F1E2D2", .7, wob=1.3, seed=8)
     f.cover(.29, .5).tabs([(.12, -.95)], .12, "6E2A1E").tabs([(.03, -.4), (.05, .9), (.1, .98)], .06, "A85540")
-    return f.eye(.125, -.5, .025, "C98A5A").mouth(.0, .13, .35, w=3).pectoral(.3, .25, .58, .52, 12, "A5503C", .62, 14, dots=("F3E6D6", 7, 8))
+    return f.eye(.125, -.5, .025, "C98A5A").mouth(.0, .13, .35, w=3).pectoral(.3, .25, .58, .52, 12, "A5503C", .74, 14, dots=("F3E6D6", 7, 8), bars="free")
 
 
 def sazan():
@@ -491,7 +493,7 @@ def yayin():
     f = (Fish("catfish", .205, {-1: "2E2E26", -.4: "4C4A3C", .2: "7A7460", .6: "B5AD96", 1: "DAD3C0"},
               [so(.29, .32, [.055, .05, .025], g, 5, .92), an(.46, .985, [.045, .075, .08, .075, .065, .045], g, 70, .92, .35), pv(.4, .06, g, .03)],
               ("round", .085, .1, 0, g), axis=-.1))
-    return (f.mottle("201F18", .5, .035, 6, -1.2, .4).mottle("A59E84", .4, .02, 9, -.6, .8, cut=.8).cover(.2, .5, pre=False).barbel(.055, -.15, .28, .09, 7.5, "5A5444").barbel(.05, .72, .06, .06, 4.5, "A39A82").barbel(.075, .85, .07, .055, 4.5, "A39A82")
+    return (f.mottle("201F18", .5, .035, 6, -1.2, .4).mottle("A59E84", .4, .02, 9, -.6, .8, cut=.8).cover(.2, .5, pre=False).barbel(.055, -.15, .28, .10, 10, "8A8062").barbel(.05, .72, .06, .06, 4.5, "A39A82").barbel(.075, .85, .07, .055, 4.5, "A39A82")
             .eye(.095, -.45, .0085, "C9B45A").mouth(-.1, .085, .35, w=3.6, lip="8A826C").pectoral(.215, .55, .11, .065, 20, "544E3E", .92))
 
 
@@ -524,7 +526,7 @@ def siraz():
     return (Fish("chub", .235, {-1: "544A2C", -.4: "857646", .1: "B8A66A", .6: "DDD0A0", 1: "EDE6CC"},
                  [so(.46, .59, [.12, .095, .05], g, 11, .88, dots=("3E3620", 3, 4)), an(.73, .83, [.09, .08, .045], "B39456", 7, .88), pv(.5, .085, "BE9C5C")],
                  ("fork", .2, .28, .45, g), axis=.25)
-            .spots(60, .0055, "3E3620", .6, .25, .95, -.9, -.05, 19).cover(.235, .5).scales(.011, .24).eye(.095, -.35, .0165, "CFAE58").mouth(.9, .04, .02, w=3.4, lip="CDB98A").barbel(.045, .85, .008, .014, 3, "9C8652").pectoral(.25, .6, .13, .055, 16, "C2A566", .8))
+            .spots(60, .0055, "3E3620", .6, .25, .95, -.9, -.05, 19).cover(.235, .5).scales(.011, .24).eye(.095, -.35, .0165, "CFAE58").mouth(.9, .04, .02, w=3.4, lip="CDB98A").barbel(.045, .85, .014, .036, 4.2, "8A7040").pectoral(.25, .6, .13, .055, 16, "C2A566", .8))
 
 
 def biyikli():
@@ -548,7 +550,7 @@ def gokkusagi():
 
 def alabalik():
     g = "8A7444"
-    f = (Fish("trout", .25, {-1: "4C4426", -.45: "7F6E38", 0: "BFA458", .5: "E4D08E", 1: "F2E9C8"},
+    f = (Fish("trout", .25, {-1: "6B5C32", -.45: "8E7B40", 0: "BFA458", .5: "E4D08E", 1: "F2E9C8"},
               [so(.44, .57, [.1, .09, .055], g, 11, .88, dots=("33291A", 3, 4.5)), so(.79, .82, [.042, .036], "B0522E", 4, .95, 1.1), an(.71, .82, [.085, .07, .04], "C08A48", 9, .9, edge="F0E8D2"), pv(.52, .075, "C9924C")],
               ("cut", .17, .26, .07, "8A7040")))
     return (f.cover(.24, .5).scales(.008, .1).spots(55, .0085, "2A2114", .9, .06, .93, -.95, .1, 23, halo="DCC98C").spots(20, .008, "C4301E", .95, .3, .95, -.35, .45, 31, halo="E9DDB8")
@@ -580,182 +582,196 @@ def yilan():
     return f.cover(.128, .55, pre=False, bulge=.006).line([(.14, -.02), (1, 0)], "3A3822", 1.2, .5).eye(.032, -.35, .0085, "CDB85A").mouth(.05, .045, .28, w=2.6).pectoral(.137, .0, .042, .036, 4, "6A6648", .92)
 
 
-# ---- the three without fins and scales: painted by hand
+# ---- the three without fins and scales
 class Plate:
-    """Something else than a fish, with the same light; [put]: name → where it is on the plate."""
+    """Something else than a fish, with the same light; [marks]: where its parts are on the plate."""
     flip = False
 
-    def __init__(self, paint):
-        self.paint = paint
+    def __init__(self, paint, marks):
+        self.paint, self.marks = paint, marks
 
     def draw(self):
-        s = cairo.ImageSurface(cairo.FORMAT_ARGB32, W * SS, H * SS)
-        c = cairo.Context(s)
-        c.scale(SS, SS); c.set_line_cap(cairo.LINE_CAP_ROUND); c.set_line_join(cairo.LINE_JOIN_ROUND)
-        self.paint(c)
-        s.flush()
-        im = Image.frombuffer("RGBa", (W * SS, H * SS), bytes(s.get_data()), "raw", "BGRa", 0, 1)
-        return im.convert("RGBA").resize((W, H), Image.LANCZOS)
+        cv = Canvas()
+        self.paint(cv)
+        return cv.image()
 
 
-def arm(c, pts, w0, w1, col, suckers=None, shade=.55):
-    """A tapering arm along a smooth curve through [pts]."""
-    from scipy.interpolate import CubicSpline
-    import numpy as np
-    t = np.linspace(0, 1, len(pts))
-    f = CubicSpline(t, np.array(pts, float))
-    q = np.linspace(0, 1, 140)
-    p, d = f(q), f(q, 1)
-    n = np.stack([-d[:, 1], d[:, 0]], 1) / np.hypot(d[:, 0], d[:, 1])[:, None]
-    w = (w0 * (1 - q) ** 1.1 + w1)[:, None] / 2
-    a, b = p + n * w, p - n * w
-    c.new_path()
-    for z in list(a) + list(b[::-1]):
-        c.line_to(*z)
-    c.close_path()
-    c.set_source_rgb(*rgb(col)); c.fill_preserve(); c.set_source_rgba(*(rgb(col) * .4), .9); c.set_line_width(1.8); c.stroke()
-    for k, al in ((.55, .3), (.25, .3)):  # the light along its upper side
-        c.new_path()
-        side = np.sign(-n[:, 1:2]) * w * k
-        for z in (p + n * side)[3:125]:
-            c.line_to(*z)
-        c.set_source_rgba(1, 1, 1, al * shade); c.set_line_width(max(1.5, w0 * .16)); c.stroke()
-    if suckers:
-        for i in range(4, 128, max(3, int(150 / w0))):
-            side = np.sign(n[i, 1]) * w[i, 0] * .55
-            x, y = p[i] + n[i] * side
-            c.arc(x, y, max(1.1, w[i, 0] * .34), 0, 7); c.set_source_rgb(*rgb(suckers)); c.fill_preserve(); c.set_source_rgba(.3, .15, .1, .6); c.set_line_width(.9); c.stroke()
+def freckles(X, Y, n, r0, r1, seed, top=1.):
+    """Many small soft dots of pigment, thicker towards the upper edge for [top] > 1; how much of each place they cover."""
+    r = np.random.default_rng(seed)
+    m = np.zeros(X.shape, np.float32)
+    h, w = X.shape
+    ox, oy = X[0, 0], Y[0, 0]
+    for x, y, q, a in zip(r.random(n) * w / SS, r.random(n) ** top * h / SS, r0 + (r1 - r0) * r.random(n) ** 2.2, r.uniform(.45, 1, n)):
+        b = np.s_[max(0, int((y - q * 1.5) * SS)):int((y + q * 1.5) * SS) + 2, max(0, int((x - q * 1.5) * SS)):int((x + q * 1.5) * SS) + 2]
+        if m[b].size:
+            m[b] = np.maximum(m[b], a * (1 - step(np.hypot(X[b] - ox - x, Y[b] - oy - y), q * .45, q * 1.25)))
+    return m
 
 
-def blob(c, path, stops, y0, y1, edge, dots=None, seed=1, box=None):
-    import numpy as np
-    g = cairo.LinearGradient(0, y0, 0, y1)
-    for t, h in stops:
-        g.add_color_stop_rgb(t, *rgb(h))
-    path(); c.set_source(g); c.fill()
-    if dots:
-        c.save(); path(); c.clip()
-        r = np.random.default_rng(seed)
-        for h, n, s0, s1, top in dots:
-            for _ in range(n):
-                x, y = r.uniform(box[0], box[2]), box[1] + (box[3] - box[1]) * r.random() ** top
-                c.arc(x, y, r.uniform(s0, s1), 0, 7); c.set_source_rgba(*rgb(h), .6); c.fill()
-        c.restore()
-    c.save(); path(); c.clip()
-    h = y1 - y0
-    g = cairo.LinearGradient(0, y0, 0, y1)
-    for t, al in ((0, 0), (.16, .0), (.27, .5), (.4, 0), (1, 0)):
-        g.add_color_stop_rgba(t, 1, 1, 1, al)
-    c.set_source(g); c.paint()
-    g = cairo.LinearGradient(0, y0, 0, y1)
-    g.add_color_stop_rgba(.55, 0, 0, 0, 0); g.add_color_stop_rgba(1, .1, .05, .05, .38)
-    c.set_source(g); c.paint(); c.restore()
-    path(); c.set_source_rgba(*(rgb(edge)), .85); c.set_line_width(2); c.stroke()
+def cup(cv, x, y, r, col, squeeze=1.):
+    """A sucker: a soft ring round a hollow."""
+    b = cv.cut(x - r * 1.4, y - r * 1.4, x + r * 1.4, y + r * 1.4)
+    X, Y = cv.at(b)
+    if not X.size:
+        return
+    ex, ey = (X - x) / r, (Y - y) / r / squeeze
+    d = np.hypot(ex, ey)
+    k = np.where(d > .62, (d - .68) * 2.6, -(.62 - d) * 1.6 * np.clip(d * 3, 0, 1))
+    nx, ny = ex / np.maximum(d, .01) * k, ey / np.maximum(d, .01) * k
+    q = 1 / np.sqrt(nx * nx + ny * ny + 1)
+    c = rgb(col) * (1 - .55 * bump(d, .34) - .25 * bump(d - 1.0, .12))[..., None]
+    cv.over(b, shade((nx * q, ny * q, q), c, Mat(.4, 40, 0, .6, .1)), np.clip((1 - d) * r * SS + .5, 0, 1))
 
 
-def seye(c, x, y, r, iris, kind):
-    c.arc(x, y, r * 1.12, 0, 7); c.set_source_rgba(.15, .1, .1, .6); c.fill()
-    c.arc(x, y, r, 0, 7); c.set_source_rgb(*rgb(iris)); c.fill()
-    c.set_source_rgb(.04, .04, .06)
-    if kind == "round":
-        c.arc(x, y, r * .62, 0, 7); c.fill()
-    elif kind == "w":
-        c.move_to(x - r * .7, y - r * .15); c.curve_to(x - r * .5, y + r * .6, x - r * .15, y + r * .45, x, y + r * .05); c.curve_to(x + r * .15, y + r * .45, x + r * .5, y + r * .6, x + r * .7, y - r * .15); c.set_line_width(r * .32); c.stroke()
-    else:
-        c.rectangle(x - r * .68, y - r * .2, r * 1.36, r * .42); c.fill()
-    c.arc(x - r * .3, y - r * .4, r * .16, 0, 7); c.set_source_rgba(1, 1, 1, .9); c.fill()
+def arm(cv, pts, w0, w1, back, belly, spot, cups=None, seed=1, warts=.5, rows=2, side=1, bands=0.):
+    """A tapering arm: dark mottled skin on the outer side, paler with suckers on the inner."""
+    P = kit.curve(pts, 400)
+    kb, kl, ks = rgb(back), rgb(belly), rgb(spot)
+    L = float(np.hypot(*np.diff(P, axis=0).T).sum())
+
+    def wide(q):
+        return (w0 * (1 - q) ** 1.05 + w1) / 2
+
+    def skin(S, A, L_, R):
+        n = noise(S.shape, 26 * SS, seed, 5, .7)
+        f = noise(S.shape, 7 * SS, seed + 9, 3)
+        t = step(A * side + .22 * n, -.15, .75)
+        c = blend(np.broadcast_to(kb, S.shape + (3,)), kl, t)
+        c = blend(c, ks, step(n + .5 * f, .25, 1.2) * .62 * (1 - .75 * t))
+        c = blend(c, kb * .5 + .35, step(f, 1.1, 2.) * .35 * (1 - t))
+        if bands:
+            c = blend(c, ks, bands * step(np.sin(S * L_ / 9 + n), .1, .8) * (1 - .6 * t))
+        return c * (1 + .05 * f)[..., None], warts * (.30 * f + .45 * step(f, .9, 1.8)) * np.minimum(R / 14, 1)
+    kit.tube(cv, P, wide, skin, Mat(.42, 38, 0, .5, .18), .42, soft=4)
+    if cups:
+        d = np.gradient(P, axis=0); d /= np.hypot(d[:, 0], d[:, 1])[:, None]
+        for row in range(rows):
+            at = w0 * .3 + row * w0 * .12
+            while at < L * .975:
+                q = at / L
+                w = float(wide(q))
+                r = max(.9, w * (.27 if rows == 2 else .36))
+                i = min(399, int(q * 399))
+                off = side * w * (.42 + .40 * row if rows == 2 else .55)
+                cup(cv, P[i][0] - d[i][1] * off, P[i][1] + d[i][0] * off, r * (1 if row == 0 else .82), cups, .92)
+                at += r * 2.25
 
 
 def kalamar():
-    def paint(c):
-        for i, (dy, end) in enumerate(((-26, (150, 215)), (26, (165, 345)), (-10, (110, 255)), (12, (120, 310)))):
-            arm(c, [(372, 280 + dy * .7), (290, 280 + dy), (210, (end[1] + 280 + dy) / 2), end], 30, 3, "D9A79B", "F6E6DC")
-        for dy, e in ((-3, (52, 236)), (8, (62, 322))):
-            arm(c, [(372, 280 + dy), (270, 281 + dy * 1.5), (150, (e[1] + 280) / 2 + dy * .4), e], 13, 5, "E6BFB3")
-            c.save(); c.translate(*e); c.rotate(-.5 if e[1] < 280 else 2.6 + 1.0)
-            c.restore()
-            arm(c, [(e[0] + 48, e[1] + (12 if e[1] < 280 else -11)), (e[0] + 20, e[1] + 2), e], 19, 4, "E6BFB3", "FFF6EE")
+    def paint(cv):
+        far, near_ = ("B98478", "E9CDC2", "8E3A34"), ("CB9488", "F3DDD2", "93352F")
+        arm(cv, [(385, 268), (290, 238), (200, 205), (135, 214), (92, 190)], 27, 2.5, *far, "F3E2D8", 3, .2)
+        arm(cv, [(385, 296), (300, 316), (215, 352), (150, 344), (100, 372)], 27, 2.5, *far, "F3E2D8", 4, .2)
+        for s, e in ((-1, (62, 236)), (1, (54, 322))):  # the two long feeding arms with their clubs
+            m = (e[1] + 280) / 2
+            arm(cv, [(385, 280 + s * 4), (280, 281 + s * 9), (170, m + s * 6), (e[0] + 62, e[1] - s * 2)], 11, 7, "D9ADA0", "F0D6CB", "A2504A", None, 5, .1)
+            arm(cv, [(e[0] + 74, e[1] - s * 3), (e[0] + 44, e[1] + 1), (e[0] + 14, e[1] - s * 2), (e[0] - 12, e[1] - s * 9)], 21, 3, "D9A99C", "F6E4DA", "A2504A", "FFF4EA", 6, .1)
+        arm(cv, [(390, 262), (300, 255), (215, 262), (150, 246), (105, 256)], 30, 2.5, *near_, "FBEEE4", 7, .2)
+        arm(cv, [(390, 290), (300, 292), (220, 300), (160, 288), (116, 302)], 30, 2.5, *near_, "FBEEE4", 8, .2)
 
-        def fin():
-            c.new_path(); c.move_to(735, 232); c.curve_to(800, 120, 930, 80, 1145, 280); c.curve_to(930, 480, 800, 440, 735, 328); c.close_path()
-        blob(c, fin, ((0, "C98C80"), (.5, "E2B7AB"), (1, "D9A89C")), 100, 460, "6A342C", (("9A3E36", 170, 2, 5, .9),), 4, (735, 90, 1140, 470))
+        def fin(X, Y, z):
+            n = noise(X.shape, 30 * SS, 3, 5)
+            c = blend(np.broadcast_to(rgb("E3B5AA"), X.shape + (3,)), rgb("F3DCD2"), step(np.abs(Y - 280), 40, 170))
+            c = blend(c, rgb("9A3A34"), freckles(X, Y, 1500, 1.0, 3.8, 4) * .72)
+            stri = np.sin((Y - 280) / (X - 700 + 260) * 150 + .5 * n)
+            return c * (1 + .05 * n)[..., None], 1.6 * np.sin((X - 735) / 34 + n * .4) * step(np.abs(Y - 280), 60, 180) + .16 * stri + .2 * n
+        kit.solid(cv, kit.path_points("M735,236 C790,130 880,92 960,140 C1040,190 1095,240 1146,280 C1095,320 1040,370 960,420 C880,468 790,430 735,324 Z"), fin, Mat(.4, 40, .06, .75, .2), .16, 9, .0)
 
-        def head():
-            c.new_path(); c.move_to(360, 244); c.curve_to(400, 222, 450, 226, 478, 236); c.line_to(478, 324); c.curve_to(450, 334, 400, 338, 360, 316); c.close_path()
-        blob(c, head, ((0, "B5665C"), (.5, "E0B3A6"), (1, "F0D9CE")), 224, 338, "6A342C", (("9A3E36", 40, 2, 4.5, 1.2),), 5, (360, 224, 478, 330))
+        def head(X, Y, z):
+            n = noise(X.shape, 24 * SS, 5, 5)
+            c = blend(np.broadcast_to(rgb("BD6E63"), X.shape + (3,)), rgb("F0D5CA"), step(Y + 8 * n, 240, 320))
+            return blend(c, rgb("8A2E2A"), freckles(X, Y, 420, 1.0, 4., 5, 1.2) * .8), .35 * n
+        kit.solid(cv, kit.path_points("M356,250 C392,220 450,222 492,232 L492,328 C450,338 392,340 356,310 C348,290 348,270 356,250 Z"), head, Mat(.55, 45, .08, .55, .2), .8)
 
-        def mantle():
-            c.new_path(); c.move_to(462, 226); c.curve_to(480, 196, 520, 190, 600, 188); c.curve_to(760, 188, 960, 232, 1142, 280); c.curve_to(960, 328, 760, 372, 600, 372); c.curve_to(520, 370, 480, 364, 462, 334); c.curve_to(474, 300, 474, 260, 462, 226); c.close_path()
-        blob(c, mantle, ((0, "A5524A"), (.35, "CE8C80"), (.7, "ECCDC2"), (1, "F4E4DA")), 188, 372, "6A342C", (("8E2F2A", 330, 2, 6, 1.7),), 6, (462, 188, 1142, 372))
-        seye(c, 418, 284, 24, "C9D6DA", "round")
-    p = Plate(paint)
-    p.marks = [(.84, .27), (.10, .40), (.35, .51)]
-    return p
+        def mantle(X, Y, z):
+            n, f = noise(X.shape, 60 * SS, 6, 5, 2.), noise(X.shape, 6 * SS, 16, 3)
+            v = (Y - 280) / 92
+            c = blend(np.broadcast_to(rgb("A44A42"), X.shape + (3,)), rgb("DDA195"), step(v + .10 * n, -.95, -.15))
+            c = blend(c, rgb("F6E3D8"), step(v + .10 * n, -.1, .85))
+            m = freckles(X, Y, 3400, 1.0, 5.2, 7, 1.7)
+            c = blend(c, rgb("7E241F"), m * .85)
+            c = blend(c, rgb("D98A4E"), freckles(X, Y, 700, .8, 2.6, 8, 1.3) * .5)
+            ph = 5 * v + n
+            c = c * (1 + .07 * np.stack([np.cos(ph), np.cos(ph + 2.1), np.cos(ph + 4.2)], -1))
+            rim = bump(X - 466 - 9 * v * v, 5)
+            return c, .22 * f - .25 * m + 2.2 * rim + 1.1 * bump(np.abs(Y - 280 + 0 * X), 3) * step(X, 700, 780)
+        kit.solid(cv, kit.path_points("M462,228 C480,197 520,190 600,188 C760,188 960,234 1144,280 C960,326 760,372 600,372 C520,370 480,364 462,332 C472,300 472,260 462,228 Z"), mantle, Mat(.7, 60, .10, .5, .25), .82, shadow=.5)
+        ball(cv, 420, 284, 25, "C6D6DC", .60, rgb("A85A50"), "round")
+    return Plate(paint, [(.84, .27), (.10, .41), (.35, .51)])
 
 
 def supya():
-    def paint(c):
-        for i, (dy, e) in enumerate(((-52, (95, 190)), (-25, (62, 245)), (2, (58, 300)), (28, (80, 350)), (48, (125, 392)))):
-            arm(c, [(385, 285 + dy * .8), (290, 280 + dy * 1.15), (180, (e[1] * 1.6 + 280 + dy) / 2.6), e], 48, 4, ("9A7E60", "A98C6C")[i % 2], "EBDCC4")
+    def paint(cv):
+        for i, (dy, e) in enumerate(((-52, (95, 190)), (48, (125, 392)), (-25, (62, 245)), (28, (80, 350)), (2, (58, 300)))):
+            arm(cv, [(405, 285 + dy * .8), (300, 280 + dy * 1.12), (190, (e[1] * 1.6 + 280 + dy) / 2.6 + 6 * (-1) ** i), (e[0] + 30, e[1] - 6 * (-1) ** i), e], 50, 3.5, ("7E6144", "8E7050")[i % 2], "CDB48E", "4A3522", "EBDCC0", 20 + i, .5, bands=.35)
 
-        def skirt():
-            c.new_path(); c.move_to(455, 175); c.curve_to(620, 92, 960, 95, 1110, 240); c.curve_to(1150, 270, 1150, 300, 1110, 325); c.curve_to(960, 470, 620, 470, 455, 392); c.close_path()
-        blob(c, skirt, ((0, "B9A68A"), (.5, "D9CBB2"), (1, "CBBBA0")), 100, 460, "5A4632")
-        c.save(); skirt(); c.clip()
-        for i in range(70):
-            x = 460 + i * 9.7
-            c.move_to(x, 90); c.line_to(x + 6, 480)
-        c.set_source_rgba(.4, .3, .2, .22); c.set_line_width(1.3); c.stroke(); c.restore()
+        def skirt(X, Y, z):
+            n = noise(X.shape, 26 * SS, 3, 5)
+            an = np.arctan2(Y - 282, (X - 780) * .55)
+            c = blend(np.broadcast_to(rgb("C2AE8E"), X.shape + (3,)), rgb("EADFC8"), step(n, -.6, 1.4))
+            c = blend(c, rgb("6E5538"), freckles(X, Y, 1600, .8, 2.8, 5) * .6)
+            return c, 1.4 * np.sin(an * 24 + n * .6) + .22 * np.sin(an * 230 + n)
+        kit.solid(cv, kit.path_points("M455,178 C620,92 960,95 1110,240 C1150,270 1150,300 1110,325 C960,470 620,470 455,390 Z"), skirt, Mat(.35, 35, 0, .85, .2), .2, 7, .0)
 
-        def head():
-            c.new_path(); c.move_to(372, 215); c.curve_to(400, 190, 450, 190, 490, 205); c.line_to(490, 365); c.curve_to(450, 380, 400, 380, 372, 350); c.close_path()
-        blob(c, head, ((0, "6A5238"), (.5, "A98C6A"), (1, "D3BE9E")), 190, 380, "4A3826", (("4A3826", 50, 2, 6, 1.2),), 5, (372, 190, 490, 380))
+        def head(X, Y, z):
+            n, f = noise(X.shape, 26 * SS, 7, 5), noise(X.shape, 6 * SS, 8, 3)
+            c = blend(np.broadcast_to(rgb("6A5036"), X.shape + (3,)), rgb("CDB692"), step(Y + 14 * n, 230, 370))
+            c = blend(c, rgb("3E2C1C"), step(n + .4 * f, .3, 1.2) * .6)
+            return blend(c, rgb("F0E6CE"), step(f, 1.2, 2.) * .5), .5 * f + .5 * n
+        kit.solid(cv, kit.path_points("M366,222 C400,188 450,188 500,202 L500,368 C450,382 400,382 366,346 C356,304 356,262 366,222 Z"), head, Mat(.45, 40, 0, .5, .2), .75)
 
-        def mantle():
-            c.new_path(); c.move_to(462, 196); c.curve_to(520, 150, 640, 128, 760, 130); c.curve_to(940, 134, 1060, 190, 1112, 282); c.curve_to(1060, 372, 940, 430, 760, 434); c.curve_to(640, 436, 520, 415, 462, 372); c.curve_to(480, 320, 480, 250, 462, 196); c.close_path()
-        blob(c, mantle, ((0, "5E4830"), (.4, "8E7252"), (.75, "BCA27E"), (1, "D9C6A6")), 130, 436, "4A3826")
-        c.save(); mantle(); c.clip()  # the zebra bands of the back
-        for i in range(17):
-            x = 480 + i * 40
-            c.move_to(x, 120)
-            for k in range(9):
-                c.line_to(x + 10 * sin(k * 1.4 + i * 2.1) + k * 3, 120 + k * 27)
-            c.set_source_rgba(.22, .15, .08, .5); c.set_line_width(11 + 4 * sin(i * 1.9)); c.stroke()
-            c.move_to(x + 20, 128)
-            for k in range(8):
-                c.line_to(x + 20 + 9 * sin(k * 1.4 + i * 2.1 + .4) + k * 3, 128 + k * 27)
-            c.set_source_rgba(.96, .92, .82, .34); c.set_line_width(5); c.stroke()
-        c.restore()
-        seye(c, 428, 272, 29, "D9C98A", "w")
-    p = Plate(paint)
-    p.marks = [(.68, .33), (.357, .485), (.80, .815)]
-    return p
+        def mantle(X, Y, z):
+            n, f, w = noise(X.shape, 60 * SS, 9, 5), noise(X.shape, 6 * SS, 10, 3), noise(X.shape, 30 * SS, 11, 4)
+            v = (Y - 282) / 152
+            c = blend(np.broadcast_to(rgb("6B5136"), X.shape + (3,)), rgb("A88A62"), step(v + .12 * n, -.8, .1))
+            c = blend(c, rgb("DCCBAA"), step(v + .12 * n, .05, .95))
+            q = (X + 13 * w + 16 * np.sin(Y / 21 + X / 140) + 26 * v * v) / 40
+            s = np.sin(q * 2 * pi) + .30 * w
+            inner = 1 - step(np.abs(v) + .06 * w, .70, .92)
+            c = blend(c, rgb("33220F"), step(s, .15, .85) * .82 * inner)
+            c = blend(c, rgb("F6EBD0"), step(-s, .66, 1.08) * .72 * inner)
+            c = blend(c, rgb("33220F"), freckles(X, Y, 1500, .8, 2.6, 12) * .5)
+            c = blend(c, rgb("FFF6E0"), step(f, 1.5, 2.2) * .5)
+            c = c * (1 + .05 * np.stack([np.cos(6 * v + n), np.cos(6 * v + n + 2), np.cos(6 * v + n + 4)], -1))
+            return c, .38 * f + .7 * step(f, 1.2, 2.) + 1.3 * bump(X - 474 - 14 * (1 - v * v), 6) + .5 * w
+        kit.solid(cv, kit.path_points("M462,196 C520,150 640,128 760,130 C940,134 1060,190 1112,282 C1060,372 940,430 760,434 C640,436 520,415 462,372 C484,320 484,250 462,196 Z"), mantle, Mat(.5, 45, .05, .45, .22), .55, 46, .5)
+        ball(cv, 428, 272, 30, "D9C98A", .42, rgb("5E4630"), "w")
+    return Plate(paint, [(.68, .33), (.357, .485), (.80, .775)])
 
 
 def ahtapot():
-    def paint(c):
-        col = ("A65A40", "B4684C", "9A5038", "AF6348")
-        back = ([(560, 330), (690, 300), (840, 330), (960, 250), (1060, 205), (1120, 250)], [(560, 350), (720, 355), (880, 400), (1010, 350), (1110, 345), (1140, 400)])
-        for i, p in enumerate(back):
-            arm(c, p, 62, 4, col[i], "F0D9C6")
-        front = ([(470, 350), (380, 350), (250, 300), (150, 330), (80, 280), (60, 215)], [(480, 370), (380, 400), (260, 385), (160, 430), (75, 400), (50, 345)],
-                 [(500, 385), (420, 450), (300, 455), (200, 505), (110, 490), (85, 450)], [(540, 385), (560, 470), (480, 520), (400, 505), (350, 520), (310, 540)],
-                 [(570, 380), (650, 470), (760, 520), (860, 485), (930, 510), (985, 470)], [(580, 365), (700, 420), (820, 455), (960, 440), (1050, 480), (1125, 460)])
-        for i, p in enumerate(front):
-            arm(c, p, 68, 4, col[(i + 1) % 4], "F3DFCE")
+    def paint(cv):
+        b, l, s = ("9A4A32", "A9553A", "8C4430", "A34F38"), "E2B79C", "5E2317"
+        for i, p in enumerate(([(560, 330), (690, 300), (840, 330), (960, 250), (1060, 205), (1120, 250), (1090, 285)], [(560, 350), (720, 355), (880, 400), (1010, 350), (1110, 345), (1145, 395), (1105, 415)])):
+            arm(cv, p, 62, 3, b[i], l, s, "F0D9C6", 30 + i, .9)
+        for i, p in enumerate(([(470, 350), (380, 350), (250, 300), (150, 330), (80, 280), (60, 215), (92, 190)], [(480, 370), (380, 400), (260, 385), (160, 430), (75, 400), (50, 345), (82, 325)],
+                               [(500, 385), (420, 450), (300, 455), (200, 505), (110, 490), (85, 450), (112, 432)], [(540, 385), (560, 470), (480, 520), (400, 505), (350, 520), (310, 540)],
+                               [(570, 380), (650, 470), (760, 520), (860, 485), (930, 510), (985, 470), (960, 446)], [(580, 365), (700, 420), (820, 455), (960, 440), (1050, 480), (1125, 460)])):
+            arm(cv, p, 68, 3, b[(i + 1) % 4], l, s, "F6E4D4", 40 + i, .9, side=(-1 if i in (4, 5) else 1) * -1 if i > 2 else -1)
 
-        def web():
-            c.new_path(); c.move_to(420, 330); c.curve_to(470, 285, 590, 285, 640, 325); c.curve_to(640, 400, 590, 428, 530, 425); c.curve_to(460, 425, 410, 395, 420, 330); c.close_path()
+        def hide(y0, y1, seed):
+            def f(X, Y, z):
+                n, g, w = noise(X.shape, 44 * SS, seed, 5), noise(X.shape, 7 * SS, seed + 1, 3), noise(X.shape, 16 * SS, seed + 2, 4)
+                c = blend(np.broadcast_to(rgb("8A3B27"), X.shape + (3,)), rgb("C67C5C"), step((Y - y0) / (y1 - y0) + .16 * n, .15, 1.))
+                c = blend(c, rgb("54190F"), step(n + .5 * w, .2, 1.3) * .62)
+                c = blend(c, rgb("EBC3A2"), step(w - .4 * n, 1.0, 2.1) * .55)
+                net = bump(np.abs(w) , .16)  # the fine dark net between the warts
+                c = blend(c, rgb("4A150C"), net * .35)
+                c = blend(c, rgb("F2D2B4"), step(g, 1.5, 2.3) * .4)
+                return c, .55 * g + 1.5 * step(w, .3, 1.8) - .7 * net + 1.1 * n
+            return f
+        m = Mat(.5, 42, 0, .45, .22)
+        kit.solid(cv, kit.path_points("M412,336 C470,285 590,285 648,328 C644,400 590,432 530,430 C460,428 404,398 412,336 Z"), hide(290, 425, 3), m, .6, 26, .3, soft=8)
+        kit.solid(cv, kit.path_points("M478,345 C440,300 462,262 505,250 C520,150 640,40 780,62 C900,90 900,220 800,268 C730,300 660,300 630,345 C590,385 510,385 478,345 Z"), hide(55, 375, 7), m, .72, 62, .45, soft=7)
+        # the mouth of the mantle and the breathing tube
+        kit.tube(cv, kit.curve([(556, 336), (590, 316), (640, 330)]), lambda q: 3.5 * np.sin(np.clip(q, .02, .98) * pi), kit.even_skin("2E0C07"), Mat(.1), .0)
+        kit.tube(cv, kit.curve([(596, 340), (622, 336), (652, 348)]), lambda q: 13 - 4 * q, kit.even_skin("B96A4C", .1, rough=.3), Mat(.4, 40, 0, .5), .4)
+        cup(cv, 652, 348, 8.5, "7A3322")
 
-        def body():
-            c.new_path(); c.move_to(478, 345); c.curve_to(440, 300, 462, 262, 505, 250); c.curve_to(520, 150, 640, 40, 780, 62); c.curve_to(900, 90, 900, 220, 800, 268); c.curve_to(730, 300, 660, 300, 630, 345); c.curve_to(590, 385, 510, 385, 478, 345); c.close_path()
-        d = (("6E2E20", 260, 2, 7, 1.), ("E0A888", 150, 2, 5, 1.))
-        blob(c, web, ((0, "A65A40"), (1, "8E4832")), 290, 425, "5A2618")
-        c.save(); web(); c.clip(); c.set_source_rgba(.65, .37, .27, 1); c.paint(); c.restore()
-        blob(c, body, ((0, "8A3E2A"), (.5, "B4684C"), (1, "CF8E70")), 55, 375, "5A2618", d, 3, (450, 55, 900, 375))
-        c.move_to(560, 330); c.curve_to(590, 318, 612, 322, 628, 338); c.set_source_rgba(.3, .1, .06, .7); c.set_line_width(4); c.stroke()
-        c.arc(518, 268, 34, 0, 7); c.set_source_rgb(*rgb("A65A40")); c.fill()
-        seye(c, 514, 266, 23, "E0C070", "bar")
-    p = Plate(paint)
-    p.marks = [(.61, .25), (.428, .475), (.17, .79)]
-    return p
+        def knoll(X, Y, z):
+            n, g = noise(X.shape, 14 * SS, 12, 4), noise(X.shape, 6 * SS, 13, 3)
+            return blend(np.broadcast_to(rgb("9C4A32"), X.shape + (3,)), rgb("5E2317"), step(n, .1, 1.2) * .6), .5 * g + .5 * n
+        kit.solid(cv, kit.path_points("M478,268 C480,238 506,226 528,232 C552,240 560,266 548,288 C532,310 492,306 478,268 Z"), knoll, m, .9, shadow=.4)
+        ball(cv, 514, 266, 22, "E0B45C", .40, rgb("6E2A1A"), "bar")
+    return Plate(paint, [(.61, .25), (.428, .475), (.17, .79)])
